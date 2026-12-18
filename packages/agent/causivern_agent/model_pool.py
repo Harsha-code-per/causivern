@@ -11,11 +11,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .budget import (
     AccountQuota,
     ContextBudgetExceeded,
+    DailyQuotaExceeded,
     ProfileQuota,
     QuotaExceeded,
     RunBudget,
 )
-from .model_config import ModelProfile, Provider
+from .model_config import DEFAULT_ENDPOINTS, ModelProfile, Provider, validate_endpoint
 from .model_gateway import (
     Completion,
     GatewayError,
@@ -145,6 +146,7 @@ class ModelPool:
         transport_factory: Callable[[ModelProfile], httpx.AsyncBaseTransport | None]
         | None = None,
         credential_resolver: Callable[[ModelProfile], str] | None = None,
+        trusted_custom_endpoints: tuple[str, ...] = (),
     ) -> None:
         self.config = PoolConfig.model_validate(config.model_dump())
         self.accounts: dict[Provider, _AccountState] = {}
@@ -156,6 +158,17 @@ class ModelPool:
             self.accounts[account.provider] = _AccountState(quota)
             for model in account.models:
                 profile = account.profile(model)
+                if profile.base_url:
+                    endpoint = validate_endpoint(
+                        profile.base_url, allow_loopback=profile.allow_loopback
+                    )
+                    if (
+                        endpoint != DEFAULT_ENDPOINTS.get(profile.provider)
+                        and endpoint not in trusted_custom_endpoints
+                    ):
+                        raise ValueError(
+                            "custom pool endpoint requires trusted server approval"
+                        )
                 transport = transport_factory(profile) if transport_factory else None
                 self.routes.append(
                     _Route(
@@ -164,6 +177,7 @@ class ModelPool:
                             quota=ProfileQuota(profile, account=quota),
                             transport=transport,
                             credential_resolver=credential_resolver,
+                            trusted_custom_endpoints=trusted_custom_endpoints,
                         ),
                         model,
                         len(self.routes),
@@ -192,6 +206,8 @@ class ModelPool:
             and not self.accounts[route.gateway.profile.provider].disabled
             and route.cooldown_until <= now
             and self.accounts[route.gateway.profile.provider].cooldown_until <= now
+            and self.accounts[route.gateway.profile.provider].quota.available()
+            and route.gateway.quota.available()
         ]
         return sorted(
             routes,
@@ -200,7 +216,9 @@ class ModelPool:
                 _TIER_ORDER[task].index(route.model.tier),
                 self.accounts[route.gateway.profile.provider].in_flight,
                 route.in_flight,
-                route.latency_ms if route.latency_ms is not None else 30_000,
+                route.latency_ms
+                if route.latency_ms is not None
+                else (route.model.initial_latency_ms or 30_000),
                 route.order,
             ),
         )
@@ -219,7 +237,8 @@ class ModelPool:
         if task not in _TIER_ORDER or data_kind not in ("synthetic", "redacted"):
             raise GatewayError("invalid model routing task or data classification")
         attempted: set[int] = set()
-        while len(attempted) < self.config.max_attempts:
+        initial_calls = budget.calls
+        while budget.calls - initial_calls < self.config.max_attempts:
             budget.check(0)
             available = self._available(task, data_kind, attempted)
             if not available:
@@ -247,6 +266,9 @@ class ModelPool:
                 )
                 route.last_error = None
                 return result
+            except DailyQuotaExceeded:
+                route.last_error = "daily_quota"
+                # No call was sent. Try a smaller route or different account.
             except QuotaExceeded:
                 # The local profile/account limit is hard; do not hammer its peers.
                 account.cooldown_until = max(
@@ -296,10 +318,12 @@ class ModelPool:
                     "provider_returned_unapproved_model",
                 ):
                     route.disabled = True
-                elif str(exc) in (
-                    "provider_completion_incomplete",
-                    "provider_refused_or_requested_tool",
-                ):
+                elif str(exc) == "provider_dns_failed":
+                    account.cooldown_until = max(
+                        account.cooldown_until,
+                        monotonic() + self.config.transient_cooldown_seconds,
+                    )
+                elif str(exc) == "provider_completion_incomplete":
                     route.cooldown_until = (
                         monotonic() + self.config.transient_cooldown_seconds
                     )
@@ -322,6 +346,7 @@ class ModelPool:
         now = monotonic()
         result: list[dict[str, object]] = []
         for provider, account in self.accounts.items():
+            account_available = account.quota.available()
             result.append(
                 {
                     "provider": provider.value,
@@ -344,6 +369,8 @@ class ModelPool:
                             and route.gateway.profile.free_access_confirmed
                             and not route.disabled
                             and not account.disabled
+                            and account_available
+                            and route.gateway.quota.available()
                             and account.cooldown_until <= now
                             and route.cooldown_until <= now,
                             "latency_ms": round(route.latency_ms)

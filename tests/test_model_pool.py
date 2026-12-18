@@ -2,12 +2,13 @@
 
 import asyncio
 import json
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
 from causivern_agent.budget import BudgetExceeded, RunBudget
 from causivern_agent.model_config import ModelProfile, Provider
-from causivern_agent.model_gateway import GatewayError, Message
+from causivern_agent.model_gateway import GatewayError, Message, ModelGateway
 from causivern_agent.model_pool import (
     ModelPool,
     PoolAccount,
@@ -245,8 +246,8 @@ def test_global_budget_and_max_attempts():
         transport_factory=lambda _: httpx.MockTransport(lambda r: httpx.Response(429)),
         credential_resolver=lambda _: "test-key",
     )
-    budget = RunBudget(1, 100_000, 5)
-    with pytest.raises((PoolUnavailable, BudgetExceeded)):
+    budget = RunBudget(3, 100_000, 5)
+    with pytest.raises(PoolUnavailable):
         call(pool, budget)
     assert budget.calls == 1
 
@@ -274,3 +275,98 @@ def test_byok_resolver_and_status_never_expose_key():
     )
     assert call(pool).value.summary == "ok"
     assert "workspace-key" not in json.dumps(pool.status())
+
+
+def test_context_budget_skips_large_route_without_spending_attempt():
+    pool = ModelPool(
+        PoolConfig(
+            accounts=(
+                account(Provider.GROQ, (model("large", max_output_tokens=4096),)),
+                account(Provider.GEMINI, (model("small", latency=200),)),
+            ),
+            max_attempts=1,
+        ),
+        transport_factory=lambda p: httpx.MockTransport(lambda r: response(p)),
+        credential_resolver=lambda _: "test-key",
+    )
+    budget = RunBudget(2, 1500, 5)
+    assert call(pool, budget).usage.model == "small"
+    assert budget.calls == 1
+    budget.calls = budget.max_calls
+    with pytest.raises(BudgetExceeded):
+        call(pool, budget)
+
+
+def test_status_refreshes_exhausted_daily_quota():
+    pool = ModelPool(
+        PoolConfig(accounts=(account(Provider.GROQ, (model("g1"),), daily_calls=1),)),
+        transport_factory=lambda p: httpx.MockTransport(lambda r: response(p)),
+        credential_resolver=lambda _: "test-key",
+    )
+    call(pool)
+    assert not pool.status()[0]["models"][0]["eligible"]
+    quota = pool.accounts[Provider.GROQ].quota
+    quota.day = datetime.now(UTC).date() - timedelta(days=1)
+    pool.routes[0].gateway.quota.day = quota.day
+    assert pool.status()[0]["daily_calls"] == 0
+    assert pool.status()[0]["models"][0]["eligible"]
+
+
+def test_custom_endpoint_needs_independent_approval():
+    endpoint = "https://custom.example/v1"
+    settings = account(
+        Provider.COMPATIBLE,
+        (model("custom"),),
+        base_url=endpoint,
+        approved_custom_endpoints=(endpoint,),
+        key_env="CUSTOM_KEY",
+    )
+    with pytest.raises(ValueError, match="trusted server approval"):
+        ModelPool(PoolConfig(accounts=(settings,)), credential_resolver=lambda _: "key")
+    ModelPool(
+        PoolConfig(accounts=(settings,)),
+        credential_resolver=lambda _: "key",
+        trusted_custom_endpoints=(endpoint,),
+    )
+    with pytest.raises(ValidationError, match="OpenRouter endpoints"):
+        account(
+            Provider.COMPATIBLE,
+            (model("paid"),),
+            base_url="https://openrouter.ai/api/v1",
+            approved_custom_endpoints=("https://openrouter.ai/api/v1",),
+            key_env="CUSTOM_KEY",
+        )
+
+
+@pytest.mark.parametrize(
+    "error, fallback",
+    [
+        ("provider_dns_failed", True),
+        ("provider_dns_unsafe_address", False),
+        ("provider_refused_or_requested_tool", False),
+    ],
+)
+def test_preflight_failure_policy(monkeypatch, error, fallback):
+    original = ModelGateway.complete
+
+    async def complete(self, *args, **kwargs):
+        if self.profile.provider == Provider.GROQ:
+            raise GatewayError(error)
+        return await original(self, *args, **kwargs)
+
+    monkeypatch.setattr(ModelGateway, "complete", complete)
+    pool = ModelPool(
+        PoolConfig(
+            accounts=(
+                account(Provider.GROQ, (model("g1"),)),
+                account(Provider.GEMINI, (model("m1", latency=200),)),
+            )
+        ),
+        transport_factory=lambda p: httpx.MockTransport(lambda r: response(p)),
+        credential_resolver=lambda _: "test-key",
+    )
+    if fallback:
+        assert call(pool).usage.model == "m1"
+    else:
+        with pytest.raises(GatewayError, match=error):
+            call(pool)

@@ -19,6 +19,10 @@ class QuotaExceeded(BudgetExceeded):
     """A provider or shared account quota is exhausted."""
 
 
+class DailyQuotaExceeded(QuotaExceeded):
+    """A request would exceed the configured daily quota."""
+
+
 class ContextBudgetExceeded(BudgetExceeded):
     """A specific model cannot fit the request."""
 
@@ -47,12 +51,12 @@ class RunBudget:
     def check(self, tokens: int) -> None:
         if tokens < 0:
             raise ValueError("token reservation must be nonnegative")
-        if (
-            self.remaining_seconds <= 0
-            or self.calls >= self.max_calls
-            or self.reserved_tokens + tokens > self.max_tokens
-        ):
+        if self.remaining_seconds <= 0 or self.calls >= self.max_calls:
             raise BudgetExceeded("incident model budget exhausted")
+        if self.reserved_tokens + tokens > self.max_tokens:
+            raise ContextBudgetExceeded(
+                "request exceeds remaining incident token budget"
+            )
 
     def reserve(self, tokens: int) -> None:
         self.check(tokens)
@@ -81,9 +85,7 @@ class AccountQuota:
         self.daily_tokens = 0
         self.recent_calls: deque[float] = deque()
 
-    def reserve(self, tokens: int) -> None:
-        if tokens < 0:
-            raise ValueError("token reservation must be nonnegative")
+    def refresh(self) -> None:
         now = monotonic()
         day = datetime.now(UTC).date()
         if day != self.day:
@@ -92,15 +94,29 @@ class AccountQuota:
             self.daily_tokens = 0
         while self.recent_calls and now - self.recent_calls[0] >= 60:
             self.recent_calls.popleft()
+
+    def available(self) -> bool:
+        self.refresh()
+        return (
+            self.daily_calls < self.max_daily_calls
+            and self.daily_tokens < self.max_daily_tokens
+            and len(self.recent_calls) < self.calls_per_minute
+        )
+
+    def reserve(self, tokens: int) -> None:
+        if tokens < 0:
+            raise ValueError("token reservation must be nonnegative")
+        self.refresh()
         if (
             self.daily_calls >= self.max_daily_calls
             or self.daily_tokens + tokens > self.max_daily_tokens
-            or len(self.recent_calls) >= self.calls_per_minute
         ):
+            raise DailyQuotaExceeded("configured provider quota exhausted")
+        if len(self.recent_calls) >= self.calls_per_minute:
             raise QuotaExceeded("configured provider quota exhausted")
         self.daily_calls += 1
         self.daily_tokens += tokens
-        self.recent_calls.append(now)
+        self.recent_calls.append(monotonic())
 
     def cancel_reservation(self, tokens: int) -> None:
         """Rollback a reservation before the event loop yields."""

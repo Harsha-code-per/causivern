@@ -117,6 +117,13 @@ class ModelProfile(BaseModel):
             )
         normalized = validate_endpoint(endpoint, allow_loopback=self.allow_loopback)
         built_in = DEFAULT_ENDPOINTS.get(self.provider)
+        hostname = (urlsplit(normalized).hostname or "").rstrip(".").lower()
+        if (
+            hostname == "openrouter.ai" or hostname.endswith(".openrouter.ai")
+        ) and self.provider != Provider.OPENROUTER:
+            raise ValueError(
+                "OpenRouter endpoints require the OpenRouter free-only provider"
+            )
         approved = {
             validate_endpoint(item, allow_loopback=self.allow_loopback)
             for item in self.approved_custom_endpoints

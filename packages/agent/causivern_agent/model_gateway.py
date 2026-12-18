@@ -17,7 +17,13 @@ from causivern_contracts.models import Usage
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .budget import BudgetExceeded, ContextBudgetExceeded, ProfileQuota, RunBudget
-from .model_config import DEFAULT_ENDPOINTS, DEFAULT_KEYS, ModelProfile, Provider
+from .model_config import (
+    DEFAULT_ENDPOINTS,
+    DEFAULT_KEYS,
+    ModelProfile,
+    Provider,
+    validate_endpoint,
+)
 from .redaction import redact
 
 T = TypeVar("T", bound=BaseModel)
@@ -60,6 +66,7 @@ class ModelGateway:
         quota: ProfileQuota,
         transport: httpx.AsyncBaseTransport | None = None,
         credential_resolver: Callable[[ModelProfile], str] | None = None,
+        trusted_custom_endpoints: tuple[str, ...] = (),
     ) -> None:
         self.profile = ModelProfile.model_validate(profile.model_dump())
         if quota.profile != self.profile:
@@ -69,6 +76,17 @@ class ModelGateway:
         # redirects and cookies from other providers are never shared.
         self.transport = transport
         self.credential_resolver = credential_resolver
+        if credential_resolver is not None and self.profile.base_url:
+            endpoint = validate_endpoint(
+                self.profile.base_url, allow_loopback=self.profile.allow_loopback
+            )
+            if (
+                endpoint != DEFAULT_ENDPOINTS.get(self.profile.provider)
+                and endpoint not in trusted_custom_endpoints
+            ):
+                raise ValueError(
+                    "custom resolver destination requires trusted server approval"
+                )
 
     async def complete(
         self,
