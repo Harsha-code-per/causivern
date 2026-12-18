@@ -4,6 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.12,<3.15"
 dependencies = [
     "causivern-contracts",
+    "causivern-agent",
     "fastapi>=0.115,<1",
     "uvicorn>=0.34,<1",
 ]
@@ -16,7 +17,8 @@ pythonpath = ["apps/api"]
 testpaths = ["tests"]
 
 [tool.uv.workspace]
-members = ["packages/contracts"]
+members = ["packages/contracts", "packages/agent"]
 
 [tool.uv.sources]
 causivern-contracts = { workspace = true }
+causivern-agent = { workspace = true }

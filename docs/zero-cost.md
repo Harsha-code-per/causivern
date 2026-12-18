@@ -11,3 +11,49 @@ Default cost budget is zero; only explicitly selected free models or preallocate
 Offline CI uses deterministic model responses to exercise contracts and failure paths. Live benchmark jobs are opt-in and record model IDs and actual usage. A replay demo displays recorded run provenance; no fake live output.
 
 Reference: [provider catalog](https://docs.litellm.ai/docs/providers/). Free deployment options must be validated during the deployment issue; local demonstration is the guaranteed path without cloud spend.
+
+## Model gateway v1
+
+The agent package exposes `ModelProfile`, `ModelGateway.complete`, `RunBudget` and `FixtureGateway`. The gateway uses the OpenAI-compatible chat completions protocol and validates JSON locally against an application-owned Pydantic model. Configure a capability explicitly (`prompt_json`, `json_object`, or `json_schema`); schema mode uses best-effort provider constraints plus local validation, with bounded retries. No provider SDK or paid gateway service is required.
+
+| Profile | Default base URL | Key environment variable |
+|---|---|---|
+| nvidia | https://integrate.api.nvidia.com/v1 | NVIDIA_API_KEY |
+| amd | https://api.fireworks.ai/inference/v1 | FIREWORKS_API_KEY |
+| groq | https://api.groq.com/openai/v1 | GROQ_API_KEY |
+| gemini | https://generativelanguage.googleapis.com/v1beta/openai | GEMINI_API_KEY |
+| openrouter | https://openrouter.ai/api/v1 | OPENROUTER_API_KEY |
+| compatible | explicit admin-approved HTTPS endpoint | dedicated key environment name |
+
+AMD's developer program describes Fireworks as an AMD-hosted inference option with promotional credits; direct AMD developer cloud models may use the compatible profile and their own endpoint. Access and credit expiry must be verified before activating them. NVIDIA, Groq and Gemini free quotas also require account verification. OpenRouter requests must use an exact model ending in `:free`, with price ceilings of zero and provider fallback disabled. Explicitly approve any returned model alias; the actual returned model is recorded. No model is hardcoded.
+
+Example local profile JSON (save as an ignored `.env.model-profile.json` file, replacing the placeholder model with a verified free available model). Configure keys in the process environment, never in the JSON file.
+
+```json
+{
+  "provider": "groq",
+  "model": "REPLACE_WITH_APPROVED_MODEL_ID",
+  "free_access_confirmed": false,
+  "external_redacted_data_approved": false,
+  "response_mode": "prompt_json",
+  "context_tokens": 16000,
+  "max_output_tokens": 512,
+  "calls_per_minute": 5,
+  "daily_calls": 20,
+  "daily_tokens": 100000,
+  "timeout_seconds": 30,
+  "retry_limit": 1
+}
+```
+
+Set `free_access_confirmed` only after verifying a free-only account or non-billable credits with paid overage disabled. Keep `external_redacted_data_approved` false unless the incident data policy explicitly allows that provider. Profiles are trusted administrator configuration, never HTTP request parameters or evidence-derived values. Custom endpoints need an exact allowlist entry and a dedicated credential environment variable. HTTPS is mandatory except explicitly approved loopback. The gateway denies URL credentials, traversal, query parameters, nonpublic IP literals, cross-provider key environment names, redirects and ambient proxies; it checks custom endpoint DNS addresses before the request. DNS validation alone cannot pin a later connection; production egress restrictions and trusted DNS are necessary for custom endpoints. The connector remains responsible for data classification and redaction; the gateway applies common-pattern and configured-key masks again and rejects sensitive-looking model responses.
+
+Reserve conservative UTF-8 input and output estimates before each attempt; enforce context, per-run call/token/time budgets, per-profile rate and daily quota, bounded retries and response size. Failed attempts still count. Actual tokens are null when unavailable; the budget ledger carries successful and failed call usage. Estimates are conservative but not provider tokenizers. Quotas are in-memory per gateway instance and reset on process restart; the run service must reuse gateway instances and add durable quota coordination before multiworker operation. Free-only upstream account settings remain essential.
+
+Credential-free fixtures use explicit recorded JSON responses and declare provider `fixture`; they do not call a model. The opt-in live smoke command performs one synthetic call only:
+
+```bash
+CAUSIVERN_LIVE_SMOKE=1 uv run python scripts/model_smoke.py .env.model-profile.json
+```
+
+Live calls are not part of CI. Provider protocols were checked against [NVIDIA](https://docs.api.nvidia.com/nim/reference/llm-apis), [AMD credits](https://www.amd.com/en/developer/resources/technical-articles/2026/how-to-claim-amd-cloud-credits.html), [Fireworks](https://docs.fireworks.ai/tools-sdks/openai-compatibility), [Groq](https://console.groq.com/docs/overview), [Gemini](https://ai.google.dev/gemini-api/docs/openai) and [OpenRouter free models](https://openrouter.ai/collections/free-models). Availability and quotas can change.
