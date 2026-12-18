@@ -1,0 +1,438 @@
+{
+  "generator": "scripts/generate_ui_fixtures.py",
+  "packages": [
+    {
+      "schema_version": "1.0",
+      "incident": {
+        "schema_version": "1.0",
+        "id": "f77d6361-b6eb-54f7-80f9-ffc33aefa12b",
+        "signals": [
+          {
+            "id": "2cd204bf-2dfe-5c1d-8d8b-17f685e9f452",
+            "source": "alert",
+            "component": "orders-load",
+            "observed_at": "2026-12-18T06:29:00Z",
+            "summary": "Orders load failed; downstream reports are stale"
+          }
+        ],
+        "created_at": "2026-12-18T06:29:00Z"
+      },
+      "run": {
+        "schema_version": "1.0",
+        "id": "d584c84f-834b-58aa-b475-3566fd7e6d2b",
+        "incident_id": "f77d6361-b6eb-54f7-80f9-ffc33aefa12b",
+        "revision": 1,
+        "state": "awaiting_review",
+        "created_at": "2026-12-18T06:30:30Z",
+        "model_calls": 0,
+        "tool_calls": 4
+      },
+      "generated_at": "2026-12-18T06:34:00Z",
+      "classification": {
+        "outcome": "incident",
+        "failure_class": "pipeline",
+        "severity": "high",
+        "rationale": "Daily order reports depend on this load and are now stale.",
+        "business_impact": "Daily order reports delayed",
+        "sla_impact": null,
+        "first_affected_component": "orders-load",
+        "related_signal_ids": [
+          "2cd204bf-2dfe-5c1d-8d8b-17f685e9f452"
+        ],
+        "evidence_ids": [
+          "e1a74d5d-c57b-524b-a3d9-bd8af53fcd95"
+        ]
+      },
+      "evidence": [
+        {
+          "id": "e1a74d5d-c57b-524b-a3d9-bd8af53fcd95",
+          "source": "execution",
+          "component": "orders-extract",
+          "locator": "fixture:execution-88",
+          "retrieved_at": "2026-12-18T06:31:00Z",
+          "observed_at": "2026-12-18T06:28:00Z",
+          "redacted_content": "run 88 status FAILED at task extract_orders",
+          "sha256": "f76302058757f8099f9b0a258333a6ba7cedbc92ecab2916a8db474a6d5eacc4",
+          "tool_event_id": "c03242be-f591-5ce2-b32f-4727419f51f5"
+        },
+        {
+          "id": "54e133f3-c9eb-5958-858f-23cad9ffd852",
+          "source": "log",
+          "component": "orders-extract",
+          "locator": "fixture:log-17",
+          "retrieved_at": "2026-12-18T06:31:30Z",
+          "observed_at": "2026-12-18T06:28:00Z",
+          "redacted_content": "extract_orders exited 137 (OOMKilled, limit 2Gi)",
+          "sha256": "d040c9c055610b836a72a02e6cb869993bd10c237fc2beb0c5226311871f0ae6",
+          "tool_event_id": "8a430b09-0583-562f-950e-2693c0b65264"
+        }
+      ],
+      "hypotheses": [
+        {
+          "id": "65470746-bb14-5696-9f58-5e713abfc08c",
+          "statement": "extract_orders ran out of memory",
+          "status": "supported",
+          "supporting_evidence_ids": [
+            "54e133f3-c9eb-5958-858f-23cad9ffd852"
+          ],
+          "refuting_evidence_ids": [],
+          "missing_evidence": []
+        },
+        {
+          "id": "39955288-87d6-50af-9d4a-0f23302cc2e2",
+          "statement": "an oversized source batch triggered the memory spike",
+          "status": "open",
+          "supporting_evidence_ids": [],
+          "refuting_evidence_ids": [],
+          "missing_evidence": [
+            "Batch size metric for run 88"
+          ]
+        },
+        {
+          "id": "7cf6fb93-8308-5d2c-994c-b045a07ff51c",
+          "statement": "warehouse credentials expired",
+          "status": "rejected",
+          "supporting_evidence_ids": [],
+          "refuting_evidence_ids": [
+            "54e133f3-c9eb-5958-858f-23cad9ffd852"
+          ],
+          "missing_evidence": []
+        }
+      ],
+      "timeline": [],
+      "dependencies": [],
+      "diagnosis": {
+        "symptom": {
+          "id": "a79d15a2-8caa-5ffa-a0fc-51a9fcefac82",
+          "statement": "orders-load failed in run 88",
+          "evidence_ids": [
+            "e1a74d5d-c57b-524b-a3d9-bd8af53fcd95"
+          ]
+        },
+        "root_cause": {
+          "id": "a0f0c424-8a17-5b94-9780-460960c6adc8",
+          "statement": "extract_orders exceeded its 2Gi memory limit",
+          "evidence_ids": [
+            "54e133f3-c9eb-5958-858f-23cad9ffd852"
+          ]
+        },
+        "root_cause_location": "orders-extract",
+        "causal_claims": [],
+        "causal_chain": [
+          {
+            "cause_claim_id": "a0f0c424-8a17-5b94-9780-460960c6adc8",
+            "effect_claim_id": "a79d15a2-8caa-5ffa-a0fc-51a9fcefac82",
+            "evidence_ids": [
+              "e1a74d5d-c57b-524b-a3d9-bd8af53fcd95",
+              "54e133f3-c9eb-5958-858f-23cad9ffd852"
+            ]
+          }
+        ],
+        "confidence": 0.72,
+        "confidence_rationale": "One log line confirms the memory kill. The batch size that caused it is not in the bundle.",
+        "missing_evidence": [
+          "Batch size metric for run 88"
+        ]
+      },
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Cap extract_orders batches at 25,000 rows, or raise its memory limit",
+          "location": "deploy/orders-extract.yaml",
+          "proposed_patch": null,
+          "risks": [
+            "Smaller batches run longer",
+            "A higher limit raises memory cost per run"
+          ],
+          "impacted_components": [
+            "orders-extract",
+            "orders-load"
+          ],
+          "validation": [
+            "Rerun extract_orders on the failed batch in staging"
+          ],
+          "rollback": [
+            "Restore the previous batch size and memory limit"
+          ],
+          "evidence_ids": [
+            "54e133f3-c9eb-5958-858f-23cad9ffd852"
+          ]
+        }
+      ],
+      "tool_events": [
+        {
+          "id": "c03242be-f591-5ce2-b32f-4727419f51f5",
+          "tool": "read_record",
+          "started_at": "2026-12-18T06:31:00Z",
+          "finished_at": "2026-12-18T06:31:00Z",
+          "status": "success",
+          "evidence_ids": [
+            "e1a74d5d-c57b-524b-a3d9-bd8af53fcd95"
+          ],
+          "error_code": null
+        },
+        {
+          "id": "8a430b09-0583-562f-950e-2693c0b65264",
+          "tool": "read_record",
+          "started_at": "2026-12-18T06:31:30Z",
+          "finished_at": "2026-12-18T06:31:30Z",
+          "status": "success",
+          "evidence_ids": [
+            "54e133f3-c9eb-5958-858f-23cad9ffd852"
+          ],
+          "error_code": null
+        },
+        {
+          "id": "3860a9ff-198a-5971-888e-9924a296c435",
+          "tool": "search",
+          "started_at": "2026-12-18T06:32:00Z",
+          "finished_at": "2026-12-18T06:32:00Z",
+          "status": "success",
+          "evidence_ids": [],
+          "error_code": null
+        },
+        {
+          "id": "4118941f-1704-5387-8b9f-d72362a68cd7",
+          "tool": "search",
+          "started_at": "2026-12-18T06:32:30Z",
+          "finished_at": "2026-12-18T06:32:30Z",
+          "status": "success",
+          "evidence_ids": [],
+          "error_code": null
+        }
+      ],
+      "usage": [
+        {
+          "provider": "fixture",
+          "model": "synthetic-fixture-v1",
+          "prompt_version": "fixture-1",
+          "seed": null,
+          "input_tokens": null,
+          "output_tokens": null,
+          "model_calls": 0,
+          "tool_calls": 4,
+          "elapsed_ms": 0,
+          "cost_microusd": null
+        }
+      ],
+      "missing_evidence": [
+        "Batch size metric for run 88"
+      ],
+      "completion": "complete"
+    },
+    {
+      "schema_version": "1.0",
+      "incident": {
+        "schema_version": "1.0",
+        "id": "cdd6df60-a179-5b0d-8190-d724655d590c",
+        "signals": [
+          {
+            "id": "2d9057f1-91fc-53bc-b9e9-1cf159729172",
+            "source": "alert",
+            "component": "storage-node-3",
+            "observed_at": "2026-12-18T06:03:00Z",
+            "summary": "Disk usage warning"
+          }
+        ],
+        "created_at": "2026-12-18T06:03:00Z"
+      },
+      "run": {
+        "schema_version": "1.0",
+        "id": "73b3ac15-1a47-5c5b-91bc-56dbdb34393d",
+        "incident_id": "cdd6df60-a179-5b0d-8190-d724655d590c",
+        "revision": 1,
+        "state": "awaiting_review",
+        "created_at": "2026-12-18T06:30:30Z",
+        "model_calls": 0,
+        "tool_calls": 1
+      },
+      "generated_at": "2026-12-18T06:35:00Z",
+      "classification": {
+        "outcome": "false_alarm",
+        "failure_class": "unknown",
+        "severity": "low",
+        "rationale": "Disk use fell back to 61 percent after a cleanup job.",
+        "business_impact": null,
+        "sla_impact": null,
+        "first_affected_component": null,
+        "related_signal_ids": [
+          "2d9057f1-91fc-53bc-b9e9-1cf159729172"
+        ],
+        "evidence_ids": [
+          "88193ca0-d38c-5e63-a9c8-388590cce5ec"
+        ]
+      },
+      "evidence": [
+        {
+          "id": "88193ca0-d38c-5e63-a9c8-388590cce5ec",
+          "source": "metric",
+          "component": "storage-node-3",
+          "locator": "fixture:metric-disk-3",
+          "retrieved_at": "2026-12-18T06:09:00Z",
+          "observed_at": "2026-12-18T06:08:00Z",
+          "redacted_content": "storage-node-3 disk use 61 percent at 06:08 after cleanup job finished",
+          "sha256": "df086f3defd815bbf9102608aac0fbe84ec01b99e95ab40e4b86a568e67e824f",
+          "tool_event_id": "000ed416-fa41-5c3a-af4e-d72b4eb436d3"
+        }
+      ],
+      "hypotheses": [],
+      "timeline": [],
+      "dependencies": [],
+      "diagnosis": null,
+      "recommendations": [],
+      "tool_events": [
+        {
+          "id": "000ed416-fa41-5c3a-af4e-d72b4eb436d3",
+          "tool": "read_record",
+          "started_at": "2026-12-18T06:09:00Z",
+          "finished_at": "2026-12-18T06:09:00Z",
+          "status": "success",
+          "evidence_ids": [
+            "88193ca0-d38c-5e63-a9c8-388590cce5ec"
+          ],
+          "error_code": null
+        }
+      ],
+      "usage": [
+        {
+          "provider": "fixture",
+          "model": "synthetic-fixture-v1",
+          "prompt_version": "fixture-1",
+          "seed": null,
+          "input_tokens": null,
+          "output_tokens": null,
+          "model_calls": 0,
+          "tool_calls": 1,
+          "elapsed_ms": 0,
+          "cost_microusd": null
+        }
+      ],
+      "missing_evidence": [],
+      "completion": "false_alarm"
+    },
+    {
+      "schema_version": "1.0",
+      "incident": {
+        "schema_version": "1.0",
+        "id": "33024cdc-b3e9-5212-9e1f-80ae66b2fa0c",
+        "signals": [
+          {
+            "id": "abec5e7f-8674-5c1a-860d-3c429ed31d71",
+            "source": "alert",
+            "component": "api-gateway",
+            "observed_at": "2026-12-18T06:12:00Z",
+            "summary": "api-gateway 5xx rate high"
+          },
+          {
+            "id": "4865fd94-bc6d-5f85-80ea-037077448609",
+            "source": "alert",
+            "component": "orders-load",
+            "observed_at": "2026-12-18T06:13:00Z",
+            "summary": "orders-load timeout"
+          }
+        ],
+        "created_at": "2026-12-18T06:12:00Z"
+      },
+      "run": {
+        "schema_version": "1.0",
+        "id": "7182cbc5-b049-5971-8c4f-eab66dd6d157",
+        "incident_id": "33024cdc-b3e9-5212-9e1f-80ae66b2fa0c",
+        "revision": 1,
+        "state": "awaiting_review",
+        "created_at": "2026-12-18T06:30:30Z",
+        "model_calls": 0,
+        "tool_calls": 2
+      },
+      "generated_at": "2026-12-18T07:02:00Z",
+      "classification": {
+        "outcome": "uncertain",
+        "failure_class": "unknown",
+        "severity": "unknown",
+        "rationale": "Two services alerted at once and no log separates them.",
+        "business_impact": null,
+        "sla_impact": null,
+        "first_affected_component": null,
+        "related_signal_ids": [
+          "abec5e7f-8674-5c1a-860d-3c429ed31d71",
+          "4865fd94-bc6d-5f85-80ea-037077448609"
+        ],
+        "evidence_ids": [
+          "52bd88b6-d653-5b55-8e68-882949398735",
+          "1a80b1b4-2f85-55fe-a5bb-fe31782a907d"
+        ]
+      },
+      "evidence": [
+        {
+          "id": "52bd88b6-d653-5b55-8e68-882949398735",
+          "source": "alert",
+          "component": "api-gateway",
+          "locator": "fixture:alert-gateway",
+          "retrieved_at": "2026-12-18T06:40:00Z",
+          "observed_at": "2026-12-18T06:12:00Z",
+          "redacted_content": "api-gateway 5xx rate above 5 percent from 06:12",
+          "sha256": "c9b391d630c4ae4a44f85c8c5aac2010e0628582a03c6aa135f7551efc6d1550",
+          "tool_event_id": "26fd5d2d-6f62-5b18-8a30-75868db9bef5"
+        },
+        {
+          "id": "1a80b1b4-2f85-55fe-a5bb-fe31782a907d",
+          "source": "alert",
+          "component": "orders-load",
+          "locator": "fixture:alert-orders",
+          "retrieved_at": "2026-12-18T06:41:00Z",
+          "observed_at": "2026-12-18T06:13:00Z",
+          "redacted_content": "orders-load timeout from 06:13",
+          "sha256": "a2231bdd789f3057972448c78ec1d8136ea466164e449e6a09d7562de0cffd0d",
+          "tool_event_id": "aacfe642-2e28-56a3-b8c8-317185467c7b"
+        }
+      ],
+      "hypotheses": [],
+      "timeline": [],
+      "dependencies": [],
+      "diagnosis": null,
+      "recommendations": [],
+      "tool_events": [
+        {
+          "id": "26fd5d2d-6f62-5b18-8a30-75868db9bef5",
+          "tool": "read_record",
+          "started_at": "2026-12-18T06:40:00Z",
+          "finished_at": "2026-12-18T06:40:00Z",
+          "status": "success",
+          "evidence_ids": [
+            "52bd88b6-d653-5b55-8e68-882949398735"
+          ],
+          "error_code": null
+        },
+        {
+          "id": "aacfe642-2e28-56a3-b8c8-317185467c7b",
+          "tool": "read_record",
+          "started_at": "2026-12-18T06:41:00Z",
+          "finished_at": "2026-12-18T06:41:00Z",
+          "status": "success",
+          "evidence_ids": [
+            "1a80b1b4-2f85-55fe-a5bb-fe31782a907d"
+          ],
+          "error_code": null
+        }
+      ],
+      "usage": [
+        {
+          "provider": "fixture",
+          "model": "synthetic-fixture-v1",
+          "prompt_version": "fixture-1",
+          "seed": null,
+          "input_tokens": null,
+          "output_tokens": null,
+          "model_calls": 0,
+          "tool_calls": 2,
+          "elapsed_ms": 0,
+          "cost_microusd": null
+        }
+      ],
+      "missing_evidence": [
+        "Logs for 06:00 to 07:00 were not in the bundle"
+      ],
+      "completion": "partial"
+    }
+  ]
+}
