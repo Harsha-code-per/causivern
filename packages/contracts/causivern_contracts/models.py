@@ -280,7 +280,7 @@ class Usage(Contract):
     model_calls: Nonnegative
     tool_calls: Nonnegative
     elapsed_ms: Nonnegative
-    cost_microusd: Literal[0] = 0
+    cost_microusd: Literal[0] | None = None
 
 
 class Incident(Contract):

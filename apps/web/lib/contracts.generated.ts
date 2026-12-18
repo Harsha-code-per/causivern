@@ -134,7 +134,7 @@ export type OutputTokens = number | null;
 export type ModelCalls = number;
 export type ToolCalls = number;
 export type ElapsedMs = number;
-export type CostMicrousd = 0;
+export type CostMicrousd = 0 | null;
 export type SchemaVersion = "1.0";
 export type Id6 = string;
 /**
