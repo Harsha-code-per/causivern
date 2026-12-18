@@ -171,8 +171,8 @@ class ModelGateway:
                         )
                         async with asyncio.timeout(remaining):
                             response = await self._request(client, payload, remaining)
-                        value, model, input_tokens, output_tokens = self._parse(
-                            response, output, secrets
+                        value, model, input_tokens, output_tokens, cost_microusd = (
+                            self._parse(response, output, secrets)
                         )
                         if (
                             input_tokens is not None
@@ -197,6 +197,7 @@ class ModelGateway:
                             model_calls=attempted,
                             tool_calls=0,
                             elapsed_ms=int((monotonic() - started) * 1000),
+                            cost_microusd=cost_microusd if attempted == 1 else None,
                         )
                         return Completion(value, usage)
                     except (TimeoutError, httpx.TransportError):
@@ -274,12 +275,12 @@ class ModelGateway:
                 chunks.extend(chunk)
         try:
             return json.loads(chunks)
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, UnicodeDecodeError, RecursionError):
             raise RetryableGatewayError("provider_invalid_json") from None
 
     def _parse(
         self, response: Any, output: type[T], secrets: tuple[str, ...]
-    ) -> tuple[T, str, int | None, int | None]:
+    ) -> tuple[T, str, int | None, int | None, Literal[0] | None]:
         try:
             model = response["model"]
             if model not in (self.profile.model, *self.profile.allowed_returned_models):
@@ -297,6 +298,9 @@ class ModelGateway:
             if redact(text, secrets) != text:
                 raise GatewayError("provider_response_contains_sensitive_data")
             value = output.model_validate_json(text)
+            serialized = value.model_dump_json()
+            if redact(serialized, secrets) != serialized:
+                raise GatewayError("provider_response_contains_sensitive_data")
             usage = response.get("usage") or {}
             cost = usage.get("cost")
             if cost is not None and cost != 0:
@@ -306,6 +310,7 @@ class ModelGateway:
                 model,
                 _token_count(usage.get("prompt_tokens")),
                 _token_count(usage.get("completion_tokens")),
+                0 if cost == 0 else None,
             )
         except (KeyError, IndexError, TypeError, AttributeError, ValidationError):
             raise RetryableGatewayError("provider_invalid_structured_output") from None

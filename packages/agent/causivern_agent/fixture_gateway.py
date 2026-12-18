@@ -43,6 +43,7 @@ class FixtureGateway:
             output_tokens=0,
             model_calls=1,
             tool_calls=0,
+            cost_microusd=0,
             elapsed_ms=int((monotonic() - started) * 1000),
         )
         budget.usage.append(usage)

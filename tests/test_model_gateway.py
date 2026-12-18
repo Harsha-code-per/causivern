@@ -250,3 +250,59 @@ def test_fixture_no_credentials(monkeypatch):
     assert result.usage.input_tokens == 0
     with pytest.raises(GatewayError, match="exhausted"):
         run(gateway)
+
+
+def test_failed_attempt_usage_recorded(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "fixture-key-for-auth")
+    budget = RunBudget(2, 100_000, 5)
+    gateway = ModelGateway(
+        profile(retry_limit=0),
+        transport=httpx.MockTransport(lambda request: httpx.Response(503)),
+    )
+    with pytest.raises(GatewayError, match="503"):
+        run(gateway, budget)
+    assert budget.calls == 1
+    assert sum(entry.model_calls for entry in budget.usage) == 1
+    assert budget.usage[0].input_tokens is None
+
+
+def test_schema_mode_and_returned_model_alias(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "fixture-key-for-auth")
+    settings = profile(
+        response_mode="json_schema", allowed_returned_models=["test/model-v1"]
+    )
+
+    def handler(request):
+        data = json.loads(request.content)
+        assert (
+            data["response_format"]["json_schema"]["schema"]
+            == Result.model_json_schema()
+        )
+        return response("test/model-v1")
+
+    completion = run(ModelGateway(settings, transport=httpx.MockTransport(handler)))
+    assert completion.usage.model == "test/model-v1"
+
+
+def test_missing_key_and_no_credentials_on_error(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    gateway = ModelGateway(
+        profile(),
+        transport=httpx.MockTransport(
+            lambda request: pytest.fail("unexpected outbound request")
+        ),
+    )
+    with pytest.raises(GatewayError, match="credential is unavailable"):
+        run(gateway)
+
+
+def test_daily_and_incident_call_limit(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "fixture-key-for-auth")
+    gateway = ModelGateway(
+        profile(), transport=httpx.MockTransport(lambda request: response())
+    )
+    budget = RunBudget(1, 100_000, 10)
+    assert run(gateway, budget).value.summary
+    with pytest.raises(BudgetExceeded, match="budget exhausted"):
+        run(gateway, budget)
+    assert sum(entry.model_calls for entry in budget.usage) == 1
