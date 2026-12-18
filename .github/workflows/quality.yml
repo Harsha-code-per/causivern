@@ -47,6 +47,10 @@ jobs:
         run: |
           uv run --locked ruff check .
           uv run --locked ruff format --check .
+      - name: Python typecheck
+        run: uv run --locked mypy
+      - name: Generated contract drift
+        run: pnpm contracts:check
       - name: Python tests
         run: uv run --locked pytest
       - name: Frontend typecheck

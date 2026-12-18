@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 from causivern_contracts import models
 from pydantic.json_schema import models_json_schema
@@ -65,8 +66,8 @@ def openapi_text() -> str:
         request: str | None = None,
         path_key: str | None = None,
         stream: bool = False,
-    ) -> dict:
-        result = {
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = {
             "responses": {
                 status: {
                     "description": "Successful response",

@@ -474,7 +474,12 @@ class ApprovalPackage(Contract):
             require_refs(
                 hypothesis.refuting_evidence_ids, evidence_ids, "refuting evidence"
             )
-        for item in (*self.timeline, *self.dependencies, *self.recommendations):
+        cited_items: tuple[TimelineEvent | DependencyEdge | Recommendation, ...] = (
+            *self.timeline,
+            *self.dependencies,
+            *self.recommendations,
+        )
+        for item in cited_items:
             require_refs(item.evidence_ids, evidence_ids, "evidence")
         if self.diagnosis:
             diagnosis = self.diagnosis
