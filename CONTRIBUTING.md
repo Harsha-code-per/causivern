@@ -12,3 +12,5 @@ Development is open to all four collaborators; there are no fixed assignments. B
 ## Review process
 
 Every PR is reviewed against its issue, full changes, integration behavior and actual check results. The reviewing agent records findings and verification in the PR. Resolve blocking defects before approval. The same standard applies to agent-authored PRs. GitHub prohibits self-approval; an eligible teammate must independently approve the owner's own PR. Only the owner performs merges.
+
+Report defects, failing checks and merge conflicts directly on the PR with actionable reproduction and expected behavior. The author resolves them, pushes the correction and reruns checks. Reviewers verify the updated head and close discussions after the fix is confirmed. The owner merges only after blocking findings and conflicts are resolved and required checks pass.
