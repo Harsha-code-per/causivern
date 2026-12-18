@@ -8,7 +8,7 @@ The "model" here is the playbook registry: no LLM is called, so no model usage.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import NAMESPACE_URL, UUID, uuid5
@@ -29,6 +29,7 @@ from causivern_contracts.models import (
     RunEvent,
     RunTrace,
     Signal,
+    SourceKind,
     ToolEvent,
     Usage,
 )
@@ -100,13 +101,20 @@ def investigate(
     revision: int = 1,
     budget: InvestigationBudget = InvestigationBudget(),
     clock: Callable[[], datetime] = _utc_now,
+    allowed_sources: Iterable[SourceKind] = tuple(SourceKind),
 ) -> InvestigationResult:
     started = clock()
     incident = adapter.project_incident(sanitize)
-    tools = ReadOnlyEvidenceTools(adapter, sanitize, clock)
+    tools = ReadOnlyEvidenceTools(
+        adapter, sanitize, allowed_sources=allowed_sources, clock=clock
+    )
     events: list[RunEvent] = []
     tool_events: list[ToolEvent] = []
     evidence: dict[UUID, Evidence] = {}
+    # One canonical evidence ID per record locator. Retrievals of the same record
+    # reuse it, so references never point at duplicate evidence.
+    canonical: dict[UUID, UUID] = {}
+    by_locator: dict[str, UUID] = {}
     flagged: set[UUID] = set()
     missing: list[str] = []
 
@@ -136,7 +144,23 @@ def investigate(
             )
             break
         outcome = tools.list_records(RecordQuery(offset=offset, limit=PAGE_SIZE))
-        tool_events.append(outcome.event)
+        for item in outcome.evidence:
+            if item.locator not in by_locator:
+                by_locator[item.locator] = item.id
+                evidence[item.id] = item
+            canonical[item.id] = by_locator[item.locator]
+        tool_events.append(
+            outcome.event.model_copy(
+                update={
+                    "evidence_ids": tuple(
+                        dict.fromkeys(
+                            canonical.get(item_id, item_id)
+                            for item_id in outcome.event.evidence_ids
+                        )
+                    )
+                }
+            )
+        )
         note(
             "tool",
             f"read {len(outcome.evidence)} records at offset {offset}",
@@ -146,9 +170,9 @@ def investigate(
         if outcome.event.status != "success":
             missing.append("A source read failed")
             break
-        for item in outcome.evidence:
-            evidence.setdefault(item.id, item)
-        flagged.update(outcome.flagged_record_ids)
+        flagged.update(
+            canonical.get(item_id, item_id) for item_id in outcome.flagged_record_ids
+        )
         if len(outcome.evidence) < PAGE_SIZE:
             complete_read = True
             break

@@ -1,0 +1,63 @@
+"""Credential masking at the model boundary: keys, values and bounded work."""
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from causivern_agent.redaction import redact
+
+
+@pytest.mark.parametrize(
+    "content, secret",
+    [
+        ("db_password=Sup3rSecretValue", "Sup3rSecretValue"),
+        ("client_secret: abcdef-123456-xyz", "abcdef-123456-xyz"),
+        ('{"access_token": "tok_live_abcdef123456"}', "tok_live_abcdef123456"),
+        ('{"x-db-password":"hunter2-long-value"}', "hunter2-long-value"),
+        ("apikey='k-9988776655aa'", "k-9988776655aa"),
+        ('{"password": 4815162342}', "4815162342"),
+    ],
+)
+def test_credential_keys_and_values_are_masked(content: str, secret: str) -> None:
+    text = redact(content)
+    assert secret not in text
+    assert "[REDACTED]" in text
+
+
+def test_long_secret_value_is_masked_completely() -> None:
+    secret = "S" * 2000 + "TAIL-MARKER"
+    text = redact(f'{{"password":"{secret}"}}')
+    assert "TAIL-MARKER" not in text
+    assert "SSSS" not in text
+
+
+def test_long_unquoted_value_is_masked_completely() -> None:
+    text = redact("token=" + "T" * 1500 + " next")
+    assert "TTTT" not in text
+    assert "next" in text
+
+
+def test_non_secret_keys_are_left_alone() -> None:
+    assert (
+        redact('{"status": "ok", "tokenizer": "bpe"}')
+        == '{"status": "ok", "tokenizer": "bpe"}'
+    )
+
+
+def test_unterminated_private_key_is_masked_to_the_end() -> None:
+    text = redact("header\n-----BEGIN RSA PRIVATE KEY-----\nMIIE-body-line\nmore")
+    assert "MIIE-body-line" not in text
+    assert "more" not in text
+
+
+def test_crafted_key_blocks_stay_fast() -> None:
+    body = "-----BEGIN RSA PRIVATE KEY-----\n" * 3000
+    started = datetime.now(UTC)
+    redact(body)
+    assert datetime.now(UTC) - started < timedelta(seconds=5)
+
+
+def test_repeated_secret_words_stay_fast() -> None:
+    body = "password" * 5000 + "=" + "x" * 10
+    started = datetime.now(UTC)
+    redact(body)
+    assert datetime.now(UTC) - started < timedelta(seconds=5)
