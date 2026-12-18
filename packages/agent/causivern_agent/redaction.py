@@ -13,6 +13,7 @@ _PATTERNS = (
         r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----"
     ),
     re.compile(r"\b(?:sk-or-v1-|nvapi-|gsk_|sk-|AIza)[A-Za-z0-9_-]{12,}\b"),
+    re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
     re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
     re.compile(r"(?i)\bhttps?://[^\s/@:]+:[^\s/@]+@"),
 )

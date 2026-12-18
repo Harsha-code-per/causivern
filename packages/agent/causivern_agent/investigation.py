@@ -1,0 +1,491 @@
+"""Bounded, deterministic investigation (#9) with verification (#11), diagnosis (#12)
+and proposed-only recommendations (#17).
+
+Every claim cites evidence that a read-only tool actually retrieved. Competing or
+missing evidence yields an abstention with confidence at most 0.5, never a guess.
+The "model" here is the playbook registry: no LLM is called, so no model usage.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from uuid import NAMESPACE_URL, UUID, uuid5
+
+from causivern_connectors.bundles import BundleAdapter, RecordQuery
+from causivern_connectors.tools import ReadOnlyEvidenceTools
+from causivern_contracts.models import (
+    ApprovalPackage,
+    CausalLink,
+    Claim,
+    Classification,
+    Diagnosis,
+    Evidence,
+    FailureClass,
+    Hypothesis,
+    Recommendation,
+    Run,
+    RunEvent,
+    RunTrace,
+    Signal,
+    ToolEvent,
+    Usage,
+)
+from pydantic import ValidationError
+
+from .detect import group_signals, severity_for
+from .playbooks import (
+    PLAYBOOKS,
+    Playbook,
+    dependency_names,
+    is_recovery,
+    location_of,
+    matches,
+)
+from .timeline import build_dependencies, build_timeline
+
+PAGE_SIZE = 500
+PROVIDER = "deterministic"
+MODEL = "playbook-v1"
+PROMPT_VERSION = "playbook-1"
+MAX_CONFIDENCE = 0.9
+UNDETERMINED_CONFIDENCE = 0.3
+FALLBACK_CONFIDENCE = 0.35
+MISSING_FALLBACK = "No known failure signature matched; manual review is needed"
+
+
+class InvestigationError(RuntimeError):
+    """Raised when an internal reference fails verification."""
+
+
+@dataclass(frozen=True)
+class InvestigationBudget:
+    max_tool_calls: int = 20
+
+
+@dataclass(frozen=True)
+class InvestigationResult:
+    package: ApprovalPackage
+    trace: RunTrace
+
+
+@dataclass(frozen=True)
+class _Decision:
+    classification: Classification | None
+    diagnosis: Diagnosis | None
+    hypotheses: tuple[Hypothesis, ...]
+    recommendations: tuple[Recommendation, ...]
+    completion: str
+    extra_missing: tuple[str, ...]
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _id(run_id: UUID, label: str) -> UUID:
+    return uuid5(NAMESPACE_URL, f"causivern:run:{run_id}:{label}")
+
+
+def _ids(items: Sequence[Evidence]) -> tuple[UUID, ...]:
+    return tuple(dict.fromkeys(item.id for item in items))
+
+
+def investigate(
+    adapter: BundleAdapter,
+    sanitize: Callable[[str], str],
+    *,
+    run_id: UUID,
+    revision: int = 1,
+    budget: InvestigationBudget = InvestigationBudget(),
+    clock: Callable[[], datetime] = _utc_now,
+) -> InvestigationResult:
+    started = clock()
+    incident = adapter.project_incident(sanitize)
+    tools = ReadOnlyEvidenceTools(adapter, sanitize, clock)
+    events: list[RunEvent] = []
+    tool_events: list[ToolEvent] = []
+    evidence: dict[UUID, Evidence] = {}
+    flagged: set[UUID] = set()
+    missing: list[str] = []
+
+    def note(
+        kind: str, summary: str, ids: Sequence[UUID] = (), tool: UUID | None = None
+    ):
+        events.append(
+            RunEvent(
+                run_id=run_id,
+                sequence=len(events) + 1,
+                occurred_at=clock(),
+                kind=kind,  # type: ignore[arg-type]
+                summary=summary,
+                evidence_ids=tuple(ids),
+                tool_event_id=tool,
+            )
+        )
+
+    note("state", "investigating")
+    offset = 0
+    complete_read = False
+    while True:
+        if len(tool_events) >= budget.max_tool_calls:
+            note("budget", "tool call budget reached before all records were read")
+            missing.append(
+                "The tool budget ended the read before every record was checked"
+            )
+            break
+        outcome = tools.list_records(RecordQuery(offset=offset, limit=PAGE_SIZE))
+        tool_events.append(outcome.event)
+        note(
+            "tool",
+            f"read {len(outcome.evidence)} records at offset {offset}",
+            [item.id for item in outcome.evidence],
+            outcome.event.id,
+        )
+        if outcome.event.status != "success":
+            missing.append("A source read failed")
+            break
+        for item in outcome.evidence:
+            evidence.setdefault(item.id, item)
+        flagged.update(outcome.flagged_record_ids)
+        if len(outcome.evidence) < PAGE_SIZE:
+            complete_read = True
+            break
+        offset += PAGE_SIZE
+
+    if flagged:
+        note(
+            "loop",
+            f"{len(flagged)} records held instruction-like text; not used as cause evidence",
+        )
+    all_items = tuple(evidence.values())
+    usable = tuple(item for item in all_items if item.id not in flagged)
+    related, first_signal = group_signals(incident)
+
+    decision = _decide(
+        run_id=run_id,
+        first_signal=first_signal,
+        related=related,
+        usable=usable,
+        missing=missing,
+        complete_read=complete_read,
+    )
+
+    timeline = build_timeline(usable)
+    dependencies, cycles = build_dependencies(usable)
+    for cycle in cycles:
+        note("loop", cycle)
+    note("diagnosis", decision.completion)
+    for recommendation in decision.recommendations:
+        note("recommendation", recommendation.description)
+    note("state", "awaiting_review")
+
+    generated = clock()
+    run_state = "awaiting_review"
+    tool_tuple = tuple(tool_events)
+    usage = (
+        Usage(
+            provider=PROVIDER,
+            model=MODEL,
+            prompt_version=PROMPT_VERSION,
+            model_calls=0,
+            tool_calls=len(tool_tuple),
+            elapsed_ms=max(0, int((generated - started).total_seconds() * 1000)),
+        ),
+    )
+    run = Run(
+        schema_version="1.0",
+        id=run_id,
+        incident_id=incident.id,
+        revision=revision,
+        state=run_state,  # type: ignore[arg-type]
+        created_at=started,
+        model_calls=0,
+        tool_calls=len(tool_tuple),
+    )
+    missing_all = tuple(dict.fromkeys([*missing, *decision.extra_missing]))
+    evidence_tuple = tuple(evidence.values())
+    try:
+        package = ApprovalPackage(
+            schema_version="1.0",
+            incident=incident,
+            run=run,
+            generated_at=generated,
+            classification=decision.classification,
+            evidence=evidence_tuple,
+            hypotheses=decision.hypotheses,
+            timeline=timeline,
+            dependencies=dependencies,
+            diagnosis=decision.diagnosis,
+            recommendations=decision.recommendations,
+            tool_events=tool_tuple,
+            usage=usage,
+            missing_evidence=missing_all,
+            completion=decision.completion,  # type: ignore[arg-type]
+        )
+    except ValidationError:
+        # Never report claims that fail contract validation. Only the failure is kept.
+        run = run.model_copy(update={"state": "failed"})
+        package = ApprovalPackage(
+            schema_version="1.0",
+            incident=incident,
+            run=run,
+            generated_at=generated,
+            evidence=evidence_tuple,
+            tool_events=tool_tuple,
+            usage=usage,
+            missing_evidence=(
+                "Assembled result failed validation; no claims are reported",
+            ),
+            completion="partial",
+        )
+    trace = RunTrace(
+        run=package.run,
+        events=tuple(events),
+        tool_events=tool_tuple,
+        evidence=evidence_tuple,
+        usage=usage,
+    )
+    return InvestigationResult(package=package, trace=trace)
+
+
+def _decide(
+    *,
+    run_id: UUID,
+    first_signal: Signal,
+    related: tuple[Signal, ...],
+    usable: tuple[Evidence, ...],
+    missing: list[str],
+    complete_read: bool,
+) -> _Decision:
+    if not usable:
+        return _Decision(
+            None,
+            None,
+            (),
+            (),
+            "partial",
+            ("No records were retrieved from the bundle",),
+        )
+
+    if not complete_read:
+        missing.append("Not every record was read, so absent evidence is unconfirmed")
+    related_ids = tuple(signal.id for signal in related)
+    symptom_evidence = next(
+        (item for item in usable if item.component == first_signal.component), usable[0]
+    )
+    symptom = Claim(
+        id=_id(run_id, "symptom"),
+        statement=first_signal.summary,
+        evidence_ids=(symptom_evidence.id,),
+    )
+
+    hits = {pb: matches(pb, usable) for pb in PLAYBOOKS}
+    hits = {pb: items for pb, items in hits.items() if items}
+    ranked = sorted(hits.items(), key=lambda pair: -len(pair[1]))
+    recovered = any(is_recovery(item) for item in usable)
+
+    if not hits and recovered:
+        recovery_items = tuple(item for item in usable if is_recovery(item))
+        classification = Classification(
+            outcome="false_alarm",
+            failure_class=FailureClass.UNKNOWN,
+            severity=severity_for("false_alarm", related),
+            rationale="Recovery is recorded and no failure signature matched the retrieved records.",
+            first_affected_component=first_signal.component,
+            related_signal_ids=related_ids,
+            evidence_ids=_ids(recovery_items),
+        )
+        return _Decision(classification, None, (), (), "false_alarm", ())
+
+    tie = len(ranked) > 1 and len(ranked[0][1]) == len(ranked[1][1])
+
+    if hits and not tie:
+        winner, winner_items = ranked[0]
+        location = location_of(winner_items)
+        if location is None:  # only alerts matched; alerts are never cause evidence
+            raise InvestigationError("cause match without a cause-capable component")
+        others = len(ranked) - 1
+        confidence = min(MAX_CONFIDENCE, 0.5 + 0.1 * len(winner_items))
+        if others:
+            confidence -= 0.1
+        if recovered:
+            confidence -= 0.1
+        rationale = (
+            f"{len(winner_items)} retrieved records match the {winner.failure_class.value} "
+            f"signatures; {others} competing class(es) matched fewer records."
+        )
+        root_ids = _ids(winner_items)
+        root = Claim(
+            id=_id(run_id, "root"),
+            statement=f"{winner.summary} in {location}",
+            evidence_ids=root_ids,
+        )
+        classification = Classification(
+            outcome="incident",
+            failure_class=winner.failure_class,
+            severity=severity_for("incident", related),
+            rationale=f"{winner.summary}; retrieved evidence supports this class.",
+            first_affected_component=first_signal.component,
+            related_signal_ids=related_ids,
+            evidence_ids=root_ids,
+        )
+        diagnosis = Diagnosis(
+            symptom=symptom,
+            root_cause=root,
+            root_cause_location=location,
+            causal_chain=(_link(root, symptom),),
+            confidence=round(confidence, 2),
+            confidence_rationale=rationale,
+        )
+        hypotheses = tuple(
+            _hypothesis(run_id, pb, items, supported=pb is winner)
+            for pb, items in ranked
+        )
+        recommendation = Recommendation(
+            action=winner.action,  # type: ignore[arg-type]
+            description=winner.change.format(component=location),
+            location=location,
+            risks=winner.risks,
+            impacted_components=(location,),
+            validation=winner.validation,
+            rollback=winner.rollback,
+            evidence_ids=root_ids,
+        )
+        return _Decision(
+            classification, diagnosis, hypotheses, (recommendation,), "complete", ()
+        )
+
+    if hits and tie:
+        tied_items = tuple(item for _, items in ranked for item in items)
+        return _abstain(
+            related,
+            symptom,
+            hypotheses=tuple(
+                _hypothesis(run_id, pb, items, supported=False) for pb, items in ranked
+            ),
+            evidence_ids=_ids(tied_items),
+            reason="Two failure classes have equal evidence; the retrieved records cannot separate them",
+            failure_class=FailureClass.UNKNOWN,
+            first_component=first_signal.component,
+            related_ids=related_ids,
+        )
+
+    names = dependency_names(usable)
+    location = location_of(usable)
+    if len(names) >= 2 or location is None:
+        return _abstain(
+            related,
+            symptom,
+            hypotheses=(),
+            evidence_ids=_ids(usable),
+            reason=(
+                "Retrieved records name more than one dependency: "
+                + ", ".join(sorted(names))
+                if len(names) >= 2
+                else "No cause-capable record was retrieved"
+            ),
+            failure_class=FailureClass.UNKNOWN,
+            first_component=first_signal.component,
+            related_ids=related_ids,
+        )
+
+    location_items = tuple(item for item in usable if item.component == location)
+    root = Claim(
+        id=_id(run_id, "root"),
+        statement=f"Probable location in {location}; no known failure signature matched",
+        evidence_ids=_ids(location_items),
+    )
+    classification = Classification(
+        outcome="incident",
+        failure_class=FailureClass.UNKNOWN,
+        severity=severity_for("incident", related),
+        rationale="No failure signature matched; the classification is unknown.",
+        first_affected_component=first_signal.component,
+        related_signal_ids=related_ids,
+        evidence_ids=_ids(usable),
+    )
+    diagnosis = Diagnosis(
+        symptom=symptom,
+        root_cause=root,
+        root_cause_location=location,
+        causal_chain=(_link(root, symptom),),
+        confidence=FALLBACK_CONFIDENCE,
+        confidence_rationale="Location is inferred from record priority only, not from a matched cause.",
+        missing_evidence=(MISSING_FALLBACK,),
+    )
+    recommendation = Recommendation(
+        action="escalate",
+        description=f"Ask the owner of {location} to confirm the cause before any change",
+        location=location,
+        risks=("The cause is unconfirmed, so a change may not fix it",),
+        impacted_components=(location,),
+        validation=("Confirm the failing path and its recent changes",),
+        rollback=("No change is proposed",),
+        evidence_ids=_ids(location_items),
+    )
+    return _Decision(
+        classification, diagnosis, (), (recommendation,), "partial", (MISSING_FALLBACK,)
+    )
+
+
+def _link(root: Claim, symptom: Claim) -> CausalLink:
+    return CausalLink(
+        cause_claim_id=root.id,
+        effect_claim_id=symptom.id,
+        evidence_ids=tuple(dict.fromkeys((*root.evidence_ids, *symptom.evidence_ids))),
+    )
+
+
+def _hypothesis(
+    run_id: UUID, pb: Playbook, items: Sequence[Evidence], *, supported: bool
+) -> Hypothesis:
+    ids = _ids(items)
+    return Hypothesis(
+        id=_id(run_id, f"hypothesis:{pb.failure_class.value}"),
+        statement=pb.summary,
+        status="supported" if supported else "open",
+        supporting_evidence_ids=ids,
+        missing_evidence=() if supported else ("Competing evidence is not resolved",),
+    )
+
+
+def _abstain(
+    related: tuple[Signal, ...],
+    symptom: Claim,
+    *,
+    hypotheses: tuple[Hypothesis, ...],
+    evidence_ids: tuple[UUID, ...],
+    reason: str,
+    failure_class: FailureClass,
+    first_component: str,
+    related_ids: tuple[UUID, ...],
+) -> _Decision:
+    classification = Classification(
+        outcome="incident",
+        failure_class=failure_class,
+        severity=severity_for("incident", related),
+        rationale="The root cause is not determined; see missing evidence.",
+        first_affected_component=first_component,
+        related_signal_ids=related_ids,
+        evidence_ids=evidence_ids,
+    )
+    diagnosis = Diagnosis(
+        symptom=symptom,
+        confidence=UNDETERMINED_CONFIDENCE,
+        confidence_rationale=reason,
+        missing_evidence=(reason,),
+    )
+    recommendation = Recommendation(
+        action="escalate",
+        description="Ask the on-call owner to confirm the cause; the evidence points at more than one candidate",
+        impacted_components=(),
+        risks=("Acting on one candidate may hide the real cause",),
+        validation=("Collect the missing evidence listed in this package",),
+        rollback=("No change is proposed",),
+        evidence_ids=symptom.evidence_ids,
+    )
+    return _Decision(
+        classification, diagnosis, hypotheses, (recommendation,), "partial", ()
+    )
