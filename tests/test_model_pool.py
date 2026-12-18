@@ -1,0 +1,276 @@
+"""Free-only routing, account quota sharing and failover tests."""
+
+import asyncio
+import json
+
+import httpx
+import pytest
+from causivern_agent.budget import BudgetExceeded, RunBudget
+from causivern_agent.model_config import ModelProfile, Provider
+from causivern_agent.model_gateway import GatewayError, Message
+from causivern_agent.model_pool import (
+    ModelPool,
+    PoolAccount,
+    PoolConfig,
+    PoolModel,
+    PoolUnavailable,
+)
+from pydantic import BaseModel, ValidationError
+
+
+class Output(BaseModel):
+    summary: str
+
+
+def account(
+    provider: Provider, models: tuple[PoolModel, ...], **changes
+) -> PoolAccount:
+    settings = {
+        "provider": provider,
+        "models": models,
+        "free_access_confirmed": True,
+        "calls_per_minute": 5,
+        "daily_calls": 10,
+        "daily_tokens": 100_000,
+    }
+    return PoolAccount.model_validate(settings | changes)
+
+
+def model(name: str, tier="fast", latency=100, **changes):
+    return PoolModel.model_validate(
+        {
+            "model": name,
+            "tier": tier,
+            "initial_latency_ms": latency,
+            "context_tokens": 16_000,
+            "max_output_tokens": 128,
+        }
+        | changes
+    )
+
+
+def response(profile: ModelProfile, **changes):
+    return httpx.Response(
+        200,
+        json={
+            "model": profile.model,
+            "choices": [
+                {"finish_reason": "stop", "message": {"content": '{"summary":"ok"}'}}
+            ],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 4, "cost": 0},
+        }
+        | changes,
+    )
+
+
+def call(pool, budget=None, task="fast", data_kind="synthetic"):
+    return asyncio.run(
+        pool.complete(
+            [Message(role="user", content="fictional test")],
+            Output,
+            budget or RunBudget(6, 100_000, 5),
+            prompt_version="test-v1",
+            data_kind=data_kind,
+            task=task,
+        )
+    )
+
+
+def test_429_fails_over_to_other_account_and_cools_all_models():
+    accounts = (
+        account(Provider.GROQ, (model("g1"), model("g2", latency=110))),
+        account(Provider.GEMINI, (model("m1", latency=200),)),
+    )
+    seen = []
+
+    def transport(profile):
+        def handler(request):
+            seen.append(profile.model)
+            if profile.provider == Provider.GROQ:
+                return httpx.Response(429, headers={"Retry-After": "120"})
+            return response(profile)
+
+        return httpx.MockTransport(handler)
+
+    pool = ModelPool(
+        PoolConfig(accounts=accounts),
+        transport_factory=transport,
+        credential_resolver=lambda profile: "test-key-" + profile.provider.value,
+    )
+    budget = RunBudget(6, 100_000, 5)
+    result = call(pool, budget)
+    assert result.usage.provider == "gemini"
+    assert seen == ["g1", "m1"]
+    assert [record.model for record in budget.usage] == seen
+    assert budget.calls == 2
+    assert pool.status()[0]["cooldown_seconds"] >= 118
+    assert call(pool).usage.model == "m1"
+    assert seen == ["g1", "m1", "m1"]
+
+
+def test_shared_account_limit_across_models_and_tasks():
+    accounts = (
+        account(
+            Provider.GROQ, (model("fast"), model("deep", tier="deep")), daily_calls=1
+        ),
+        account(Provider.GEMINI, (model("other", tier="deep", latency=200),)),
+    )
+    seen = []
+
+    def transport(profile):
+        def handler(request):
+            seen.append(profile.model)
+            return response(profile)
+
+        return httpx.MockTransport(handler)
+
+    pool = ModelPool(
+        PoolConfig(accounts=accounts),
+        transport_factory=transport,
+        credential_resolver=lambda _: "test-key",
+    )
+    assert call(pool, task="fast").usage.model == "fast"
+    budget = RunBudget(3, 100_000, 5)
+    assert call(pool, budget, task="deep").usage.model == "other"
+    assert seen == ["fast", "other"]
+    assert pool.status()[0]["daily_calls"] == 1
+    assert budget.calls == 1
+
+
+def test_task_tier_and_measured_candidates_are_preferred():
+    accounts = (
+        account(
+            Provider.GROQ,
+            (
+                model("quick", latency=300),
+                model("deep", tier="deep", latency=600),
+                model("unknown", latency=None),
+            ),
+        ),
+        account(Provider.GEMINI, (model("faster", latency=100),)),
+    )
+    pool = ModelPool(
+        PoolConfig(accounts=accounts),
+        transport_factory=lambda p: httpx.MockTransport(lambda r: response(p)),
+        credential_resolver=lambda _: "test-key",
+    )
+    assert call(pool, task="deep").usage.model == "deep"
+    assert call(pool, task="fast").usage.model == "faster"
+
+
+@pytest.mark.parametrize("status", [408, 500, 503])
+def test_transient_provider_failure_uses_other_account(status):
+    seen = []
+
+    def transport(profile):
+        def handler(request):
+            seen.append(profile.model)
+            return (
+                httpx.Response(status)
+                if profile.provider == Provider.GROQ
+                else response(profile)
+            )
+
+        return httpx.MockTransport(handler)
+
+    pool = ModelPool(
+        PoolConfig(
+            accounts=(
+                account(Provider.GROQ, (model("g1"), model("g2"))),
+                account(Provider.GEMINI, (model("m1", latency=200),)),
+            )
+        ),
+        transport_factory=transport,
+        credential_resolver=lambda _: "test-key",
+    )
+    assert call(pool).usage.model == "m1"
+    assert seen == ["g1", "m1"]
+
+
+def test_nonzero_cost_stops_pool_and_no_resend():
+    seen = []
+
+    def transport(profile):
+        def handler(request):
+            seen.append(profile.model)
+            return (
+                response(profile, usage={"cost": 0.1})
+                if profile.provider == Provider.GROQ
+                else response(profile)
+            )
+
+        return httpx.MockTransport(handler)
+
+    pool = ModelPool(
+        PoolConfig(
+            accounts=(
+                account(Provider.GROQ, (model("g1"),)),
+                account(Provider.GEMINI, (model("m1", latency=200),)),
+            )
+        ),
+        transport_factory=transport,
+        credential_resolver=lambda _: "test-key",
+    )
+    with pytest.raises(GatewayError, match="nonzero_cost"):
+        call(pool)
+    assert seen == ["g1"]
+    assert pool.status()[0]["disabled"] is True
+
+
+def test_unconfirmed_or_unapproved_provider_never_called():
+    accounts = (
+        account(
+            Provider.GROQ, (model("free-unconfirmed"),), free_access_confirmed=False
+        ),
+        account(Provider.GEMINI, (model("data-unapproved"),)),
+    )
+    pool = ModelPool(
+        PoolConfig(accounts=accounts),
+        transport_factory=lambda _: httpx.MockTransport(
+            lambda _: pytest.fail("unapproved request")
+        ),
+        credential_resolver=lambda _: "test-key",
+    )
+    with pytest.raises(PoolUnavailable):
+        call(pool, data_kind="redacted")
+
+
+def test_global_budget_and_max_attempts():
+    accounts = (
+        account(Provider.GROQ, (model("g1"),)),
+        account(Provider.GEMINI, (model("m1"),)),
+    )
+    pool = ModelPool(
+        PoolConfig(accounts=accounts, max_attempts=1),
+        transport_factory=lambda _: httpx.MockTransport(lambda r: httpx.Response(429)),
+        credential_resolver=lambda _: "test-key",
+    )
+    budget = RunBudget(1, 100_000, 5)
+    with pytest.raises((PoolUnavailable, BudgetExceeded)):
+        call(pool, budget)
+    assert budget.calls == 1
+
+
+def test_paid_openrouter_config_invalid():
+    with pytest.raises(ValidationError, match=":free"):
+        account(Provider.OPENROUTER, (model("paid/model"),))
+
+
+def test_byok_resolver_and_status_never_expose_key():
+    settings = account(Provider.GROQ, (model("g1"),))
+
+    def transport(profile):
+        def handler(request):
+            assert request.headers["authorization"] == "Bearer workspace-key"
+            assert "workspace-key" not in request.content.decode()
+            return response(profile)
+
+        return httpx.MockTransport(handler)
+
+    pool = ModelPool(
+        PoolConfig(accounts=(settings,)),
+        transport_factory=transport,
+        credential_resolver=lambda _: "workspace-key",
+    )
+    assert call(pool).value.summary == "ok"
+    assert "workspace-key" not in json.dumps(pool.status())

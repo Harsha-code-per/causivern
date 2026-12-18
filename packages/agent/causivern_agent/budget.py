@@ -15,6 +15,14 @@ class BudgetExceeded(RuntimeError):
     """A request would exceed a configured budget."""
 
 
+class QuotaExceeded(BudgetExceeded):
+    """A provider or shared account quota is exhausted."""
+
+
+class ContextBudgetExceeded(BudgetExceeded):
+    """A specific model cannot fit the request."""
+
+
 @dataclass
 class RunBudget:
     max_calls: int
@@ -57,11 +65,17 @@ class RunBudget:
         self.reserved_tokens -= tokens
 
 
-class ProfileQuota:
-    """Use one instance per configured profile and process."""
+class AccountQuota:
+    """In-memory shared limits for one provider account, across model routes."""
 
-    def __init__(self, profile: ModelProfile) -> None:
-        self.profile = profile
+    def __init__(
+        self, calls_per_minute: int, daily_calls: int, daily_tokens: int
+    ) -> None:
+        if min(calls_per_minute, daily_calls, daily_tokens) <= 0:
+            raise ValueError("quota limits must be positive")
+        self.calls_per_minute = calls_per_minute
+        self.max_daily_calls = daily_calls
+        self.max_daily_tokens = daily_tokens
         self.day = datetime.now(UTC).date()
         self.daily_calls = 0
         self.daily_tokens = 0
@@ -79,11 +93,47 @@ class ProfileQuota:
         while self.recent_calls and now - self.recent_calls[0] >= 60:
             self.recent_calls.popleft()
         if (
-            self.daily_calls >= self.profile.daily_calls
-            or self.daily_tokens + tokens > self.profile.daily_tokens
-            or len(self.recent_calls) >= self.profile.calls_per_minute
+            self.daily_calls >= self.max_daily_calls
+            or self.daily_tokens + tokens > self.max_daily_tokens
+            or len(self.recent_calls) >= self.calls_per_minute
         ):
-            raise BudgetExceeded("configured provider quota exhausted")
+            raise QuotaExceeded("configured provider quota exhausted")
         self.daily_calls += 1
         self.daily_tokens += tokens
         self.recent_calls.append(now)
+
+    def cancel_reservation(self, tokens: int) -> None:
+        """Rollback a reservation before the event loop yields."""
+        self.daily_calls -= 1
+        self.daily_tokens -= tokens
+        self.recent_calls.pop()
+
+    def charge_extra(self, tokens: int) -> None:
+        self.daily_tokens += tokens
+
+
+class ProfileQuota(AccountQuota):
+    """A model-specific quota optionally sharing an account-wide coordinator."""
+
+    def __init__(
+        self, profile: ModelProfile, *, account: AccountQuota | None = None
+    ) -> None:
+        super().__init__(
+            profile.calls_per_minute, profile.daily_calls, profile.daily_tokens
+        )
+        self.profile = profile
+        self.account = account
+
+    def reserve(self, tokens: int) -> None:
+        super().reserve(tokens)
+        if self.account is not None:
+            try:
+                self.account.reserve(tokens)
+            except QuotaExceeded:
+                super().cancel_reservation(tokens)
+                raise
+
+    def charge_extra(self, tokens: int) -> None:
+        super().charge_extra(tokens)
+        if self.account is not None:
+            self.account.charge_extra(tokens)

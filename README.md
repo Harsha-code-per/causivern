@@ -14,6 +14,7 @@ Causivern investigates abnormal data-platform signals, reconstructs causal chain
 - [Incident bundle format](docs/bundles.md)
 - [Delivery plan and claimable work](docs/backlog.md)
 - [Zero-cost operation](docs/zero-cost.md)
+- [Free model discovery and routing](docs/model-pool.md)
 - [UI direction](docs/design.md)
 - [Contributing](CONTRIBUTING.md)
 - [Agent instructions](AGENTS.md)
