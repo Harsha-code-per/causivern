@@ -16,7 +16,7 @@ Causivern investigates abnormal data-platform signals, reconstructs causal chain
 - [Contributing](CONTRIBUTING.md)
 - [Agent instructions](AGENTS.md)
 
-Claim an open [issue](https://github.com/Harsha-code-per/causivern/issues), work on a feature branch and submit a pull request. Only the repository owner merges to main.
+Claim an open [issue](https://github.com/Harsha-code-per/causivern/issues), work on a feature branch and submit a pull request. Only the repository owner account merges to main, directly or through an explicitly authorized agent.
 
 Licensed under [Apache 2.0](LICENSE).
 
