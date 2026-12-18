@@ -4,6 +4,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /usr/local/bin/uv
 COPY pyproject.toml uv.lock ./
 COPY packages/contracts ./packages/contracts
 COPY packages/agent ./packages/agent
+COPY packages/connectors ./packages/connectors
 RUN uv sync --frozen --no-dev
 COPY apps/api ./apps/api
 ENV PATH="/app/.venv/bin:$PATH"
