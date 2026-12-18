@@ -1,0 +1,10 @@
+# Contributing
+
+1. Pick an unassigned issue, assign yourself or comment to claim it and check dependencies.
+2. Sync main and create `feat/<issue>-short-name` or `fix/<issue>-short-name`.
+3. Read AGENTS.md and the relevant contracts. Discuss breaking changes on the issue.
+4. Implement acceptance criteria, run the affected checks, update docs and open a PR with `Closes #<issue>`.
+5. Request review. Address feedback and keep checks passing. Harsha-code-per alone merges via squash PR.
+6. Keep commits focused. Never share keys, real data, or secrets in issues, PRs or agent prompts.
+
+Development is open to all four collaborators; there are no fixed assignments. Blocked work should state the dependency in its issue. Review others' work and maintain reproducible verification. Application setup commands will be added by the foundation issue. Bootstrap checks run with `python3 scripts/check_docs.py`.
