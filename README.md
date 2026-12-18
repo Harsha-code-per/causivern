@@ -41,4 +41,4 @@ pnpm install --frozen-lockfile
 uv run uvicorn causivern_api.main:app --app-dir apps/api --reload
 ```
 
-In another terminal run `pnpm dev`. Check with `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`, `pnpm contracts:check`, `pnpm typecheck`, `pnpm build` and `python3 scripts/check_docs.py`. Model calls and incident fixtures will be integrated by their downstream issues; no credentials are needed for the foundation.
+In another terminal run `pnpm dev`. Check with `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`, `pnpm contracts:check`, `pnpm typecheck`, `pnpm build` and `python3 scripts/check_docs.py`. Default pytest coverage uses synthetic fixtures and blocks Python network sockets; the opt-in live model smoke command and explicit local integration checks are documented separately. No credentials are needed for the foundation.
