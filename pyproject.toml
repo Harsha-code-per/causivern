@@ -17,6 +17,7 @@ dev = [
     "ruff>=0.11,<1",
     "mypy>=1.15,<2",
     "pytest-socket>=0.8,<1",
+    "types-simplejson>=3.20,<4",
 ]
 
 [tool.pytest.ini_options]

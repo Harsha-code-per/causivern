@@ -8,9 +8,11 @@ import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from decimal import Decimal
 from typing import Annotated, Literal, Protocol, Self
 from uuid import NAMESPACE_URL, UUID, uuid5
 
+import simplejson
 from causivern_contracts.models import (
     Identifier,
     Incident,
@@ -23,7 +25,6 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    JsonValue,
     ValidationError,
     model_validator,
 )
@@ -31,6 +32,11 @@ from pydantic import (
 MAX_BUNDLE_BYTES = 10 * 1024 * 1024
 MAX_RECORDS = 10_000
 MAX_SIGNALS = 1_000
+
+# Decimal retains JSON numeric precision without binary float conversion.
+type BundleValue = (
+    str | int | Decimal | bool | None | list[BundleValue] | dict[str, BundleValue]
+)
 
 
 class BundleError(ValueError):
@@ -55,7 +61,7 @@ class _RecordInput(_Input):
     component: Identifier = Field(repr=False)
     source_locator: Identifier | None = Field(default=None, repr=False)
     observed_at: Timestamp | None = None
-    content: JsonValue = Field(repr=False)
+    content: BundleValue = Field(repr=False)
 
 
 class _BundleInput(_Input):
@@ -83,6 +89,7 @@ class RecordMetadata:
 class SourceRecord:
     metadata: RecordMetadata
     content: str = field(repr=False)
+    content_kind: Literal["text", "json"]
 
 
 @dataclass(frozen=True)
@@ -92,6 +99,14 @@ class _NormalizedSignal:
     component: str = field(repr=False)
     observed_at: datetime
     summary: str = field(repr=False)
+    source_id: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class SignalProvenance:
+    id: UUID
+    source: SourceKind
+    source_id: str = field(repr=False)
 
 
 class RecordQuery(BaseModel):
@@ -124,8 +139,10 @@ def _unique_source_ids(items: Sequence[_SignalInput | _RecordInput]) -> None:
         raise BundleError("duplicate source record identifier")
 
 
-def _reject_duplicate_keys(pairs: list[tuple[str, JsonValue]]) -> dict[str, JsonValue]:
-    result: dict[str, JsonValue] = {}
+def _reject_duplicate_keys(
+    pairs: list[tuple[str, BundleValue]],
+) -> dict[str, BundleValue]:
+    result: dict[str, BundleValue] = {}
     for key, value in pairs:
         if key in result:
             raise BundleError("duplicate JSON object key")
@@ -135,6 +152,18 @@ def _reject_duplicate_keys(pairs: list[tuple[str, JsonValue]]) -> dict[str, Json
 
 def _reject_nonfinite(_: str) -> None:
     raise BundleError("nonfinite JSON number")
+
+
+def _validate_unicode(value: BundleValue) -> None:
+    if isinstance(value, str):
+        value.encode("utf-8")
+    elif isinstance(value, list):
+        for item in value:
+            _validate_unicode(item)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            key.encode("utf-8")
+            _validate_unicode(item)
 
 
 def _identifier(namespace: UUID, kind: str, source: SourceKind, source_id: str) -> UUID:
@@ -177,6 +206,7 @@ class BundleAdapter:
                 component=item.component,
                 observed_at=item.observed_at,
                 summary=item.summary,
+                source_id=item.source_id,
             )
             for item in data.signals
         )
@@ -197,15 +227,18 @@ class BundleAdapter:
             content = (
                 item.content
                 if isinstance(item.content, str)
-                else json.dumps(
+                else simplejson.dumps(
                     item.content,
+                    use_decimal=True,
                     ensure_ascii=False,
                     sort_keys=True,
                     separators=(",", ":"),
                     allow_nan=False,
                 )
             )
-            records[record_id] = SourceRecord(metadata, content)
+            records[record_id] = SourceRecord(
+                metadata, content, "text" if isinstance(item.content, str) else "json"
+            )
         self._records = records
         self._metadata = tuple(
             sorted(
@@ -231,7 +264,9 @@ class BundleAdapter:
                 payload.decode("utf-8"),
                 object_pairs_hook=_reject_duplicate_keys,
                 parse_constant=_reject_nonfinite,
+                parse_float=Decimal,
             )
+            _validate_unicode(raw)
             return cls(_BundleInput.model_validate(raw))
         except BundleError:
             raise
@@ -240,7 +275,7 @@ class BundleAdapter:
             UnicodeError,
             RecursionError,
             ValidationError,
-            OverflowError,
+            ArithmeticError,
         ):
             # Raw input and Pydantic error details can contain credentials/PII.
             raise BundleError("invalid incident bundle") from None
@@ -248,6 +283,12 @@ class BundleAdapter:
     @property
     def incident_id(self) -> UUID:
         return self._incident_id
+
+    def signal_provenance(self, signal_id: UUID) -> SignalProvenance:
+        for signal in self._signals:
+            if signal.id == signal_id:
+                return SignalProvenance(signal.id, signal.source, signal.source_id)
+        raise BundleError("source signal not found")
 
     def project_incident(self, sanitize: Callable[[str], str]) -> Incident:
         """An explicit trusted redactor is required to build the public contract."""

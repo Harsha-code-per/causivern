@@ -135,3 +135,39 @@ def test_sanitizer_error_cannot_expose_raw_content(adapter):
     with pytest.raises(BundleError, match="projection failed") as error:
         adapter.project_incident(failing_sanitizer)
     assert "private-synthetic-value" not in str(error.value)
+
+
+def test_precise_decimal_and_content_kind(bundle_data):
+    bundle_data["records"][0]["content"] = "0.12345678901234567890123456789"
+    bundle_data["records"][1]["content"] = {"value": "DECIMAL_PLACEHOLDER"}
+    payload = (
+        json.dumps(bundle_data)
+        .replace('"DECIMAL_PLACEHOLDER"', "0.12345678901234567890123456789")
+        .encode()
+    )
+    snapshot = BundleAdapter.from_json(payload)
+    metric = snapshot.read_record(
+        snapshot.list_records(RecordQuery(source=SourceKind.METRIC))[0].id
+    )
+    log = snapshot.read_record(
+        snapshot.list_records(RecordQuery(source=SourceKind.LOG))[0].id
+    )
+    assert metric.content == '{"value":0.12345678901234567890123456789}'
+    assert metric.content_kind == "json"
+    assert log.content == "0.12345678901234567890123456789"
+    assert log.content_kind == "text"
+
+
+def test_unicode_surrogate_rejected(bundle_data):
+    bundle_data["records"][0]["content"] = "\ud800"
+    with pytest.raises(BundleError, match="invalid incident bundle"):
+        BundleAdapter.from_json(json.dumps(bundle_data).encode())
+
+
+def test_signal_source_provenance(adapter):
+    signal = adapter.project_incident(lambda text: text).signals[0]
+    provenance = adapter.signal_provenance(signal.id)
+    assert provenance.source_id == "alert-1"
+    assert provenance.source == SourceKind.ALERT
+    with pytest.raises(BundleError, match="not found"):
+        adapter.signal_provenance(uuid4())
