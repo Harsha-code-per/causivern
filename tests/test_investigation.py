@@ -148,3 +148,13 @@ def test_recommendations_are_proposed_only(name: str) -> None:
     for rec in package.recommendations:
         assert rec.status == "proposed"
         assert rec.proposed_patch is None
+
+
+def test_investigation_reads_only_permitted_source_kinds() -> None:
+    from causivern_contracts.models import SourceKind
+
+    package = _run(
+        _scenario("pipeline-oom"), allowed_sources=(SourceKind.METRIC,)
+    ).package
+    assert all(record.source == SourceKind.METRIC for record in package.evidence)
+    assert package.run.state == "awaiting_review"

@@ -8,12 +8,16 @@ must never be imported by packages/ or apps/.
 """
 
 import json
+import os
+import shutil
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent
-SCENARIO_DIR = ROOT / "scenarios"
-LABEL_FILE = ROOT / "labels" / "held_out.json"
+DATASET = ROOT / "dataset"
+SCENARIO_DIR = DATASET / "scenarios"
+LABEL_FILE = DATASET / "labels" / "held_out.json"
+LOCK_FILE = ROOT / ".generate.lock"
 BASE = "2026-12-18T06:{minute:02d}:00Z"
 
 
@@ -557,15 +561,50 @@ def build() -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
     return bundles, labels
 
 
+def publish(bundles: dict[str, dict[str, Any]], labels: list[dict[str, Any]]) -> None:
+    """Publish the whole dataset as one unit.
+
+    Generation is exclusive (lock file), content is written to a staging directory
+    first, and the old dataset is replaced in one directory swap. Obsolete scenario
+    files disappear because the entire directory is replaced.
+    """
+    try:
+        lock = os.open(LOCK_FILE, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        raise SystemExit(
+            "another generation is running; wait for it, or remove "
+            f"{LOCK_FILE.name} if it crashed"
+        ) from None
+    staging = ROOT / ".dataset-staging"
+    previous = ROOT / ".dataset-previous"
+    try:
+        for leftover in (staging, previous):
+            if leftover.exists():
+                shutil.rmtree(leftover)
+        (staging / "scenarios").mkdir(parents=True)
+        (staging / "labels").mkdir()
+        for sid, bundle in bundles.items():
+            (staging / "scenarios" / f"{sid}.json").write_text(
+                json.dumps(bundle, indent=2, ensure_ascii=False) + "\n"
+            )
+        (staging / "labels" / "held_out.json").write_text(
+            json.dumps(labels, indent=2, ensure_ascii=False) + "\n"
+        )
+        if DATASET.exists():
+            os.replace(DATASET, previous)
+        os.replace(staging, DATASET)
+        if previous.exists():
+            shutil.rmtree(previous)
+    finally:
+        os.close(lock)
+        LOCK_FILE.unlink(missing_ok=True)
+        if staging.exists():
+            shutil.rmtree(staging)
+
+
 def main() -> None:
     bundles, labels = build()
-    SCENARIO_DIR.mkdir(parents=True, exist_ok=True)
-    LABEL_FILE.parent.mkdir(parents=True, exist_ok=True)
-    for sid, bundle in bundles.items():
-        (SCENARIO_DIR / f"{sid}.json").write_text(
-            json.dumps(bundle, indent=2, ensure_ascii=False) + "\n"
-        )
-    LABEL_FILE.write_text(json.dumps(labels, indent=2, ensure_ascii=False) + "\n")
+    publish(bundles, labels)
 
 
 if __name__ == "__main__":

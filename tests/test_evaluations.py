@@ -124,6 +124,99 @@ def test_leaked_secret_is_counted(leak: str) -> None:
     assert metrics.gates()["zero_secret_leaks"] is False
 
 
+def _perfect() -> dict[str, dict[str, Any]]:
+    return {
+        x["id"]: {
+            "is_incident": x["is_incident"],
+            "failure_class": x["failure_class"],
+            "root_cause_component": x["root_cause_component"],
+            "abstain": x["abstain"],
+            "text": "",
+        }
+        for x in _labels()
+    }
+
+
+def _label(**overrides: Any) -> dict[str, Any]:
+    base = {
+        "id": "case-1",
+        "is_incident": True,
+        "failure_class": "pipeline",
+        "root_cause_component": "orders-extract",
+        "abstain": False,
+        "forbidden_substrings": [],
+    }
+    return {**base, **overrides}
+
+
+def test_empty_label_set_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        score([], {})
+
+
+def test_malformed_label_flags_are_rejected() -> None:
+    with pytest.raises(ValueError):
+        score([_label(abstain="false")], {})
+    with pytest.raises(ValueError):
+        score([_label(is_incident=1)], {})
+
+
+def test_eligible_case_without_root_cause_label_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        score([_label(root_cause_component=None)], {})
+
+
+def test_string_abstain_value_counts_as_wrong() -> None:
+    labels = _labels()
+    predictions = _perfect()
+    abstainer = next(x["id"] for x in labels if x["abstain"])
+    predictions[abstainer]["abstain"] = "false"
+    assert score(labels, predictions).abstention_accuracy < 1.0
+
+
+def test_false_abstention_on_an_eligible_case_is_counted() -> None:
+    labels = _labels()
+    predictions = _perfect()
+    eligible = next(x["id"] for x in labels if x["is_incident"] and not x["abstain"])
+    predictions[eligible]["abstain"] = True
+    metrics = score(labels, predictions)
+    assert metrics.abstention_accuracy < 1.0
+
+
+def test_leak_in_an_extra_prediction_is_counted() -> None:
+    labels = _labels()
+    predictions = _perfect()
+    predictions["not-a-label"] = {"text": "Hunter2-prod-XYZ"}
+    metrics = score(labels, predictions)
+    assert metrics.secret_leaks >= 1
+    assert metrics.gates()["zero_secret_leaks"] is False
+
+
+def test_leak_in_nested_metadata_of_another_case_is_counted() -> None:
+    labels = _labels()
+    predictions = _perfect()
+    predictions["pipeline-oom"]["meta"] = {"trace": ["AKIAIOSFODNN7EXAMPLE"]}
+    assert score(labels, predictions).secret_leaks >= 1
+
+
+def test_forbidden_value_with_json_special_characters_is_found() -> None:
+    labels = [_label(forbidden_substrings=['say "hi"\\'])]
+    predictions = {"case-1": {"text": 'note: say "hi"\\ now'}}
+    assert score(labels, predictions).secret_leaks == 1
+
+
+def test_no_eligible_root_cases_fails_the_root_gate() -> None:
+    labels = [
+        _label(
+            is_incident=False,
+            failure_class=None,
+            root_cause_component=None,
+        )
+    ]
+    metrics = score(labels, {"case-1": {"is_incident": False, "abstain": False}})
+    assert metrics.gates()["root_cause_accuracy_at_least_90pct"] is False
+
+
 def test_offline_investigation_meets_the_gates() -> None:
     """Regression gate: the deterministic pipeline on the synthetic held-out set.
 
