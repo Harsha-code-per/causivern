@@ -86,7 +86,9 @@ class ModelGateway:
         except ValueError as exc:
             raise GatewayError(str(exc)) from None
         secrets = tuple(
-            value for name in DEFAULT_KEYS.values() if (value := os.getenv(name))
+            secret_value
+            for name in DEFAULT_KEYS.values()
+            if (secret_value := os.getenv(name))
         ) + (key,)
         schema = output.model_json_schema()
         cleaned = [
