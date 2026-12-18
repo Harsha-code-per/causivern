@@ -7,14 +7,19 @@ Every pattern does bounded work, so crafted input cannot force quadratic scans.
 
 import re
 
-_SECRET_KEY = r"(?:api[_-]?key|apikey|passwd|password|secret|token|credential)"
-# JSON keys with string or bare values: {"password":"x"} or {"password":123}.
+_SECRET_WORD = r"(?:api[_-]?key|apikey|passwd|password|secret|token|credential)"
+# A key that contains a secret word as a whole word, e.g. db_password or access_token.
+# "tokenizer" is not a match: the secret word must not continue into another letter.
+# Values are masked to the closing quote or the end of the token. Nothing is capped,
+# so a long secret cannot leave a readable tail. Each match is linear in its length.
 _JSON_SECRET = re.compile(
-    rf'(?i)("{_SECRET_KEY}"\s*:\s*)(?:"(?:[^"\\]|\\.){{0,512}}"|[^\s,}}\]]{{1,512}})'
+    rf'(?i)("[A-Za-z0-9_.-]{{0,64}}?{_SECRET_WORD}s?(?![A-Za-z])[A-Za-z0-9_.-]{{0,64}}"\s*:\s*)'
+    r'(?:"(?:[^"\\]|\\.)*"|[^\s,}\]]+)'
 )
 _KEYED = re.compile(
-    rf"(?i)\b{_SECRET_KEY}\s*[:=]\s*"
-    r"(?:'[^'\n]{0,512}'|\"(?:[^\"\\\n]|\\.){0,512}\"|[^\s,;\]}]{1,512})"
+    rf"(?i)(?<![A-Za-z0-9])[A-Za-z0-9_.-]{{0,64}}?{_SECRET_WORD}s?(?![A-Za-z])[A-Za-z0-9_.-]{{0,64}}"
+    r"\s*[:=]\s*"
+    r"(?:'[^'\n]*'|\"(?:[^\"\\\n]|\\.)*\"|[^\s,;\]}]+)"
 )
 _PATTERNS = (
     re.compile(r"(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/<>=-]{6,}"),
