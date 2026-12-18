@@ -47,7 +47,7 @@ From the repo root, use the existing ignored .env key file. Discover models with
 uv run --env-file .env python scripts/discover_models.py > .env.model-catalog.json
 ```
 
-Copy the example JSON to .env.model-pool.json, enable confirmed free accounts and adjust only verified model IDs. Run one synthetic call through the pool:
+Copy the example JSON to .env.model-pool.json, enable confirmed free accounts and adjust only verified model IDs. When changing an OpenRouter ID, also update or remove its allowed_returned_models aliases. Run one synthetic call through the pool:
 
 ```bash
 CAUSIVERN_LIVE_SMOKE=1 uv run --env-file .env python scripts/pool_smoke.py .env.model-pool.json --task fast

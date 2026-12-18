@@ -370,3 +370,41 @@ def test_preflight_failure_policy(monkeypatch, error, fallback):
     else:
         with pytest.raises(GatewayError, match=error):
             call(pool)
+
+
+def test_unicode_openrouter_host_cannot_bypass_free_guard():
+    endpoint = "https://openrouter。ai/api/v1"
+    with pytest.raises(ValidationError, match="OpenRouter endpoints"):
+        account(
+            Provider.COMPATIBLE,
+            (model("paid"),),
+            base_url=endpoint,
+            approved_custom_endpoints=(endpoint,),
+            key_env="CUSTOM_KEY",
+        )
+
+
+def test_resolver_failure_recovers_after_cooldown():
+    failed = True
+
+    def resolver(profile):
+        if profile.provider == Provider.GROQ and failed:
+            raise OSError("private vault details")
+        return "test-key"
+
+    pool = ModelPool(
+        PoolConfig(
+            accounts=(
+                account(Provider.GROQ, (model("g1"),)),
+                account(Provider.GEMINI, (model("m1", latency=200),)),
+            )
+        ),
+        transport_factory=lambda p: httpx.MockTransport(lambda r: response(p)),
+        credential_resolver=resolver,
+    )
+    assert call(pool).usage.model == "m1"
+    assert not pool.status()[0]["disabled"]
+    assert pool.status()[0]["cooldown_seconds"] > 0
+    failed = False
+    pool.accounts[Provider.GROQ].cooldown_until = 0
+    assert call(pool).usage.model == "g1"

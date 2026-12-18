@@ -6,6 +6,7 @@ from ipaddress import ip_address
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
+import httpx
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
@@ -117,7 +118,7 @@ class ModelProfile(BaseModel):
             )
         normalized = validate_endpoint(endpoint, allow_loopback=self.allow_loopback)
         built_in = DEFAULT_ENDPOINTS.get(self.provider)
-        hostname = (urlsplit(normalized).hostname or "").rstrip(".").lower()
+        hostname = httpx.URL(normalized).raw_host.decode("ascii").rstrip(".").lower()
         if (
             hostname == "openrouter.ai" or hostname.endswith(".openrouter.ai")
         ) and self.provider != Provider.OPENROUTER:

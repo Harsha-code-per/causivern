@@ -308,7 +308,6 @@ class ModelPool:
                     "provider_http_401",
                     "provider_http_402",
                     "provider_http_403",
-                    "configured model credential is unavailable",
                 ):
                     account.disabled = True
                 elif str(exc) in (
@@ -318,7 +317,10 @@ class ModelPool:
                     "provider_returned_unapproved_model",
                 ):
                     route.disabled = True
-                elif str(exc) == "provider_dns_failed":
+                elif str(exc) in (
+                    "provider_dns_failed",
+                    "configured model credential is unavailable",
+                ):
                     account.cooldown_until = max(
                         account.cooldown_until,
                         monotonic() + self.config.transient_cooldown_seconds,
