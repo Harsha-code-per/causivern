@@ -18,3 +18,5 @@ artifacts/
 data/private/
 *.sqlite*
 .DS_Store
+*.tsbuildinfo
+next-env.d.ts
