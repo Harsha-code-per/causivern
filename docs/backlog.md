@@ -12,7 +12,7 @@ All issues are claimable by any collaborator. Dependencies indicate sequencing, 
 | [M1-02](https://github.com/Harsha-code-per/causivern/issues/6) | Detection | Read-only tools and redaction | [M0-02](https://github.com/Harsha-code-per/causivern/issues/2) |
 | [M1-03](https://github.com/Harsha-code-per/causivern/issues/7) | Detection | Detection, grouping and severity | M0-02, M1-01 |
 | [M1-04](https://github.com/Harsha-code-per/causivern/issues/8) | Detection | Timeline and dependency graph | [M1-01](https://github.com/Harsha-code-per/causivern/issues/5) |
-| [M1-05](https://github.com/Harsha-code-per/causivern/issues/9) | Detection | Agent state and bounded orchestration | M0-03, M0-02 |
+| [M1-05](https://github.com/Harsha-code-per/causivern/issues/9) | Detection | Agent state, bounded orchestration and offline fixture mode | M0-03, M0-02, M1-01 |
 | [M2-01](https://github.com/Harsha-code-per/causivern/issues/10) | RCA | Playbook registry and nine classes | M1-02, M1-05 |
 | [M2-02](https://github.com/Harsha-code-per/causivern/issues/11) | RCA | Hypothesis investigation and evidence verification | M1-05, M1-02 |
 | [M2-03](https://github.com/Harsha-code-per/causivern/issues/12) | RCA | Diagnosis confidence and causal claims | M2-02, M1-04 |
