@@ -188,8 +188,11 @@ def test_bounded_retry(monkeypatch, first):
     budget = RunBudget(2, 100_000, 5)
     result = run(gateway_for(profile(), transport=httpx.MockTransport(handler)), budget)
     assert result.usage.model_calls == 2
-    assert result.usage.input_tokens is None
+    assert result.usage.input_tokens == (60 if first == "invalid" else None)
     assert hits == budget.calls == 2
+    assert len(budget.usage) == 2
+    assert budget.usage[0].input_tokens == (30 if first == "invalid" else None)
+    assert budget.usage[1].input_tokens == 30
 
 
 def test_timeout_and_budget(monkeypatch):

@@ -161,102 +161,124 @@ class ModelGateway:
             endpoint, extensions = await self._pin_custom_endpoint(endpoint, budget)
 
         started = monotonic()
-        attempted = 0
-        usage: Usage | None = None
-        input_tokens: int | None = None
-        output_tokens: int | None = None
-        cost_microusd: Literal[0] | None = None
-        try:
-            async with httpx.AsyncClient(
-                transport=self.transport,
-                trust_env=False,
-                follow_redirects=False,
-                headers={
-                    "Authorization": f"Bearer {key}",
-                    "Accept": "application/json",
-                    "Accept-Encoding": "identity",
-                    "Host": authority,
-                },
-            ) as client:
-                for attempt in range(profile.retry_limit + 1):
-                    budget.reserve(reserve)
-                    try:
-                        self.quota.reserve(reserve)
-                    except BudgetExceeded:
-                        budget.cancel_reservation(reserve)
-                        raise
-                    attempted += 1
-                    input_tokens = output_tokens = cost_microusd = None
-                    try:
-                        remaining = min(
-                            profile.timeout_seconds, budget.remaining_seconds
+        records: list[Usage] = []
+        async with httpx.AsyncClient(
+            transport=self.transport,
+            trust_env=False,
+            follow_redirects=False,
+            headers={
+                "Authorization": f"Bearer {key}",
+                "Accept": "application/json",
+                "Accept-Encoding": "identity",
+                "Host": authority,
+            },
+        ) as client:
+            for attempt in range(profile.retry_limit + 1):
+                budget.reserve(reserve)
+                try:
+                    self.quota.reserve(reserve)
+                except BudgetExceeded:
+                    budget.cancel_reservation(reserve)
+                    raise
+                attempt_started = monotonic()
+                input_tokens: int | None = None
+                output_tokens: int | None = None
+                cost_microusd: Literal[0] | None = None
+                model = profile.model
+                record: Usage | None = None
+                try:
+                    remaining = min(profile.timeout_seconds, budget.remaining_seconds)
+                    async with asyncio.timeout(remaining):
+                        response = await self._request(
+                            client, endpoint, extensions, payload, remaining
                         )
-                        async with asyncio.timeout(remaining):
-                            response = await self._request(
-                                client, endpoint, extensions, payload, remaining
-                            )
-                        input_tokens, output_tokens, cost_microusd = (
-                            self._reported_usage(response)
+                    input_tokens, output_tokens, cost = self._reported_usage(response)
+                    if cost is not None and cost != 0:
+                        raise GatewayError("provider_reported_nonzero_cost")
+                    if cost == 0:
+                        cost_microusd = 0
+                    known_total = (input_tokens or 0) + (output_tokens or 0)
+                    if known_total > reserve:
+                        extra = known_total - reserve
+                        budget.reserved_tokens += extra
+                        self.quota.daily_tokens += extra
+                        raise BudgetExceeded(
+                            "provider usage exceeded conservative reservation"
                         )
-                        known_total = (input_tokens or 0) + (output_tokens or 0)
-                        if known_total > reserve:
-                            # Prevent additional requests from consuming an already exceeded budget.
-                            extra = known_total - reserve
-                            budget.reserved_tokens += extra
-                            self.quota.daily_tokens += extra
-                            raise BudgetExceeded(
-                                "provider usage exceeded conservative reservation"
-                            )
-                        if (
-                            output_tokens is not None
-                            and output_tokens > profile.max_output_tokens
-                        ):
-                            raise BudgetExceeded(
-                                "provider completion exceeded output limit"
-                            )
-                        value, model = self._parse(response, output, secrets)
-                        usage = Usage(
+                    if (
+                        output_tokens is not None
+                        and output_tokens > profile.max_output_tokens
+                    ):
+                        raise BudgetExceeded(
+                            "provider completion exceeded output limit"
+                        )
+                    value, model = self._parse(response, output, secrets)
+                    record = Usage(
+                        provider=profile.provider,
+                        model=model,
+                        prompt_version=prompt_version,
+                        seed=seed,
+                        input_tokens=input_tokens,
+                        output_tokens=output_tokens,
+                        model_calls=1,
+                        tool_calls=0,
+                        elapsed_ms=int((monotonic() - attempt_started) * 1000),
+                        cost_microusd=cost_microusd,
+                    )
+                    all_records = (*records, record)
+                    return Completion(
+                        value,
+                        Usage(
                             provider=profile.provider,
                             model=model,
                             prompt_version=prompt_version,
                             seed=seed,
-                            # Earlier retries may have consumed unreported tokens.
-                            input_tokens=input_tokens if attempted == 1 else None,
-                            output_tokens=output_tokens if attempted == 1 else None,
-                            model_calls=attempted,
+                            input_tokens=self._sum_known(
+                                tuple(item.input_tokens for item in all_records)
+                            ),
+                            output_tokens=self._sum_known(
+                                tuple(item.output_tokens for item in all_records)
+                            ),
+                            model_calls=len(all_records),
                             tool_calls=0,
                             elapsed_ms=int((monotonic() - started) * 1000),
-                            cost_microusd=cost_microusd if attempted == 1 else None,
-                        )
-                        return Completion(value, usage)
-                    except (TimeoutError, httpx.TransportError):
-                        error = RetryableGatewayError("provider_timeout_or_network")
-                    except RetryableGatewayError as exc:
-                        error = exc
-                    if attempt == profile.retry_limit:
-                        raise GatewayError(str(error)) from None
-                    delay = max(error.wait_seconds, 0.25 * 2**attempt)
-                    if delay >= budget.remaining_seconds or delay > 5:
-                        raise GatewayError(str(error)) from None
-                    await asyncio.sleep(delay)
-            raise GatewayError("model request exhausted")
-        finally:
-            if attempted:
-                budget.usage.append(
-                    usage
-                    or Usage(
+                            cost_microusd=0
+                            if all(item.cost_microusd == 0 for item in all_records)
+                            else None,
+                        ),
+                    )
+                except (TimeoutError, httpx.TransportError):
+                    error = RetryableGatewayError("provider_timeout_or_network")
+                except RetryableGatewayError as exc:
+                    error = exc
+                finally:
+                    record = record or Usage(
                         provider=profile.provider,
-                        model=profile.model,
+                        model=model,
                         prompt_version=prompt_version,
                         seed=seed,
-                        model_calls=attempted,
+                        input_tokens=input_tokens,
+                        output_tokens=output_tokens,
+                        model_calls=1,
                         tool_calls=0,
-                        elapsed_ms=int((monotonic() - started) * 1000),
-                        input_tokens=input_tokens if attempted == 1 else None,
-                        output_tokens=output_tokens if attempted == 1 else None,
-                        cost_microusd=cost_microusd if attempted == 1 else None,
+                        elapsed_ms=int((monotonic() - attempt_started) * 1000),
+                        cost_microusd=cost_microusd,
                     )
-                )
+                    records.append(record)
+                    budget.usage.append(record)
+                if attempt == profile.retry_limit:
+                    raise GatewayError(str(error)) from None
+                delay = max(error.wait_seconds, 0.25 * 2**attempt)
+                if delay >= budget.remaining_seconds or delay > 5:
+                    raise GatewayError(str(error)) from None
+                await asyncio.sleep(delay)
+        raise GatewayError("model request exhausted")
+
+    @staticmethod
+    def _sum_known(values: tuple[int | None, ...]) -> int | None:
+        if any(value is None for value in values):
+            return None
+        return sum(value for value in values if value is not None)
 
     async def _pin_custom_endpoint(
         self, endpoint: httpx.URL, budget: RunBudget
@@ -345,19 +367,16 @@ class ModelGateway:
     @staticmethod
     def _reported_usage(
         response: Any,
-    ) -> tuple[int | None, int | None, Literal[0] | None]:
+    ) -> tuple[int | None, int | None, Any]:
         if not isinstance(response, dict):
             raise RetryableGatewayError("provider_invalid_structured_output")
         usage = response.get("usage") or {}
         if not isinstance(usage, dict):
             raise RetryableGatewayError("provider_invalid_structured_output")
-        cost = usage.get("cost")
-        if cost is not None and cost != 0:
-            raise GatewayError("provider_reported_nonzero_cost")
         return (
             _token_count(usage.get("prompt_tokens")),
             _token_count(usage.get("completion_tokens")),
-            0 if cost == 0 else None,
+            usage.get("cost"),
         )
 
     def _parse(
