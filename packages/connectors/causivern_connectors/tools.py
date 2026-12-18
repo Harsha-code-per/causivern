@@ -89,7 +89,8 @@ class ReadOnlyEvidenceTools:
             )
             for meta in page:
                 record = self._adapter.read_record(meta.id)
-                if needle in record.content.lower():
+                # Match only redacted text so hits cannot confirm a secret's value.
+                if needle in self._sanitize(record.content).lower():
                     found.append(record)
                     if len(found) == limit:
                         return tuple(found)

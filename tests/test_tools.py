@@ -68,6 +68,12 @@ def test_secrets_are_redacted_and_digests_match() -> None:
     assert item.redacted_content.count("[REDACTED]") >= 2
 
 
+def test_search_cannot_confirm_a_redacted_secret() -> None:
+    adapter = _bundle([_record("r1", "login password=hunter2 failed")])
+    assert _tools(adapter).search("hunter2").evidence == ()
+    assert _tools(adapter).search("hunter2").event.status == "success"
+
+
 def test_provenance_links_event_and_evidence() -> None:
     adapter = _bundle([_record("r1", "pipeline stalled"), _record("r2", "ok")])
     outcome = _tools(adapter).search("stalled")
