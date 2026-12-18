@@ -58,8 +58,8 @@ class ModelGateway:
         *,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        self.profile = profile
-        self.quota = ProfileQuota(profile)
+        self.profile = ModelProfile.model_validate(profile.model_dump())
+        self.quota = ProfileQuota(self.profile)
         # Transport injection exists for offline unit tests. Environment proxies,
         # redirects and cookies from other providers are never shared.
         self.transport = transport
@@ -299,7 +299,7 @@ class ModelGateway:
             # No secrets or raw provider content should enter the returned value.
             if redact(text, secrets) != text:
                 raise GatewayError("provider_response_contains_sensitive_data")
-            value = output.model_validate_json(text)
+            value = output.model_validate_json(text, strict=True)
             serialized = value.model_dump_json()
             if redact(serialized, secrets) != serialized:
                 raise GatewayError("provider_response_contains_sensitive_data")

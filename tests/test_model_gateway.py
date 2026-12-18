@@ -306,3 +306,41 @@ def test_daily_and_incident_call_limit(monkeypatch):
     with pytest.raises(BudgetExceeded, match="budget exhausted"):
         run(gateway, budget)
     assert sum(entry.model_calls for entry in budget.usage) == 1
+
+
+def test_custom_endpoint_dns_rejects_private_address(monkeypatch):
+    import socket
+
+    settings = profile(
+        Provider.COMPATIBLE,
+        base_url="https://models.example/v1",
+        approved_custom_endpoints=["https://models.example/v1"],
+        key_env="CUSTOM_MODEL_KEY",
+    )
+    monkeypatch.setenv("CUSTOM_MODEL_KEY", "test-dedicated-key")
+
+    async def fake_getaddrinfo(self, host, port, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", port))]
+
+    monkeypatch.setattr(asyncio.BaseEventLoop, "getaddrinfo", fake_getaddrinfo)
+    with pytest.raises(GatewayError, match="nonpublic_address"):
+        run(ModelGateway(settings))
+
+
+def test_reported_cost_is_unknown_unless_explicit(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "fixture-key-for-auth")
+    gateway = ModelGateway(
+        profile(), transport=httpx.MockTransport(lambda request: response())
+    )
+    assert run(gateway).usage.cost_microusd is None
+    gateway = ModelGateway(
+        profile(),
+        transport=httpx.MockTransport(lambda request: response(usage={"cost": 0})),
+    )
+    assert run(gateway).usage.cost_microusd == 0
+
+
+def test_profile_is_revalidated_on_gateway_creation():
+    unsafe = profile().model_copy(update={"base_url": "https://unapproved.example/v1"})
+    with pytest.raises(ValidationError, match="allowlisted"):
+        ModelGateway(unsafe)

@@ -48,7 +48,7 @@ class FixtureGateway:
         )
         budget.usage.append(usage)
         try:
-            value = output.model_validate_json(self.responses.popleft())
+            value = output.model_validate_json(self.responses.popleft(), strict=True)
         except ValidationError:
             raise GatewayError("fixture_invalid_structured_output") from None
         return Completion(value, usage)
