@@ -4,7 +4,7 @@ Evidence-driven incident intelligence for the Shaastra 2027 FedEx Hackathon.
 
 Causivern investigates abnormal data-platform signals, reconstructs causal chains and proposes remediation for human review. Investigated systems are read-only.
 
-**Status:** Repository bootstrap and architecture planning. The application is under development.
+**Status:** Local application foundation. Incident intelligence functionality is under development.
 
 ## Start here
 
@@ -16,6 +16,28 @@ Causivern investigates abnormal data-platform signals, reconstructs causal chain
 - [Contributing](CONTRIBUTING.md)
 - [Agent instructions](AGENTS.md)
 
-Claim an open [issue](https://github.com/Harsha-code-per/causivern/issues), work on a feature branch and submit a pull request. Only the repository owner merges to main.
+Claim an open [issue](https://github.com/Harsha-code-per/causivern/issues), work on a feature branch and submit a pull request. Only the repository owner account merges to main, directly or through an explicitly authorized agent.
 
 Licensed under [Apache 2.0](LICENSE).
+
+## Local development (foundation)
+
+Requires Docker with Compose. Launch the local API, web shell and PostgreSQL:
+
+```bash
+docker compose up --build
+```
+
+Web: http://localhost:3000 · API health: http://localhost:8000/health · API schema: http://localhost:8000/docs
+
+When finished, run `docker compose down`. The local database volume is retained and the containers will not start automatically on boot.
+
+For native development install Python 3.12–3.14, uv, Node 22+ and pnpm 11.13.1:
+
+```bash
+uv sync --frozen
+pnpm install --frozen-lockfile
+uv run uvicorn causivern_api.main:app --app-dir apps/api --reload
+```
+
+In another terminal run `pnpm dev`. Check with `uv run pytest`, `uv run ruff check .`, `pnpm typecheck`, `pnpm build` and `python3 scripts/check_docs.py`. Model calls and incident fixtures will be integrated by their downstream issues; no credentials are needed for the foundation.

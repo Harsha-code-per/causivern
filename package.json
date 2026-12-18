@@ -1,0 +1,10 @@
+{
+  "name": "causivern",
+  "private": true,
+  "packageManager": "pnpm@11.13.1",
+  "scripts": {
+    "dev": "pnpm --filter @causivern/web dev",
+    "build": "pnpm --filter @causivern/web build",
+    "typecheck": "pnpm --filter @causivern/web typecheck"
+  }
+}

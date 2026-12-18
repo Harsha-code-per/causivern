@@ -10,4 +10,7 @@ Closes #
 - [ ] Read-only, evidence, secret and zero-cost boundaries preserved
 - [ ] UI accessibility and responsive checks completed if applicable
 
+## Review findings and conflicts
+List unresolved findings or conflicts, reproduction, and fixes. Record re-verification of the updated commit before resolving discussions.
+
 ## Risks, limitations and screenshots
