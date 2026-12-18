@@ -36,7 +36,10 @@ EvidenceRefs = Annotated[tuple[UUID, ...], Field(min_length=1)]
 
 
 def to_utc(value: datetime) -> datetime:
-    return value.astimezone(UTC)
+    try:
+        return value.astimezone(UTC)
+    except OverflowError as exc:
+        raise ValueError("timestamp is outside the UTC datetime range") from exc
 
 
 def validate_timestamp_input(value: object) -> object:

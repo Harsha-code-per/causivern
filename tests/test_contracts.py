@@ -322,3 +322,13 @@ def test_review_schema_requires_feedback():
     schema = ReviewRequest.model_json_schema()
     assert schema["then"]["required"] == ["feedback"]
     assert schema["if"]["properties"]["decision"]["const"] == "request_investigation"
+
+
+@pytest.mark.parametrize(
+    "timestamp", ["0001-01-01T00:00:00+01:00", "9999-12-31T23:59:59-01:00"]
+)
+def test_timestamp_normalization_overflow(package, timestamp):
+    data = package.incident.signals[0].model_dump()
+    data["observed_at"] = timestamp
+    with pytest.raises(ValidationError, match="outside the UTC datetime range"):
+        Signal.model_validate(data)
