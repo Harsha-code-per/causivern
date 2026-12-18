@@ -1,0 +1,1375 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ContractCatalog",
+  "description": "Catalog for code generation; each definition is an independent wire model.",
+  "type": "object",
+  "properties": {
+    "Signal": {
+      "$ref": "#/$defs/Signal"
+    },
+    "Evidence": {
+      "$ref": "#/$defs/Evidence"
+    },
+    "Claim": {
+      "$ref": "#/$defs/Claim"
+    },
+    "Classification": {
+      "$ref": "#/$defs/Classification"
+    },
+    "Hypothesis": {
+      "$ref": "#/$defs/Hypothesis"
+    },
+    "TimelineEvent": {
+      "$ref": "#/$defs/TimelineEvent"
+    },
+    "DependencyEdge": {
+      "$ref": "#/$defs/DependencyEdge"
+    },
+    "CausalLink": {
+      "$ref": "#/$defs/CausalLink"
+    },
+    "Diagnosis": {
+      "$ref": "#/$defs/Diagnosis"
+    },
+    "Recommendation": {
+      "$ref": "#/$defs/Recommendation"
+    },
+    "ToolEvent": {
+      "$ref": "#/$defs/ToolEvent"
+    },
+    "Usage": {
+      "$ref": "#/$defs/Usage"
+    },
+    "Incident": {
+      "$ref": "#/$defs/Incident"
+    },
+    "CreateIncidentRequest": {
+      "$ref": "#/$defs/CreateIncidentRequest"
+    },
+    "StartRunRequest": {
+      "$ref": "#/$defs/StartRunRequest"
+    },
+    "Run": {
+      "$ref": "#/$defs/Run"
+    },
+    "RunEvent": {
+      "$ref": "#/$defs/RunEvent"
+    },
+    "RunTrace": {
+      "$ref": "#/$defs/RunTrace"
+    },
+    "ReviewRequest": {
+      "$ref": "#/$defs/ReviewRequest"
+    },
+    "ReviewRecord": {
+      "$ref": "#/$defs/ReviewRecord"
+    },
+    "ApprovalPackage": {
+      "$ref": "#/$defs/ApprovalPackage"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "ApprovalPackage": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "incident": {
+          "$ref": "#/$defs/Incident"
+        },
+        "run": {
+          "$ref": "#/$defs/Run"
+        },
+        "generated_at": {
+          "format": "date-time",
+          "title": "Generated At",
+          "type": "string"
+        },
+        "classification": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Classification"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evidence": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "hypotheses": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Hypothesis"
+          },
+          "title": "Hypotheses",
+          "type": "array"
+        },
+        "timeline": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TimelineEvent"
+          },
+          "title": "Timeline",
+          "type": "array"
+        },
+        "dependencies": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DependencyEdge"
+          },
+          "title": "Dependencies",
+          "type": "array"
+        },
+        "diagnosis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Diagnosis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "recommendations": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Recommendation"
+          },
+          "title": "Recommendations",
+          "type": "array"
+        },
+        "tool_events": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ToolEvent"
+          },
+          "title": "Tool Events",
+          "type": "array"
+        },
+        "usage": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Usage"
+          },
+          "title": "Usage",
+          "type": "array"
+        },
+        "missing_evidence": {
+          "default": [],
+          "items": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Missing Evidence",
+          "type": "array"
+        },
+        "completion": {
+          "enum": [
+            "complete",
+            "partial",
+            "false_alarm"
+          ],
+          "title": "Completion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "incident",
+        "run",
+        "generated_at",
+        "completion"
+      ],
+      "title": "ApprovalPackage",
+      "type": "object"
+    },
+    "CausalLink": {
+      "additionalProperties": false,
+      "properties": {
+        "cause_claim_id": {
+          "format": "uuid",
+          "title": "Cause Claim Id",
+          "type": "string"
+        },
+        "effect_claim_id": {
+          "format": "uuid",
+          "title": "Effect Claim Id",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "cause_claim_id",
+        "effect_claim_id",
+        "evidence_ids"
+      ],
+      "title": "CausalLink",
+      "type": "object"
+    },
+    "Claim": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "statement": {
+          "maxLength": 16384,
+          "minLength": 1,
+          "title": "Statement",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "statement",
+        "evidence_ids"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "Classification": {
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "enum": [
+            "incident",
+            "false_alarm",
+            "uncertain"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "failure_class": {
+          "$ref": "#/$defs/FailureClass"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "rationale": {
+          "maxLength": 16384,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "business_impact": {
+          "anyOf": [
+            {
+              "maxLength": 16384,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Business Impact"
+        },
+        "sla_impact": {
+          "anyOf": [
+            {
+              "maxLength": 16384,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sla Impact"
+        },
+        "first_affected_component": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Affected Component"
+        },
+        "related_signal_ids": {
+          "default": [],
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Related Signal Ids",
+          "type": "array"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "outcome",
+        "failure_class",
+        "severity",
+        "rationale",
+        "evidence_ids"
+      ],
+      "title": "Classification",
+      "type": "object"
+    },
+    "CreateIncidentRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "signals": {
+          "items": {
+            "$ref": "#/$defs/Signal"
+          },
+          "minItems": 1,
+          "title": "Signals",
+          "type": "array"
+        },
+        "idempotency_key": {
+          "format": "uuid",
+          "title": "Idempotency Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "signals",
+        "idempotency_key"
+      ],
+      "title": "CreateIncidentRequest",
+      "type": "object"
+    },
+    "DependencyEdge": {
+      "additionalProperties": false,
+      "properties": {
+        "upstream": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Upstream",
+          "type": "string"
+        },
+        "downstream": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Downstream",
+          "type": "string"
+        },
+        "relation": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Relation",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "upstream",
+        "downstream",
+        "relation",
+        "evidence_ids"
+      ],
+      "title": "DependencyEdge",
+      "type": "object"
+    },
+    "Diagnosis": {
+      "additionalProperties": false,
+      "properties": {
+        "symptom": {
+          "$ref": "#/$defs/Claim"
+        },
+        "root_cause": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Claim"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "root_cause_location": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Root Cause Location"
+        },
+        "causal_claims": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "title": "Causal Claims",
+          "type": "array"
+        },
+        "causal_chain": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CausalLink"
+          },
+          "title": "Causal Chain",
+          "type": "array"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "confidence_rationale": {
+          "maxLength": 16384,
+          "minLength": 1,
+          "title": "Confidence Rationale",
+          "type": "string"
+        },
+        "missing_evidence": {
+          "default": [],
+          "items": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Missing Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "symptom",
+        "confidence",
+        "confidence_rationale"
+      ],
+      "title": "Diagnosis",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceKind"
+        },
+        "component": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Component",
+          "type": "string"
+        },
+        "locator": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_./:@#-]{0,511}$",
+          "title": "Locator",
+          "type": "string"
+        },
+        "retrieved_at": {
+          "format": "date-time",
+          "title": "Retrieved At",
+          "type": "string"
+        },
+        "observed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Observed At"
+        },
+        "redacted_content": {
+          "maxLength": 16384,
+          "minLength": 1,
+          "title": "Redacted Content",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "tool_event_id": {
+          "format": "uuid",
+          "title": "Tool Event Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "component",
+        "locator",
+        "retrieved_at",
+        "redacted_content",
+        "sha256",
+        "tool_event_id"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "FailureClass": {
+      "enum": [
+        "pipeline",
+        "schema_contract",
+        "sql_transformation",
+        "gcp_service",
+        "identity_connectivity",
+        "infrastructure_configuration",
+        "api_dependency",
+        "data_quality",
+        "application_framework",
+        "unknown"
+      ],
+      "title": "FailureClass",
+      "type": "string"
+    },
+    "Hypothesis": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "statement": {
+          "maxLength": 16384,
+          "minLength": 1,
+          "title": "Statement",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "supported",
+            "rejected"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "supporting_evidence_ids": {
+          "default": [],
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Supporting Evidence Ids",
+          "type": "array"
+        },
+        "refuting_evidence_ids": {
+          "default": [],
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Refuting Evidence Ids",
+          "type": "array"
+        },
+        "missing_evidence": {
+          "default": [],
+          "items": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Missing Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "statement",
+        "status"
+      ],
+      "title": "Hypothesis",
+      "type": "object"
+    },
+    "Incident": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "signals": {
+          "items": {
+            "$ref": "#/$defs/Signal"
+          },
+          "minItems": 1,
+          "title": "Signals",
+          "type": "array"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "id",
+        "signals",
+        "created_at"
+      ],
+      "title": "Incident",
+      "type": "object"
+    },
+    "Recommendation": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "code",
+            "configuration",
+            "infrastructure",
+            "permission",
+            "data",
+            "wait",
+            "escalate"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "status": {
+          "const": "proposed",
+          "default": "proposed",
+          "title": "Status",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 16384,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location"
+        },
+        "proposed_patch": {
+          "anyOf": [
+            {
+              "maxLength": 16384,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Proposed Patch"
+        },
+        "risks": {
+          "items": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Risks",
+          "type": "array"
+        },
+        "impacted_components": {
+          "items": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Impacted Components",
+          "type": "array"
+        },
+        "validation": {
+          "items": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Validation",
+          "type": "array"
+        },
+        "rollback": {
+          "items": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Rollback",
+          "type": "array"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "action",
+        "description",
+        "risks",
+        "impacted_components",
+        "validation",
+        "rollback",
+        "evidence_ids"
+      ],
+      "title": "Recommendation",
+      "type": "object"
+    },
+    "ReviewRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "actor_id": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "decided_at": {
+          "format": "date-time",
+          "title": "Decided At",
+          "type": "string"
+        },
+        "request": {
+          "$ref": "#/$defs/ReviewRequest"
+        }
+      },
+      "required": [
+        "run_id",
+        "actor_id",
+        "decided_at",
+        "request"
+      ],
+      "title": "ReviewRecord",
+      "type": "object"
+    },
+    "ReviewRequest": {
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "decision": {
+            "const": "request_investigation"
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "properties": {
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "format": "uuid",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "decision": {
+          "enum": [
+            "approve",
+            "reject",
+            "request_investigation"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "feedback": {
+          "anyOf": [
+            {
+              "maxLength": 16384,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Feedback"
+        }
+      },
+      "required": [
+        "revision",
+        "idempotency_key",
+        "decision"
+      ],
+      "then": {
+        "properties": {
+          "feedback": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "feedback"
+        ]
+      },
+      "title": "ReviewRequest",
+      "type": "object"
+    },
+    "Run": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "incident_id": {
+          "format": "uuid",
+          "title": "Incident Id",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "state": {
+          "$ref": "#/$defs/RunState"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "model_calls": {
+          "minimum": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "tool_calls": {
+          "minimum": 0,
+          "title": "Tool Calls",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "id",
+        "incident_id",
+        "revision",
+        "state",
+        "created_at",
+        "model_calls",
+        "tool_calls"
+      ],
+      "title": "Run",
+      "type": "object"
+    },
+    "RunEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "state",
+            "hypothesis",
+            "tool",
+            "loop",
+            "budget",
+            "diagnosis",
+            "recommendation",
+            "review"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 16384,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "tool_event_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool Event Id"
+        }
+      },
+      "required": [
+        "run_id",
+        "sequence",
+        "occurred_at",
+        "kind",
+        "summary"
+      ],
+      "title": "RunEvent",
+      "type": "object"
+    },
+    "RunState": {
+      "enum": [
+        "queued",
+        "investigating",
+        "awaiting_review",
+        "approved",
+        "rejected",
+        "superseded",
+        "failed"
+      ],
+      "title": "RunState",
+      "type": "string"
+    },
+    "RunTrace": {
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "$ref": "#/$defs/Run"
+        },
+        "events": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/RunEvent"
+          },
+          "title": "Events",
+          "type": "array"
+        },
+        "tool_events": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ToolEvent"
+          },
+          "title": "Tool Events",
+          "type": "array"
+        },
+        "evidence": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "usage": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Usage"
+          },
+          "title": "Usage",
+          "type": "array"
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "title": "RunTrace",
+      "type": "object"
+    },
+    "Severity": {
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "unknown"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "Signal": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceKind"
+        },
+        "component": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Component",
+          "type": "string"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 16384,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "component",
+        "observed_at",
+        "summary"
+      ],
+      "title": "Signal",
+      "type": "object"
+    },
+    "SourceKind": {
+      "enum": [
+        "alert",
+        "log",
+        "metric",
+        "execution",
+        "configuration",
+        "change",
+        "code",
+        "source_data",
+        "past_incident",
+        "metadata"
+      ],
+      "title": "SourceKind",
+      "type": "string"
+    },
+    "StartRunRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "idempotency_key": {
+          "format": "uuid",
+          "title": "Idempotency Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "idempotency_key"
+      ],
+      "title": "StartRunRequest",
+      "type": "object"
+    },
+    "TimelineEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "component": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Component",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 16384,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "occurred_at",
+        "component",
+        "description",
+        "evidence_ids"
+      ],
+      "title": "TimelineEvent",
+      "type": "object"
+    },
+    "ToolEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "tool": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Tool",
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "finished_at": {
+          "format": "date-time",
+          "title": "Finished At",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "success",
+            "failure",
+            "denied",
+            "timeout"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        }
+      },
+      "required": [
+        "id",
+        "tool",
+        "started_at",
+        "finished_at",
+        "status"
+      ],
+      "title": "ToolEvent",
+      "type": "object"
+    },
+    "Usage": {
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Provider",
+          "type": "string"
+        },
+        "model": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "prompt_version": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Prompt Version",
+          "type": "string"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seed"
+        },
+        "input_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Tokens"
+        },
+        "output_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Tokens"
+        },
+        "model_calls": {
+          "minimum": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "tool_calls": {
+          "minimum": 0,
+          "title": "Tool Calls",
+          "type": "integer"
+        },
+        "elapsed_ms": {
+          "minimum": 0,
+          "title": "Elapsed Ms",
+          "type": "integer"
+        },
+        "cost_microusd": {
+          "anyOf": [
+            {
+              "const": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Microusd"
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "prompt_version",
+        "model_calls",
+        "tool_calls",
+        "elapsed_ms"
+      ],
+      "title": "Usage",
+      "type": "object"
+    }
+  }
+}

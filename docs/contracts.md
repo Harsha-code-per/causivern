@@ -1,0 +1,29 @@
+# Version 1 contracts
+
+The shared Python package is `causivern-contracts`, installed through the uv workspace. Import models from `causivern_contracts.models`. The same definitions generate [JSON Schema](../packages/contracts/schema/v1.json), [OpenAPI design specification](../packages/contracts/schema/openapi.v1.json) and [TypeScript types](../apps/web/lib/contracts.generated.ts). Use `pnpm contracts:generate` after a deliberate schema change and `pnpm contracts:check` to verify generated files. JSON Schema describes the wire shape; Pydantic also validates cross-record invariants that JSON Schema alone cannot express.
+
+## Identity and provenance
+
+All incident, run, signal, claim, hypothesis, evidence and tool event IDs are UUIDs. Timestamps require time zones and normalize to UTC. Evidence locators are opaque, bounded references such as fixture:log-1 or repo:path/to/file#L12; URL and traversal patterns are rejected. Connectors must resolve locators only through approved read-only tools. Evidence stores only redacted content; SHA-256 hashes the exact UTF-8 redacted content including whitespace. A package binds evidence to the tool event that returned it and validates every citation against the evidence ledger. The connector must establish actual provenance and redact before constructing Evidence. A valid schema alone cannot verify that a claim follows from the retrieved evidence.
+
+Records are frozen and nested collections are tuples. Use `model_validate` on materialized data when creating revisions; never use unvalidated model construction or copy-with-update for untrusted inputs. Persist package revisions and review decisions as separate records; applying a review changes only internal run state. Package snapshots reference their original run ID and positive revision. A complete package requires diagnosed root cause; partial packages identify missing evidence; false alarms have matching classification. An undetermined root cause requires confidence at most 0.5 and missing evidence. Confidence calibration remains the RCA implementation's responsibility.
+
+## HTTP contract
+
+The API implementation is tracked by #13 and #19. The table defines agreed payloads without publishing unimplemented routes. Requests carrying an idempotency key must be replay-safe; authenticated server supplies actor identity and validates the current revision.
+
+| Method and path | Request | Response | Success |
+|---|---|---|---|
+| POST /incidents | CreateIncidentRequest | Incident | 201 |
+| POST /incidents/{id}/runs | StartRunRequest | Run | 202 |
+| GET /runs/{id} | — | Run | 200 |
+| GET /runs/{id}/events | after sequence cursor | RunEvent stream | 200 |
+| GET /runs/{id}/package | — | ApprovalPackage | 200 |
+| GET /runs/{id}/trace | — | RunTrace | 200 |
+| POST /runs/{id}/review | ReviewRequest | ReviewRecord | 201 |
+
+Use 401/403 for authentication/authorization failures, 404 for inaccessible or absent records, 409 for stale revisions, conflicting idempotency keys or invalid state transitions, 422 for invalid payloads. Never expose source credentials or raw logs in errors. ReviewRequest contains no actor override, applied state or execution action.
+
+Create a new run revision when an engineer requests additional investigation. Preserve original package bytes and prior review decisions. RunEvent sequence is positive, unique and increasing in a trace. RunTrace embeds its Run snapshot, evidence and usage ledger so every event citation can resolve. Run records require actual model and tool call counts; validation compares these against the included usage and tool records. The service must capture actual counts independently. The event stream may resume after the last sequence. Use bounded pagination or streaming for long traces. Usage records identify provider, model, prompt version, optional seed and available token counts; unknown usage and unreported cost remain null; the zero-cost gateway refuses a provider-reported nonzero cost. Every model call must be independently authorized against free quota and explicit budget before execution.
+
+Breaking changes require a coordinated new version and regenerated frontend definitions. Read [architecture](architecture.md) and [competition constraints](requirements.md) before adding fields.
