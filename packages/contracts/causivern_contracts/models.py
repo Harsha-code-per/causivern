@@ -11,6 +11,7 @@ from pydantic import (
     AfterValidator,
     AwareDatetime,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     model_validator,
@@ -38,7 +39,30 @@ def to_utc(value: datetime) -> datetime:
     return value.astimezone(UTC)
 
 
-Timestamp = Annotated[AwareDatetime, AfterValidator(to_utc)]
+def validate_timestamp_input(value: object) -> object:
+    if not isinstance(value, (str, datetime)):
+        # Pydantic converts ValueError into a validation error; TypeError escapes.
+        raise ValueError(  # noqa: TRY004
+            "timestamp must be a timezone-aware datetime or ISO 8601 string"
+        )
+    return value
+
+
+Timestamp = Annotated[
+    AwareDatetime, BeforeValidator(validate_timestamp_input), AfterValidator(to_utc)
+]
+Locator = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_./:@#-]{0,511}$")]
+
+
+def validate_locator(value: str) -> str:
+    if "://" in value or ".." in value.split("/"):
+        raise ValueError(
+            "locator must be an opaque reference, not a URL or traversal path"
+        )
+    return value
+
+
+EvidenceLocator = Annotated[Locator, AfterValidator(validate_locator)]
 
 
 class Contract(BaseModel):
@@ -103,7 +127,7 @@ class Evidence(Contract):
     id: UUID
     source: SourceKind
     component: Identifier
-    locator: Identifier
+    locator: EvidenceLocator
     retrieved_at: Timestamp
     observed_at: Timestamp | None = None
     redacted_content: Text
@@ -257,7 +281,7 @@ class Usage(Contract):
 
 
 class Incident(Contract):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0"]
     id: UUID
     signals: Annotated[tuple[Signal, ...], Field(min_length=1)]
     created_at: Timestamp
@@ -283,12 +307,14 @@ class StartRunRequest(Contract):
 
 
 class Run(Contract):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0"]
     id: UUID
     incident_id: UUID
     revision: Revision
     state: RunState
     created_at: Timestamp
+    model_calls: Nonnegative
+    tool_calls: Nonnegative
 
 
 class RunEvent(Contract):
@@ -311,26 +337,42 @@ class RunEvent(Contract):
 
 
 class RunTrace(Contract):
-    run_id: UUID
-    revision: Revision
+    run: Run
     events: tuple[RunEvent, ...] = ()
     tool_events: tuple[ToolEvent, ...] = ()
+    evidence: tuple[Evidence, ...] = ()
+    usage: tuple[Usage, ...] = ()
 
     @model_validator(mode="after")
     def validate_order(self) -> Self:
         sequences = tuple(event.sequence for event in self.events)
         if sequences != tuple(sorted(set(sequences))):
             raise ValueError("run event sequences must be unique and increasing")
-        tool_ids = unique_ids(self.tool_events, "tool event")
+        evidence_ids, tool_ids = validate_provenance(
+            self.run, self.evidence, self.tool_events, self.usage
+        )
         for event in self.events:
-            if event.run_id != self.run_id:
+            if event.run_id != self.run.id:
                 raise ValueError("event references another run")
             if event.tool_event_id is not None and event.tool_event_id not in tool_ids:
                 raise ValueError("run event references unknown tool event")
+            require_refs(event.evidence_ids, evidence_ids, "run event evidence")
         return self
 
 
 class ReviewRequest(Contract):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "if": {
+                "properties": {"decision": {"const": "request_investigation"}},
+                "required": ["decision"],
+            },
+            "then": {
+                "required": ["feedback"],
+                "properties": {"feedback": {"type": "string", "minLength": 1}},
+            },
+        }
+    )
     revision: Revision
     idempotency_key: UUID
     decision: Literal["approve", "reject", "request_investigation"]
@@ -351,7 +393,7 @@ class ReviewRecord(Contract):
 
 
 class ApprovalPackage(Contract):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0"]
     incident: Incident
     run: Run
     generated_at: Timestamp
@@ -391,7 +433,9 @@ class ApprovalPackage(Contract):
         ):
             raise ValueError("partial investigation must identify missing evidence")
         if self.completion == "false_alarm" and (
-            self.classification is None or self.classification.outcome != "false_alarm"
+            self.run.state == RunState.FAILED
+            or self.classification is None
+            or self.classification.outcome != "false_alarm"
         ):
             raise ValueError("false alarm requires false alarm classification")
         if self.classification and (
@@ -401,24 +445,15 @@ class ApprovalPackage(Contract):
             raise ValueError("false alarm classification requires matching completion")
 
         signal_ids = unique_ids(self.incident.signals, "signal")
-        evidence_ids = unique_ids(self.evidence, "evidence")
-        tool_ids = unique_ids(self.tool_events, "tool event")
+        evidence_ids, _ = validate_provenance(
+            self.run, self.evidence, self.tool_events, self.usage
+        )
         unique_ids(self.hypotheses, "hypothesis")
         unique_ids(self.timeline, "timeline event")
-        events = {event.id: event for event in self.tool_events}
-        evidence_by_id = {record.id: record for record in self.evidence}
-        for record in self.evidence:
-            if record.tool_event_id not in tool_ids:
-                raise ValueError("evidence references unknown tool event")
-            if record.id not in events[record.tool_event_id].evidence_ids:
-                raise ValueError("tool event does not reference its evidence")
-        for event in self.tool_events:
-            require_refs(event.evidence_ids, evidence_ids, "tool evidence")
-            if any(
-                evidence_by_id[item].tool_event_id != event.id
-                for item in event.evidence_ids
-            ):
-                raise ValueError("tool event references evidence from another event")
+        if any(
+            record.retrieved_at > self.generated_at for record in self.evidence
+        ) or any(event.finished_at > self.generated_at for event in self.tool_events):
+            raise ValueError("package predates included evidence or tool events")
 
         if self.classification:
             require_refs(
@@ -453,6 +488,7 @@ class ApprovalPackage(Contract):
                     "causal claim",
                 )
                 require_refs(link.evidence_ids, evidence_ids, "causal evidence")
+            validate_causal_graph(claim_ids, diagnosis.causal_chain)
         return self
 
 
@@ -471,3 +507,58 @@ def unique_ids(records: Sequence[Identified], label: str) -> set[UUID]:
 def require_refs(refs: tuple[UUID, ...], known: set[UUID], label: str) -> None:
     if not set(refs) <= known:
         raise ValueError(f"unknown {label} reference")
+
+
+def validate_provenance(
+    run: Run,
+    evidence: tuple[Evidence, ...],
+    events: tuple[ToolEvent, ...],
+    usage: tuple[Usage, ...],
+) -> tuple[set[UUID], set[UUID]]:
+    evidence_ids = unique_ids(evidence, "evidence")
+    tool_ids = unique_ids(events, "tool event")
+    if run.tool_calls != len(events) or run.model_calls != sum(
+        record.model_calls for record in usage
+    ):
+        raise ValueError("run call counts do not match provenance records")
+    events_by_id = {event.id: event for event in events}
+    evidence_by_id = {record.id: record for record in evidence}
+    for record in evidence:
+        if record.tool_event_id not in tool_ids:
+            raise ValueError("evidence references unknown tool event")
+        source_event = events_by_id[record.tool_event_id]
+        if record.id not in source_event.evidence_ids:
+            raise ValueError("tool event does not reference its evidence")
+        if (
+            not source_event.started_at
+            <= record.retrieved_at
+            <= source_event.finished_at
+        ):
+            raise ValueError("evidence retrieval timestamp is outside the tool event")
+    for event in events:
+        require_refs(event.evidence_ids, evidence_ids, "tool evidence")
+        if any(
+            evidence_by_id[item].tool_event_id != event.id
+            for item in event.evidence_ids
+        ):
+            raise ValueError("tool event references evidence from another event")
+    return evidence_ids, tool_ids
+
+
+def validate_causal_graph(claim_ids: set[UUID], links: tuple[CausalLink, ...]) -> None:
+    outgoing: dict[UUID, list[UUID]] = {claim: [] for claim in claim_ids}
+    incoming = dict.fromkeys(claim_ids, 0)
+    for link in links:
+        outgoing[link.cause_claim_id].append(link.effect_claim_id)
+        incoming[link.effect_claim_id] += 1
+    ready = [claim for claim, count in incoming.items() if count == 0]
+    visited = 0
+    while ready:
+        claim = ready.pop()
+        visited += 1
+        for effect in outgoing[claim]:
+            incoming[effect] -= 1
+            if incoming[effect] == 0:
+                ready.append(effect)
+    if visited != len(claim_ids):
+        raise ValueError("causal graph contains a cycle")

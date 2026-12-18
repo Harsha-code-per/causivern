@@ -38,7 +38,9 @@ def package() -> ApprovalPackage:
         observed_at=NOW,
         summary="Synthetic load stalled",
     )
-    incident = Incident(id=uuid4(), signals=(signal,), created_at=NOW)
+    incident = Incident(
+        schema_version="1.0", id=uuid4(), signals=(signal,), created_at=NOW
+    )
     event_id = uuid4()
     content = "  synthetic scheduler timeout\n"
     evidence = Evidence(
@@ -64,8 +66,12 @@ def package() -> ApprovalPackage:
         id=uuid4(), statement="Scheduler timeout", evidence_ids=(evidence.id,)
     )
     return ApprovalPackage(
+        schema_version="1.0",
         incident=incident,
         run=Run(
+            schema_version="1.0",
+            model_calls=0,
+            tool_calls=1,
             id=uuid4(),
             incident_id=incident.id,
             revision=1,
@@ -209,21 +215,24 @@ def test_trace_rejects_foreign_run_and_duplicate_sequence(
         tool_event_id=package.tool_events[0].id,
     )
     assert RunTrace(
-        run_id=package.run.id,
-        revision=1,
+        run=package.run,
         events=(event,),
         tool_events=package.tool_events,
+        evidence=package.evidence,
     ).events == (event,)
     with pytest.raises(ValidationError, match="unique and increasing"):
         RunTrace(
-            run_id=package.run.id,
-            revision=1,
+            run=package.run,
             events=(event, event),
             tool_events=package.tool_events,
+            evidence=package.evidence,
         )
     with pytest.raises(ValidationError, match="another run"):
         RunTrace(
-            run_id=uuid4(), revision=1, events=(event,), tool_events=package.tool_events
+            run=package.run.model_copy(update={"id": uuid4()}),
+            events=(event,),
+            tool_events=package.tool_events,
+            evidence=package.evidence,
         )
 
 
@@ -232,3 +241,84 @@ def test_invalid_complete_outcome(package: ApprovalPackage) -> None:
     data["classification"]["outcome"] = "uncertain"
     with pytest.raises(ValidationError, match="complete investigation"):
         ApprovalPackage.model_validate(data)
+
+
+@pytest.mark.parametrize(
+    ("mutate", "error"),
+    [
+        (lambda data: data.pop("schema_version"), "schema_version"),
+        (
+            lambda data: data["evidence"][0].update(locator="https://example.com/path"),
+            "opaque reference",
+        ),
+        (
+            lambda data: data["evidence"][0].update(locator="fixture:logs/../secret"),
+            "opaque reference",
+        ),
+        (lambda data: data["run"].update(model_calls=1), "call counts"),
+        (lambda data: data["run"].update(tool_calls=2), "call counts"),
+        (
+            lambda data: data["incident"]["signals"][0].update(observed_at=1),
+            "timezone-aware",
+        ),
+        (
+            lambda data: data["tool_events"][0].update(
+                finished_at="2026-12-19T00:00:00Z"
+            ),
+            "package predates",
+        ),
+    ],
+)
+def test_review_regressions(package, mutate, error):
+    data = package.model_dump(mode="json")
+    mutate(data)
+    with pytest.raises(ValidationError, match=error):
+        ApprovalPackage.model_validate(data)
+
+
+def test_failed_run_cannot_conclude_false_alarm(package):
+    data = package.model_dump(mode="json")
+    data["completion"] = "false_alarm"
+    data["classification"]["outcome"] = "false_alarm"
+    data["run"]["state"] = "failed"
+    with pytest.raises(ValidationError, match="false alarm"):
+        ApprovalPackage.model_validate(data)
+
+
+def test_cyclic_causal_links_rejected(package):
+    data = package.model_dump(mode="json")
+    cause = data["diagnosis"]["root_cause"]["id"]
+    effect = data["diagnosis"]["symptom"]["id"]
+    evidence = [data["evidence"][0]["id"]]
+    data["diagnosis"]["causal_chain"] = [
+        {"cause_claim_id": cause, "effect_claim_id": effect, "evidence_ids": evidence},
+        {"cause_claim_id": effect, "effect_claim_id": cause, "evidence_ids": evidence},
+    ]
+    with pytest.raises(ValidationError, match="cycle"):
+        ApprovalPackage.model_validate(data)
+
+
+def test_trace_rejects_unknown_evidence(package):
+    from causivern_contracts.models import RunEvent, RunTrace
+
+    event = RunEvent(
+        run_id=package.run.id,
+        sequence=1,
+        occurred_at=NOW,
+        kind="tool",
+        summary="Read",
+        evidence_ids=(uuid4(),),
+    )
+    with pytest.raises(ValidationError, match="unknown run event evidence"):
+        RunTrace(
+            run=package.run,
+            events=(event,),
+            evidence=package.evidence,
+            tool_events=package.tool_events,
+        )
+
+
+def test_review_schema_requires_feedback():
+    schema = ReviewRequest.model_json_schema()
+    assert schema["then"]["required"] == ["feedback"]
+    assert schema["if"]["properties"]["decision"]["const"] == "request_investigation"

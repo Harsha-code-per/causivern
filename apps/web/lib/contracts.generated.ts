@@ -159,6 +159,8 @@ export type Revision = number;
 export type RunState =
   "queued" | "investigating" | "awaiting_review" | "approved" | "rejected" | "superseded" | "failed";
 export type CreatedAt1 = string;
+export type ModelCalls1 = number;
+export type ToolCalls1 = number;
 export type RunId = string;
 export type Sequence = number;
 export type OccurredAt1 = string;
@@ -166,26 +168,26 @@ export type Kind = "state" | "hypothesis" | "tool" | "loop" | "budget" | "diagno
 export type Summary1 = string;
 export type EvidenceIds7 = string[];
 export type ToolEventId1 = string | null;
-export type RunId1 = string;
-export type Revision1 = number;
 export type Events = RunEvent[];
 export type ToolEvents = ToolEvent[];
-export type Revision2 = number;
+export type Evidence1 = Evidence[];
+export type Usage1 = Usage[];
+export type Revision1 = number;
 export type IdempotencyKey2 = string;
 export type Decision = "approve" | "reject" | "request_investigation";
 export type Feedback = string | null;
-export type RunId2 = string;
+export type RunId1 = string;
 export type ActorId = string;
 export type DecidedAt = string;
 export type SchemaVersion2 = "1.0";
 export type GeneratedAt = string;
-export type Evidence1 = Evidence[];
+export type Evidence2 = Evidence[];
 export type Hypotheses = Hypothesis[];
 export type Timeline = TimelineEvent[];
 export type Dependencies = DependencyEdge[];
 export type Recommendations = Recommendation[];
 export type ToolEvents1 = ToolEvent[];
-export type Usage1 = Usage[];
+export type Usage2 = Usage[];
 export type MissingEvidence2 = string[];
 export type Completion = "complete" | "partial" | "false_alarm";
 
@@ -371,7 +373,7 @@ export interface Usage {
  * via the `definition` "Incident".
  */
 export interface Incident {
-  schema_version?: SchemaVersion;
+  schema_version: SchemaVersion;
   id: Id6;
   signals: Signals;
   created_at: CreatedAt;
@@ -396,12 +398,14 @@ export interface StartRunRequest {
  * via the `definition` "Run".
  */
 export interface Run {
-  schema_version?: SchemaVersion1;
+  schema_version: SchemaVersion1;
   id: Id7;
   incident_id: IncidentId;
   revision: Revision;
   state: RunState;
   created_at: CreatedAt1;
+  model_calls: ModelCalls1;
+  tool_calls: ToolCalls1;
 }
 /**
  * This interface was referenced by `ContractCatalog`'s JSON-Schema
@@ -421,17 +425,18 @@ export interface RunEvent {
  * via the `definition` "RunTrace".
  */
 export interface RunTrace {
-  run_id: RunId1;
-  revision: Revision1;
+  run: Run;
   events?: Events;
   tool_events?: ToolEvents;
+  evidence?: Evidence1;
+  usage?: Usage1;
 }
 /**
  * This interface was referenced by `ContractCatalog`'s JSON-Schema
  * via the `definition` "ReviewRequest".
  */
 export interface ReviewRequest {
-  revision: Revision2;
+  revision: Revision1;
   idempotency_key: IdempotencyKey2;
   decision: Decision;
   feedback?: Feedback;
@@ -441,7 +446,7 @@ export interface ReviewRequest {
  * via the `definition` "ReviewRecord".
  */
 export interface ReviewRecord {
-  run_id: RunId2;
+  run_id: RunId1;
   actor_id: ActorId;
   decided_at: DecidedAt;
   request: ReviewRequest;
@@ -451,19 +456,19 @@ export interface ReviewRecord {
  * via the `definition` "ApprovalPackage".
  */
 export interface ApprovalPackage {
-  schema_version?: SchemaVersion2;
+  schema_version: SchemaVersion2;
   incident: Incident;
   run: Run;
   generated_at: GeneratedAt;
   classification?: Classification | null;
-  evidence?: Evidence1;
+  evidence?: Evidence2;
   hypotheses?: Hypotheses;
   timeline?: Timeline;
   dependencies?: Dependencies;
   diagnosis?: Diagnosis | null;
   recommendations?: Recommendations;
   tool_events?: ToolEvents1;
-  usage?: Usage1;
+  usage?: Usage2;
   missing_evidence?: MissingEvidence2;
   completion: Completion;
 }

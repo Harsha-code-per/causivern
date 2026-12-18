@@ -75,7 +75,6 @@
       "properties": {
         "schema_version": {
           "const": "1.0",
-          "default": "1.0",
           "title": "Schema Version",
           "type": "string"
         },
@@ -189,6 +188,7 @@
         }
       },
       "required": [
+        "schema_version",
         "incident",
         "run",
         "generated_at",
@@ -515,8 +515,7 @@
           "type": "string"
         },
         "locator": {
-          "maxLength": 512,
-          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_./:@#-]{0,511}$",
           "title": "Locator",
           "type": "string"
         },
@@ -649,7 +648,6 @@
       "properties": {
         "schema_version": {
           "const": "1.0",
-          "default": "1.0",
           "title": "Schema Version",
           "type": "string"
         },
@@ -673,6 +671,7 @@
         }
       },
       "required": [
+        "schema_version",
         "id",
         "signals",
         "created_at"
@@ -831,6 +830,16 @@
     },
     "ReviewRequest": {
       "additionalProperties": false,
+      "if": {
+        "properties": {
+          "decision": {
+            "const": "request_investigation"
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
       "properties": {
         "revision": {
           "minimum": 1,
@@ -871,6 +880,17 @@
         "idempotency_key",
         "decision"
       ],
+      "then": {
+        "properties": {
+          "feedback": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "feedback"
+        ]
+      },
       "title": "ReviewRequest",
       "type": "object"
     },
@@ -879,7 +899,6 @@
       "properties": {
         "schema_version": {
           "const": "1.0",
-          "default": "1.0",
           "title": "Schema Version",
           "type": "string"
         },
@@ -905,14 +924,27 @@
           "format": "date-time",
           "title": "Created At",
           "type": "string"
+        },
+        "model_calls": {
+          "minimum": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "tool_calls": {
+          "minimum": 0,
+          "title": "Tool Calls",
+          "type": "integer"
         }
       },
       "required": [
+        "schema_version",
         "id",
         "incident_id",
         "revision",
         "state",
-        "created_at"
+        "created_at",
+        "model_calls",
+        "tool_calls"
       ],
       "title": "Run",
       "type": "object"
@@ -1004,15 +1036,8 @@
     "RunTrace": {
       "additionalProperties": false,
       "properties": {
-        "run_id": {
-          "format": "uuid",
-          "title": "Run Id",
-          "type": "string"
-        },
-        "revision": {
-          "minimum": 1,
-          "title": "Revision",
-          "type": "integer"
+        "run": {
+          "$ref": "#/$defs/Run"
         },
         "events": {
           "default": [],
@@ -1029,11 +1054,26 @@
           },
           "title": "Tool Events",
           "type": "array"
+        },
+        "evidence": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "usage": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Usage"
+          },
+          "title": "Usage",
+          "type": "array"
         }
       },
       "required": [
-        "run_id",
-        "revision"
+        "run"
       ],
       "title": "RunTrace",
       "type": "object"
