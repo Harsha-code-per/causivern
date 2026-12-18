@@ -30,6 +30,8 @@ docker compose up --build
 
 Web: http://localhost:3000 · API health: http://localhost:8000/health · API schema: http://localhost:8000/docs
 
+When finished, run `docker compose down`. The local database volume is retained and the containers will not start automatically on boot.
+
 For native development install Python 3.12–3.14, uv, Node 22+ and pnpm 11.13.1:
 
 ```bash

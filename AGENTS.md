@@ -15,3 +15,11 @@ Read README.md, docs/requirements.md, docs/architecture.md, docs/zero-cost.md an
 ## Quality
 
 Prefer established stack and small readable changes. Check formatting, lint, type checks, tests and affected integrations. For substantial UI work review Awwwards references and use original design, accessible interactions, reduced-motion support and desktop/mobile verification. Use production-app skill when available; document its absence if missing. Never claim unrun checks or readiness. See ACCESSIBILITY.md and SECURITY.md.
+
+## Docker lifecycle
+
+After any development or verification session using Docker, run `docker compose down` for this project's Compose stack and confirm its containers are stopped. Keep named volumes for future sessions. All services must use `restart: "no"` (or Docker's equivalent default); only an explicit team command may start them. Do not stop unrelated containers.
+
+## Pull request reviews
+
+Every PR, including agent-authored work, requires the same review standard. The reviewing agent reads the issue, full diff and relevant callers, checks correctness and acceptance criteria, runs appropriate tests and integration checks, inspects CI, and reports exact results. Verify security boundaries, regression risks and UI behavior where relevant. Request changes for unresolved defects or missing critical verification. Approve only when evidence supports readiness. GitHub requires an independent human/account approval for PRs authored by the authenticated reviewer; record the verification in the PR and ask an eligible teammate to review. The owner alone merges. Never merge on behalf of the team.

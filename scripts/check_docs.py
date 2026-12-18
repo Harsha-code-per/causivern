@@ -1,13 +1,24 @@
 """Verify the repository's required onboarding and governance files."""
-from pathlib import Path
+
 import re
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = (
-    "README.md", "AGENTS.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md",
-    "SECURITY.md", "ACCESSIBILITY.md", "LICENSE", "CHANGELOG.md",
-    "docs/requirements.md", "docs/architecture.md", "docs/zero-cost.md",
-    "docs/backlog.md", "docs/design.md", ".github/CODEOWNERS",
+    "README.md",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "SECURITY.md",
+    "ACCESSIBILITY.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "docs/requirements.md",
+    "docs/architecture.md",
+    "docs/zero-cost.md",
+    "docs/backlog.md",
+    "docs/design.md",
+    ".github/CODEOWNERS",
 )
 for name in REQUIRED:
     path = ROOT / name

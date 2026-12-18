@@ -8,3 +8,7 @@
 6. Keep commits focused. Never share keys, real data, or secrets in issues, PRs or agent prompts.
 
 Development is open to all four collaborators; there are no fixed assignments. Blocked work should state the dependency in its issue. Review others' work and maintain reproducible verification. Application setup commands will be added by the foundation issue. Bootstrap checks run with `python3 scripts/check_docs.py`.
+
+## Review process
+
+Every PR is reviewed against its issue, full changes, integration behavior and actual check results. The reviewing agent records findings and verification in the PR. Resolve blocking defects before approval. The same standard applies to agent-authored PRs. GitHub prohibits self-approval; an eligible teammate must independently approve the owner's own PR. Only the owner performs merges.
