@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "bundle_id": "eval-false-alarm-maintenance",
+  "created_at": "2026-12-18T06:00:00Z",
+  "signals": [
+    {
+      "source_id": "a1",
+      "source": "alert",
+      "component": "orders-load",
+      "observed_at": "2026-12-18T06:02:00Z",
+      "summary": "orders latency high"
+    }
+  ],
+  "records": [
+    {
+      "source_id": "c1",
+      "source": "change",
+      "component": "orders-load",
+      "observed_at": "2026-12-18T06:01:00Z",
+      "content": "scheduled maintenance window 02:00-03:00 announced"
+    },
+    {
+      "source_id": "m1",
+      "source": "metric",
+      "component": "orders-load",
+      "observed_at": "2026-12-18T06:04:00Z",
+      "content": {
+        "p95_latency_ms": 180,
+        "threshold_ms": 900
+      }
+    }
+  ]
+}

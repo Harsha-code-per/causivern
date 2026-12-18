@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "bundle_id": "eval-schema-removed-field",
+  "created_at": "2026-12-18T06:00:00Z",
+  "signals": [
+    {
+      "source_id": "a1",
+      "source": "alert",
+      "component": "customers-api",
+      "observed_at": "2026-12-18T06:08:00Z",
+      "summary": "customers-api 500 spike"
+    }
+  ],
+  "records": [
+    {
+      "source_id": "c1",
+      "source": "change",
+      "component": "customers-api",
+      "observed_at": "2026-12-18T06:06:00Z",
+      "content": "deploy v2.3 removed field loyalty_tier from response contract"
+    },
+    {
+      "source_id": "l1",
+      "source": "log",
+      "component": "customers-api",
+      "observed_at": "2026-12-18T06:07:00Z",
+      "content": "KeyError: 'loyalty_tier' while serializing customer"
+    }
+  ]
+}
