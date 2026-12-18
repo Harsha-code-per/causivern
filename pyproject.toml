@@ -5,6 +5,7 @@ requires-python = ">=3.12,<3.15"
 dependencies = [
     "causivern-contracts",
     "causivern-agent",
+    "causivern-connectors",
     "fastapi>=0.115,<1",
     "uvicorn>=0.34,<1",
 ]
@@ -24,11 +25,12 @@ testpaths = ["tests"]
 addopts = "--disable-socket --allow-unix-socket"
 
 [tool.uv.workspace]
-members = ["packages/contracts", "packages/agent"]
+members = ["packages/contracts", "packages/agent", "packages/connectors"]
 
 [tool.uv.sources]
 causivern-contracts = { workspace = true }
 causivern-agent = { workspace = true }
+causivern-connectors = { workspace = true }
 
 [tool.mypy]
 python_version = "3.12"

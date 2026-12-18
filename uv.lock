@@ -6,6 +6,7 @@ requires-python = ">=3.12, <3.15"
 members = [
     "causivern",
     "causivern-agent",
+    "causivern-connectors",
     "causivern-contracts",
 ]
 
@@ -46,6 +47,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "causivern-agent" },
+    { name = "causivern-connectors" },
     { name = "causivern-contracts" },
     { name = "fastapi" },
     { name = "uvicorn" },
@@ -63,6 +65,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "causivern-agent", editable = "packages/agent" },
+    { name = "causivern-connectors", editable = "packages/connectors" },
     { name = "causivern-contracts", editable = "packages/contracts" },
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "uvicorn", specifier = ">=0.34,<1" },
@@ -91,6 +94,21 @@ dependencies = [
 requires-dist = [
     { name = "causivern-contracts", editable = "packages/contracts" },
     { name = "httpx", specifier = ">=0.28,<1" },
+    { name = "pydantic", specifier = ">=2.12,<3" },
+]
+
+[[package]]
+name = "causivern-connectors"
+version = "0.1.0"
+source = { editable = "packages/connectors" }
+dependencies = [
+    { name = "causivern-contracts" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "causivern-contracts", editable = "packages/contracts" },
     { name = "pydantic", specifier = ">=2.12,<3" },
 ]
 
