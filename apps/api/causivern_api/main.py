@@ -71,12 +71,21 @@ def health() -> dict[str, str]:
 
 @app.post("/incidents", status_code=201, response_model=Incident)
 async def create_incident(request: Request, response: Response, _: Auth) -> Incident:
-    declared = request.headers.get("content-length", "0")
-    if declared.isdigit() and int(declared) > MAX_BUNDLE_BYTES:
-        raise HTTPException(413, "bundle exceeds the size limit")
-    body = await request.body()
-    if len(body) > MAX_BUNDLE_BYTES:
-        raise HTTPException(413, "bundle exceeds the size limit")
+    declared = request.headers.get("content-length")
+    if declared is not None:
+        if not declared.isdigit():
+            raise HTTPException(400, "invalid content-length")
+        if int(declared) > MAX_BUNDLE_BYTES:
+            raise HTTPException(413, "bundle exceeds the size limit")
+    # Stream and count bytes so an absent or chunked length cannot buffer past the cap.
+    chunks: list[bytes] = []
+    received = 0
+    async for chunk in request.stream():
+        received += len(chunk)
+        if received > MAX_BUNDLE_BYTES:
+            raise HTTPException(413, "bundle exceeds the size limit")
+        chunks.append(chunk)
+    body = b"".join(chunks)
     try:
         adapter = BundleAdapter.from_json(body)
     except BundleError as exc:

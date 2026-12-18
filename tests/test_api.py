@@ -224,3 +224,19 @@ def test_review_requires_a_valid_token(client: TestClient) -> None:
 
 def test_unknown_run_is_not_found(client: TestClient) -> None:
     assert client.get(f"/runs/{uuid4()}", headers=AUTH).status_code == 404
+
+
+def test_oversized_chunked_body_without_length_is_refused(client: TestClient) -> None:
+    def chunks():
+        for _ in range(11):
+            yield b"x" * (1024 * 1024)
+
+    response = client.post("/incidents", content=chunks(), headers=AUTH)
+    assert response.status_code == 413
+
+
+def test_non_numeric_content_length_is_rejected(client: TestClient) -> None:
+    response = client.post(
+        "/incidents", content=b"{}", headers={**AUTH, "Content-Length": "abc"}
+    )
+    assert response.status_code == 400
