@@ -2,6 +2,12 @@ version = 1
 revision = 5
 requires-python = ">=3.12, <3.15"
 
+[manifest]
+members = [
+    "causivern",
+    "causivern-contracts",
+]
+
 [[package]]
 name = "annotated-doc"
 version = "0.0.7"
@@ -38,6 +44,7 @@ name = "causivern"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "causivern-contracts" },
     { name = "fastapi" },
     { name = "uvicorn" },
 ]
@@ -51,6 +58,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "causivern-contracts", editable = "packages/contracts" },
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "uvicorn", specifier = ">=0.34,<1" },
 ]
@@ -61,6 +69,17 @@ dev = [
     { name = "pytest", specifier = ">=8,<10" },
     { name = "ruff", specifier = ">=0.11,<1" },
 ]
+
+[[package]]
+name = "causivern-contracts"
+version = "1.0.0"
+source = { editable = "packages/contracts" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = ">=2.12,<3" }]
 
 [[package]]
 name = "certifi"
