@@ -344,3 +344,29 @@ def test_profile_is_revalidated_on_gateway_creation():
     unsafe = profile().model_copy(update={"base_url": "https://unapproved.example/v1"})
     with pytest.raises(ValidationError, match="allowlisted"):
         ModelGateway(unsafe)
+
+
+@pytest.mark.parametrize(
+    ("reported", "error"),
+    [
+        ({"cost": 0.01}, "nonzero_cost"),
+        ({"completion_tokens": 200}, "output limit"),
+        ({"prompt_tokens": 200_000}, "reservation"),
+    ],
+)
+def test_reported_policy_violation_stops_before_malformed_output_retry(
+    monkeypatch, reported, error
+):
+    monkeypatch.setenv("GROQ_API_KEY", "fixture-key-for-auth")
+    calls = 0
+
+    def handler(request):
+        nonlocal calls
+        calls += 1
+        return response(content="invalid output", usage=reported)
+
+    budget = RunBudget(4, 100_000, 10)
+    with pytest.raises((GatewayError, BudgetExceeded), match=error):
+        run(ModelGateway(profile(), transport=httpx.MockTransport(handler)), budget)
+    assert calls == 1
+    assert budget.usage[0].model_calls == 1

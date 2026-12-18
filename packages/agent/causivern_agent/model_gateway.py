@@ -173,21 +173,26 @@ class ModelGateway:
                         )
                         async with asyncio.timeout(remaining):
                             response = await self._request(client, payload, remaining)
-                        value, model, input_tokens, output_tokens, cost_microusd = (
-                            self._parse(response, output, secrets)
+                        input_tokens, output_tokens, cost_microusd = (
+                            self._reported_usage(response)
                         )
-                        if (
-                            input_tokens is not None
-                            and output_tokens is not None
-                            and input_tokens + output_tokens > reserve
-                        ):
-                            # Prevent subsequent calls from exceeding the run and profile budgets.
-                            extra = input_tokens + output_tokens - reserve
+                        known_total = (input_tokens or 0) + (output_tokens or 0)
+                        if known_total > reserve:
+                            # Prevent additional requests from consuming an already exceeded budget.
+                            extra = known_total - reserve
                             budget.reserved_tokens += extra
                             self.quota.daily_tokens += extra
                             raise BudgetExceeded(
                                 "provider usage exceeded conservative reservation"
                             )
+                        if (
+                            output_tokens is not None
+                            and output_tokens > profile.max_output_tokens
+                        ):
+                            raise BudgetExceeded(
+                                "provider completion exceeded output limit"
+                            )
+                        value, model = self._parse(response, output, secrets)
                         usage = Usage(
                             provider=profile.provider,
                             model=model,
@@ -280,9 +285,27 @@ class ModelGateway:
         except (ValueError, UnicodeDecodeError, RecursionError):
             raise RetryableGatewayError("provider_invalid_json") from None
 
+    @staticmethod
+    def _reported_usage(
+        response: Any,
+    ) -> tuple[int | None, int | None, Literal[0] | None]:
+        if not isinstance(response, dict):
+            raise RetryableGatewayError("provider_invalid_structured_output")
+        usage = response.get("usage") or {}
+        if not isinstance(usage, dict):
+            raise RetryableGatewayError("provider_invalid_structured_output")
+        cost = usage.get("cost")
+        if cost is not None and cost != 0:
+            raise GatewayError("provider_reported_nonzero_cost")
+        return (
+            _token_count(usage.get("prompt_tokens")),
+            _token_count(usage.get("completion_tokens")),
+            0 if cost == 0 else None,
+        )
+
     def _parse(
         self, response: Any, output: type[T], secrets: tuple[str, ...]
-    ) -> tuple[T, str, int | None, int | None, Literal[0] | None]:
+    ) -> tuple[T, str]:
         try:
             model = response["model"]
             if model not in (self.profile.model, *self.profile.allowed_returned_models):
@@ -303,16 +326,6 @@ class ModelGateway:
             serialized = value.model_dump_json()
             if redact(serialized, secrets) != serialized:
                 raise GatewayError("provider_response_contains_sensitive_data")
-            usage = response.get("usage") or {}
-            cost = usage.get("cost")
-            if cost is not None and cost != 0:
-                raise GatewayError("provider_reported_nonzero_cost")
-            return (
-                value,
-                model,
-                _token_count(usage.get("prompt_tokens")),
-                _token_count(usage.get("completion_tokens")),
-                0 if cost == 0 else None,
-            )
+            return value, model
         except (KeyError, IndexError, TypeError, AttributeError, ValidationError):
             raise RetryableGatewayError("provider_invalid_structured_output") from None
