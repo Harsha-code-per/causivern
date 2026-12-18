@@ -6,10 +6,11 @@ import os
 import socket
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from ipaddress import ip_address
 from time import monotonic
 from typing import Any, Literal, TypeVar
-from urllib.parse import urlsplit
 
 import httpx
 from causivern_contracts.models import Usage
@@ -35,7 +36,7 @@ class RetryableGatewayError(GatewayError):
 
 class Message(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
-    role: Literal["system", "user", "assistant"]
+    role: Literal["user", "assistant"]
     content: str = Field(min_length=1, max_length=262_144)
 
 
@@ -56,10 +57,13 @@ class ModelGateway:
         self,
         profile: ModelProfile,
         *,
+        quota: ProfileQuota,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.profile = ModelProfile.model_validate(profile.model_dump())
-        self.quota = ProfileQuota(self.profile)
+        if quota.profile != self.profile:
+            raise ValueError("quota must match the configured provider profile")
+        self.quota = quota
         # Transport injection exists for offline unit tests. Environment proxies,
         # redirects and cookies from other providers are never shared.
         self.transport = transport
@@ -75,7 +79,7 @@ class ModelGateway:
         seed: int | None = None,
     ) -> Completion[T]:
         profile = self.profile
-        if not messages or not prompt_version.strip():
+        if not messages or not prompt_version.strip() or len(prompt_version) > 512:
             raise GatewayError("missing messages or prompt version")
         if data_kind not in ("synthetic", "redacted"):
             raise GatewayError("unapproved model data classification")
@@ -90,10 +94,16 @@ class ModelGateway:
             for name in DEFAULT_KEYS.values()
             if (secret_value := os.getenv(name))
         ) + (key,)
+        try:
+            validated_messages = [
+                Message.model_validate(message.model_dump()) for message in messages
+            ]
+        except ValidationError:
+            raise GatewayError("invalid caller message") from None
         schema = output.model_json_schema()
         cleaned = [
             {"role": message.role, "content": redact(message.content, secrets)}
-            for message in messages
+            for message in validated_messages
         ]
         # The schema is authored by the application, never derived from evidence.
         cleaned.insert(
@@ -142,16 +152,20 @@ class ModelGateway:
         if reserve > profile.context_tokens:
             raise BudgetExceeded("request exceeds configured context capacity")
 
-        if (
-            self.transport is None
-            and profile.base_url
-            and profile.base_url.rstrip("/") != DEFAULT_ENDPOINTS.get(profile.provider)
+        endpoint = httpx.URL(profile.endpoint)
+        authority = endpoint.netloc.decode("ascii")
+        extensions: dict[str, str] = {}
+        if profile.base_url and profile.base_url.rstrip("/") != DEFAULT_ENDPOINTS.get(
+            profile.provider
         ):
-            await self._check_custom_dns(budget)
+            endpoint, extensions = await self._pin_custom_endpoint(endpoint, budget)
 
         started = monotonic()
         attempted = 0
         usage: Usage | None = None
+        input_tokens: int | None = None
+        output_tokens: int | None = None
+        cost_microusd: Literal[0] | None = None
         try:
             async with httpx.AsyncClient(
                 transport=self.transport,
@@ -160,19 +174,27 @@ class ModelGateway:
                 headers={
                     "Authorization": f"Bearer {key}",
                     "Accept": "application/json",
+                    "Accept-Encoding": "identity",
+                    "Host": authority,
                 },
             ) as client:
                 for attempt in range(profile.retry_limit + 1):
-                    budget.check(reserve)
-                    self.quota.reserve(reserve)
                     budget.reserve(reserve)
+                    try:
+                        self.quota.reserve(reserve)
+                    except BudgetExceeded:
+                        budget.cancel_reservation(reserve)
+                        raise
                     attempted += 1
+                    input_tokens = output_tokens = cost_microusd = None
                     try:
                         remaining = min(
                             profile.timeout_seconds, budget.remaining_seconds
                         )
                         async with asyncio.timeout(remaining):
-                            response = await self._request(client, payload, remaining)
+                            response = await self._request(
+                                client, endpoint, extensions, payload, remaining
+                            )
                         input_tokens, output_tokens, cost_microusd = (
                             self._reported_usage(response)
                         )
@@ -230,60 +252,95 @@ class ModelGateway:
                         model_calls=attempted,
                         tool_calls=0,
                         elapsed_ms=int((monotonic() - started) * 1000),
+                        input_tokens=input_tokens if attempted == 1 else None,
+                        output_tokens=output_tokens if attempted == 1 else None,
+                        cost_microusd=cost_microusd if attempted == 1 else None,
                     )
                 )
 
-    async def _check_custom_dns(self, budget: RunBudget) -> None:
-        parts = urlsplit(self.profile.endpoint)
-        if parts.hostname is None:
-            raise GatewayError("invalid_endpoint_host")
+    async def _pin_custom_endpoint(
+        self, endpoint: httpx.URL, budget: RunBudget
+    ) -> tuple[httpx.URL, dict[str, str]]:
+        hostname = endpoint.raw_host.decode("ascii")
         try:
             async with asyncio.timeout(
                 min(self.profile.timeout_seconds, budget.remaining_seconds)
             ):
                 addresses = await asyncio.get_running_loop().getaddrinfo(
-                    parts.hostname,
-                    parts.port or (443 if parts.scheme == "https" else 80),
+                    hostname,
+                    endpoint.port or (443 if endpoint.scheme == "https" else 80),
                     type=socket.SOCK_STREAM,
                 )
         except (OSError, TimeoutError):
             raise GatewayError("provider_dns_failed") from None
+        if not addresses:
+            raise GatewayError("provider_dns_failed")
+        validated: list[str] = []
         for address in addresses:
             ip = ip_address(address[4][0])
             if not ip.is_global and not (
                 self.profile.allow_loopback and ip.is_loopback
             ):
                 raise GatewayError("provider_dns_resolved_nonpublic_address")
-        if not addresses:
-            raise GatewayError("provider_dns_failed")
+            validated.append(str(ip))
+        # Use a numeric destination (no second hostname lookup) and preserve
+        # HTTP Host and TLS SNI/certificate verification for the original name.
+        return endpoint.copy_with(host=validated[0]), {"sni_hostname": hostname}
 
     async def _request(
-        self, client: httpx.AsyncClient, payload: dict[str, Any], timeout: float
+        self,
+        client: httpx.AsyncClient,
+        endpoint: httpx.URL,
+        extensions: dict[str, str],
+        payload: dict[str, Any],
+        timeout: float,
     ) -> Any:
         async with client.stream(
-            "POST", self.profile.endpoint, json=payload, timeout=timeout
+            "POST", endpoint, extensions=extensions, json=payload, timeout=timeout
         ) as response:
-            if response.status_code == 429 or response.status_code >= 500:
-                delay = response.headers.get("Retry-After", "").strip()
-                wait = (
-                    float(delay)
-                    if delay.isascii() and delay.isdecimal() and len(delay) < 8
-                    else (6 if delay else 0)
-                )
+            if response.status_code in (408, 429) or response.status_code >= 500:
                 raise RetryableGatewayError(
-                    f"provider_http_{response.status_code}", wait
+                    f"provider_http_{response.status_code}",
+                    self._retry_delay(response.headers.get("Retry-After", "")),
                 )
             if response.status_code != 200:
                 raise GatewayError(f"provider_http_{response.status_code}")
-            chunks = bytearray()
-            async for chunk in response.aiter_bytes():
-                if len(chunks) + len(chunk) > MAX_RESPONSE_BYTES:
+            encoding = (
+                response.headers.get("Content-Encoding", "identity").lower().strip()
+            )
+            if encoding not in ("", "identity"):
+                raise GatewayError("provider_compressed_response_not_allowed")
+            if response.is_stream_consumed:
+                chunks = response.content
+                if len(chunks) > MAX_RESPONSE_BYTES:
                     raise GatewayError("provider_response_too_large")
-                chunks.extend(chunk)
+            else:
+                chunks = bytearray()
+                async for chunk in response.aiter_raw(chunk_size=16_384):
+                    if len(chunks) + len(chunk) > MAX_RESPONSE_BYTES:
+                        raise GatewayError("provider_response_too_large")
+                    chunks.extend(chunk)
         try:
             return json.loads(chunks)
         except (ValueError, UnicodeDecodeError, RecursionError):
             raise RetryableGatewayError("provider_invalid_json") from None
+
+    @staticmethod
+    def _retry_delay(header: str) -> float:
+        value = header.strip()
+        if not value:
+            return 0
+        if value.isascii() and value.isdecimal() and len(value) < 8:
+            return float(value)
+        try:
+            deadline = parsedate_to_datetime(value)
+            if deadline.tzinfo is None:
+                return 6
+            return max(
+                0, (deadline.astimezone(UTC) - datetime.now(UTC)).total_seconds()
+            )
+        except (ValueError, TypeError, OverflowError):
+            return 6
 
     @staticmethod
     def _reported_usage(

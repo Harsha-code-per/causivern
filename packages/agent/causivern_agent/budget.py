@@ -37,6 +37,8 @@ class RunBudget:
         return max(0, self.max_seconds - (monotonic() - self.started))
 
     def check(self, tokens: int) -> None:
+        if tokens < 0:
+            raise ValueError("token reservation must be nonnegative")
         if (
             self.remaining_seconds <= 0
             or self.calls >= self.max_calls
@@ -48,6 +50,11 @@ class RunBudget:
         self.check(tokens)
         self.calls += 1
         self.reserved_tokens += tokens
+
+    def cancel_reservation(self, tokens: int) -> None:
+        """Rollback an unsubmitted request before yielding control."""
+        self.calls -= 1
+        self.reserved_tokens -= tokens
 
 
 class ProfileQuota:
@@ -61,6 +68,8 @@ class ProfileQuota:
         self.recent_calls: deque[float] = deque()
 
     def reserve(self, tokens: int) -> None:
+        if tokens < 0:
+            raise ValueError("token reservation must be nonnegative")
         now = monotonic()
         day = datetime.now(UTC).date()
         if day != self.day:

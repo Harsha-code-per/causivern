@@ -26,7 +26,7 @@ class FixtureGateway:
         data_kind: Literal["synthetic", "redacted"],
         seed: int | None = None,
     ) -> Completion[T]:
-        if not prompt_version.strip() or not messages:
+        if not prompt_version.strip() or len(prompt_version) > 512 or not messages:
             raise GatewayError("missing messages or prompt version")
         if data_kind != "synthetic":
             raise GatewayError("fixture gateway accepts synthetic data only")

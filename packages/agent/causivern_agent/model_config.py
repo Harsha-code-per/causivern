@@ -90,7 +90,7 @@ class ModelProfile(BaseModel):
     allowed_returned_models: tuple[Name, ...] = ()
     context_tokens: Positive
     max_output_tokens: Positive
-    timeout_seconds: Annotated[float, Field(gt=0, le=120)] = 30
+    timeout_seconds: Annotated[float, Field(gt=0, le=120, allow_inf_nan=False)] = 30
     retry_limit: Annotated[int, Field(ge=0, le=2)] = 1
     calls_per_minute: Positive
     daily_calls: Positive

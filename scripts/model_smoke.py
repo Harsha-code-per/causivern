@@ -5,7 +5,7 @@ import asyncio
 import os
 from pathlib import Path
 
-from causivern_agent.budget import RunBudget
+from causivern_agent.budget import ProfileQuota, RunBudget
 from causivern_agent.model_config import ModelProfile
 from causivern_agent.model_gateway import Message, ModelGateway
 from pydantic import BaseModel, ConfigDict
@@ -30,7 +30,7 @@ async def main() -> None:
         max_tokens=profile.context_tokens,
         max_seconds=profile.timeout_seconds,
     )
-    result = await ModelGateway(profile).complete(
+    result = await ModelGateway(profile, quota=ProfileQuota(profile)).complete(
         [
             Message(
                 role="user",
