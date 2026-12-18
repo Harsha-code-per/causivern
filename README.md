@@ -10,6 +10,7 @@ Causivern investigates abnormal data-platform signals, reconstructs causal chain
 
 - [Competition requirements](docs/requirements.md)
 - [Architecture and contracts](docs/architecture.md)
+- [Versioned wire contracts](docs/contracts.md)
 - [Delivery plan and claimable work](docs/backlog.md)
 - [Zero-cost operation](docs/zero-cost.md)
 - [UI direction](docs/design.md)
