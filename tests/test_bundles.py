@@ -126,3 +126,12 @@ def test_error_does_not_include_raw_payload(bundle_data):
     with pytest.raises(BundleError) as error:
         BundleAdapter.from_json(json.dumps(bundle_data).encode())
     assert "fake-private-key-value" not in str(error.value)
+
+
+def test_sanitizer_error_cannot_expose_raw_content(adapter):
+    def failing_sanitizer(value):
+        raise RuntimeError("private-synthetic-value")
+
+    with pytest.raises(BundleError, match="projection failed") as error:
+        adapter.project_incident(failing_sanitizer)
+    assert "private-synthetic-value" not in str(error.value)

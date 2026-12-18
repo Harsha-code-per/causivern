@@ -267,7 +267,7 @@ class BundleAdapter:
                     for signal in self._signals
                 ),
             )
-        except Exception:
+        except Exception:  # noqa: BLE001
             # Sanitizer errors may include raw source text.
             raise BundleError("incident projection failed") from None
 
