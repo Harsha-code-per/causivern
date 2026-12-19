@@ -1,6 +1,7 @@
 """Run API: auth, ingestion, run lifecycle, package/trace access and review rules."""
 
 import json
+import sqlite3
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -472,3 +473,15 @@ def test_markdown_export_escapes_submitted_text(client: TestClient) -> None:
     assert "[click](https://example.invalid)" not in text
     assert "\\[click\\]" in text
     assert "<b>x</b>" not in text
+
+
+def test_switching_database_closes_the_previous_connection(
+    client: TestClient, tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import causivern_api.main as api_main
+
+    previous = api_main._svc().storage
+    monkeypatch.setenv("CAUSIVERN_DB_PATH", str(tmp_path / "other.sqlite3"))
+    api_main._svc()
+    with pytest.raises(sqlite3.ProgrammingError):
+        previous._db.execute("SELECT 1")

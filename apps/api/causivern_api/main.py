@@ -78,6 +78,8 @@ def _svc() -> _Service:
     global _service
     path = Path(os.environ.get("CAUSIVERN_DB_PATH") or DEFAULT_DB_PATH)
     if _service is None or _service.path != path:
+        if _service is not None:
+            _service.storage.close()
         _service = _Service(path)
     return _service
 
