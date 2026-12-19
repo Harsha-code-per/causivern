@@ -44,10 +44,18 @@ The API stores incidents, runs, revisions, reviews and idempotency keys in a loc
 
 `evaluations/run_offline.py` runs the pipeline over the held-out synthetic set and scores it with `evaluations/score.py`. `tests/test_evaluations.py` enforces the gates as a regression test. The scenarios were written alongside the playbook signatures, so the results are a sanity check, not evidence of generalization.
 
+## Resumable orchestration and model-pool routing (#46)
+
+`causivern_agent.orchestrator.run_resumable_investigation` wraps the deterministic pipeline in an explicit four-step graph (`observe` -> `investigate` -> `model_synthesis` -> `finalize`) with atomic per-step checkpoints (`MemoryCheckpointStore` or owner-only `FileCheckpointStore` with `0o600` files and `0o700` directory).
+
+- **Resume without repeating reads.** Resuming from a checkpoint emits a `loop` event and skips every committed step, so the read-only `investigate()` pass never runs twice.
+- **Deadlines and partial results.** Each run carries an explicit UTC deadline from `OrchestrationBudget.max_seconds`. Crossing it emits a `budget` event and produces a valid `partial` package with explicit `missing_evidence`.
+- **Optional free `ModelPool` routing.** Leaving `model_pool=None` keeps the credential-free offline mode as the default for CI. When a free `ModelPool` is supplied, retrieved evidence is passed as redacted untrusted user-role data, unretrieved/forged evidence IDs are dropped from model citations, and every attempted call from `RunBudget.usage` (including failed/429 attempts) is preserved in `RunTrace.usage` and `ApprovalPackage.usage`. `PoolUnavailable`, `BudgetExceeded`, and `GatewayError` produce a partial package with no paid fallback (preserving `false_alarm` completion when classified as such).
+
 ## Not yet implemented
 
-- Model-backed hypothesis generation and LLM-assisted playbooks.
-- LangGraph state graph and NetworkX graph (the stdlib is used instead; cycles are reported).
+- Wiring `run_resumable_investigation` into the durable SQLite Run API queue (#47).
+- Full LLM-assisted hypothesis generation and playbook expansion.
 - Dependency inference beyond declared `depends_on`.
 - Multi-user authorization, a shared store for multiple workers and a live run queue (#13).
 - Live benchmark mode and latency or usage reporting against real models.
