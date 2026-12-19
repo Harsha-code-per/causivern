@@ -36,7 +36,7 @@ Diagnosed causes start at 0.5 plus 0.1 per matching record, capped at 0.9. A com
 
 ## Durable state and export (#13, #18, #19)
 
-The API stores incidents, runs, revisions, reviews and idempotency keys in a local SQLite file (`CAUSIVERN_DB_PATH`, default `data/causivern.sqlite3`, git-ignored). A restart reloads all of it. The input bundle is sanitized before writing, including nested credential fields and sensitive identifiers. Each run is one JSON document, written in one transaction before the in-memory result is published. The database and separate local fingerprint-key file are owner-only; preserve that key alongside the database for restart/idempotency. HMAC fingerprints prevent offline guesses from a database copy alone. Both files are git-ignored. Single process only.
+The API stores incidents, runs, revisions, reviews and idempotency keys in a local SQLite file (`CAUSIVERN_DB_PATH`, default `data/causivern.sqlite3`, git-ignored). A restart reloads all of it. The input bundle is sanitized before writing, including nested credential fields and sensitive identifiers. Each run is one JSON document, written in one transaction before the in-memory result is published. The database and separate local fingerprint-key file are owner-only; preserve that key alongside the database for restart/idempotency. HMAC fingerprints prevent offline guesses from a database copy alone. Both files are git-ignored. Compose mounts a persistent owner-controlled API data volume, retained on compose down. Single process only.
 
 `GET /runs/{id}/package.md` renders the approval package as Markdown from the same validated package as the JSON. Free text is escaped, so retrieved or submitted content cannot add markup.
 

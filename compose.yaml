@@ -20,6 +20,9 @@ services:
       dockerfile: apps/api/Dockerfile
     environment:
       CAUSIVERN_API_TOKEN: ${CAUSIVERN_API_TOKEN:-}
+      CAUSIVERN_DB_PATH: /app/data/causivern.sqlite3
+    volumes:
+      - api-data:/app/data
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -42,3 +45,4 @@ services:
         condition: service_healthy
 volumes:
   postgres-data:
+  api-data:
