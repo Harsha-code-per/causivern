@@ -370,3 +370,20 @@ def test_failed_assembly_is_final_and_not_reviewable() -> None:
             failed.package.run.id, request, "api-user", datetime.now(UTC), None
         )
     assert caught.value.status == 409
+
+
+def test_no_second_run_while_a_revision_awaits_review(client: TestClient) -> None:
+    incident = _ingest(client, "pipeline-oom")
+    run_id = _start(client, incident).json()["id"]
+    client.post(
+        f"/runs/{run_id}/review",
+        json={
+            "revision": 1,
+            "idempotency_key": str(uuid4()),
+            "decision": "request_investigation",
+            "feedback": "check again",
+        },
+        headers=AUTH,
+    )
+    # The superseded run is replaced by a revision that is still awaiting review.
+    assert _start(client, incident).status_code == 409
