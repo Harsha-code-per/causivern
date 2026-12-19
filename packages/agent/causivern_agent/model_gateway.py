@@ -4,7 +4,7 @@ import asyncio
 import json
 import os
 import socket
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -16,8 +16,14 @@ import httpx
 from causivern_contracts.models import Usage
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from .budget import BudgetExceeded, ProfileQuota, RunBudget
-from .model_config import DEFAULT_ENDPOINTS, DEFAULT_KEYS, ModelProfile, Provider
+from .budget import BudgetExceeded, ContextBudgetExceeded, ProfileQuota, RunBudget
+from .model_config import (
+    DEFAULT_ENDPOINTS,
+    DEFAULT_KEYS,
+    ModelProfile,
+    Provider,
+    validate_endpoint,
+)
 from .redaction import redact
 
 T = TypeVar("T", bound=BaseModel)
@@ -59,6 +65,8 @@ class ModelGateway:
         *,
         quota: ProfileQuota,
         transport: httpx.AsyncBaseTransport | None = None,
+        credential_resolver: Callable[[ModelProfile], str] | None = None,
+        trusted_custom_endpoints: tuple[str, ...] = (),
     ) -> None:
         self.profile = ModelProfile.model_validate(profile.model_dump())
         if quota.profile != self.profile:
@@ -67,6 +75,18 @@ class ModelGateway:
         # Transport injection exists for offline unit tests. Environment proxies,
         # redirects and cookies from other providers are never shared.
         self.transport = transport
+        self.credential_resolver = credential_resolver
+        if credential_resolver is not None and self.profile.base_url:
+            endpoint = validate_endpoint(
+                self.profile.base_url, allow_loopback=self.profile.allow_loopback
+            )
+            if (
+                endpoint != DEFAULT_ENDPOINTS.get(self.profile.provider)
+                and endpoint not in trusted_custom_endpoints
+            ):
+                raise ValueError(
+                    "custom resolver destination requires trusted server approval"
+                )
 
     async def complete(
         self,
@@ -85,10 +105,19 @@ class ModelGateway:
             raise GatewayError("unapproved model data classification")
         if data_kind == "redacted" and not profile.external_redacted_data_approved:
             raise GatewayError("provider is not approved for redacted incident data")
+        if not profile.free_access_confirmed:
+            raise GatewayError("free access must be confirmed before an external call")
         try:
-            key = profile.credential()
-        except ValueError as exc:
-            raise GatewayError(str(exc)) from None
+            key = (
+                self.credential_resolver(profile)
+                if self.credential_resolver
+                else profile.credential()
+            )
+            if not isinstance(key, str) or not key.strip():
+                raise ValueError("missing credential")
+        except Exception:  # noqa: BLE001
+            # A vault or resolver failure may contain an actual credential.
+            raise GatewayError("configured model credential is unavailable") from None
         secrets = tuple(
             secret_value
             for name in DEFAULT_KEYS.values()
@@ -150,7 +179,7 @@ class ModelGateway:
             + profile.max_output_tokens
         )
         if reserve > profile.context_tokens:
-            raise BudgetExceeded("request exceeds configured context capacity")
+            raise ContextBudgetExceeded("request exceeds configured context capacity")
 
         endpoint = httpx.URL(profile.endpoint)
         authority = endpoint.netloc.decode("ascii")
@@ -201,7 +230,7 @@ class ModelGateway:
                     if known_total > reserve:
                         extra = known_total - reserve
                         budget.reserved_tokens += extra
-                        self.quota.daily_tokens += extra
+                        self.quota.charge_extra(extra)
                         raise BudgetExceeded(
                             "provider usage exceeded conservative reservation"
                         )
@@ -267,10 +296,10 @@ class ModelGateway:
                     records.append(record)
                     budget.usage.append(record)
                 if attempt == profile.retry_limit:
-                    raise GatewayError(str(error)) from None
+                    raise error from None
                 delay = max(error.wait_seconds, 0.25 * 2**attempt)
                 if delay >= budget.remaining_seconds or delay > 5:
-                    raise GatewayError(str(error)) from None
+                    raise error from None
                 await asyncio.sleep(delay)
         raise GatewayError("model request exhausted")
 
