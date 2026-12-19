@@ -6,18 +6,23 @@ Nothing here adds a claim: the renderer only reads the package.
 """
 
 from collections.abc import Sequence
+from string import punctuation
 from uuid import UUID
 
 from causivern_contracts.models import ApprovalPackage
 
 # Characters that start Markdown structure or inline markup. Hyphens and dots stay
 # readable; they cannot open a list or link on their own inside a sentence.
-_MARKDOWN_SPECIAL = set("\\`*_[]<>|#~")
+_MARKDOWN_SPECIAL = set(punctuation)
 
 
 def _text(value: object) -> str:
     """One line of free text, escaped so retrieved or submitted content cannot add markup."""
-    flat = " ".join(str(value).split())
+    flat = (
+        " ".join(str(value).split())
+        .replace("://", ":\u200b//")
+        .replace("www.", "www.\u200b")
+    )
     return "".join(f"\\{char}" if char in _MARKDOWN_SPECIAL else char for char in flat)
 
 
@@ -61,6 +66,8 @@ def render_markdown(package: ApprovalPackage) -> str:
             f"- Severity: {_ident(classification.severity)}",
             f"- First affected component: {_text(classification.first_affected_component)}",
             f"- Classification evidence: {_citations(classification.evidence_ids)}",
+            f"- Rationale: {_text(classification.rationale)}",
+            f"- Business impact: {_text(classification.business_impact or 'unknown')}",
         ]
     if diagnosis is not None and diagnosis.root_cause is not None:
         lines.append(
@@ -80,6 +87,10 @@ def render_markdown(package: ApprovalPackage) -> str:
         if diagnosis.root_cause:
             lines.append(
                 f"- Root cause evidence: {_citations(diagnosis.root_cause.evidence_ids)}"
+            )
+        for claim in diagnosis.causal_claims:
+            lines.append(
+                f"- Causal claim: {_text(claim.statement)} ({_citations(claim.evidence_ids)})"
             )
         for link in diagnosis.causal_chain:
             lines.append(
@@ -112,6 +123,8 @@ def render_markdown(package: ApprovalPackage) -> str:
             "",
             _text(rec.description),
             f"Evidence: {_citations(rec.evidence_ids)}",
+            f"Impacted components: {_text(', '.join(rec.impacted_components))}",
+            f"Proposed patch: {_text(rec.proposed_patch or 'none')}",
             "",
             "Risks:",
             *_list(rec.risks),
@@ -123,6 +136,21 @@ def render_markdown(package: ApprovalPackage) -> str:
             *_list(rec.rollback),
             "",
         ]
+    lines += ["", "## Timeline"]
+    for event in package.timeline:
+        lines.append(
+            f"- {event.occurred_at.isoformat()} · {_text(event.component)} · {_text(event.description)} ({_citations(event.evidence_ids)})"
+        )
+    lines += ["", "## Declared dependencies"]
+    for edge in package.dependencies:
+        lines.append(
+            f"- {_text(edge.downstream)} {_text(edge.relation)} {_text(edge.upstream)} ({_citations(edge.evidence_ids)})"
+        )
+    lines += ["", "## Tool events"]
+    for tool_event in package.tool_events:
+        lines.append(
+            f"- {tool_event.id} · {_text(tool_event.tool)} · {_text(tool_event.status)} · {_citations(tool_event.evidence_ids)}"
+        )
     lines += [
         "## Missing evidence",
         "",

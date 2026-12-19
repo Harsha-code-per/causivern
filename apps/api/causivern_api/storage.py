@@ -11,6 +11,7 @@ around each decision. Multi-worker operation needs a shared store (tracked in #1
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import sqlite3
@@ -95,7 +96,16 @@ def decode_run(document: str) -> RunRecord:
 
 class Storage:
     def __init__(self, path: Path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        for ancestor in (path.parent.absolute(), *path.parent.absolute().parents):
+            if ancestor.is_symlink():
+                raise OSError("database directory must be symlink-free")
+            mode = ancestor.stat()
+            if mode.st_mode & 0o022 and not mode.st_mode & stat.S_ISVTX:
+                raise OSError("database directory must be protected")
+        parent = path.parent.stat()
+        if parent.st_uid != os.getuid() or parent.st_mode & 0o022:
+            raise OSError("database parent must be owner-controlled")
         fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         try:
             mode = os.fstat(fd)
@@ -107,9 +117,36 @@ class Storage:
                 raise OSError("database path must be owner-only")
         finally:
             os.close(fd)
+        key_path = path.with_name(path.name + ".key")
+        try:
+            key_fd = os.open(
+                key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600
+            )
+        except FileExistsError:
+            pass
+        else:
+            with os.fdopen(key_fd, "wb") as key_file:
+                key_file.write(os.urandom(32))
+                key_file.flush()
+                os.fsync(key_file.fileno())
+        key_fd = os.open(key_path, os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(key_fd, "rb") as key_file:
+            mode = os.fstat(key_file.fileno())
+            if (
+                not stat.S_ISREG(mode.st_mode)
+                or mode.st_uid != os.getuid()
+                or mode.st_mode & 0o077
+            ):
+                raise OSError("database fingerprint key must be owner-only")
+            self._fingerprint_key = key_file.read(33)
+            if len(self._fingerprint_key) != 32:
+                raise OSError("invalid database fingerprint key")
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.executescript(SCHEMA)
         self._lock = threading.Lock()
+
+    def fingerprint(self, data: bytes) -> str:
+        return hmac.digest(self._fingerprint_key, data, "sha256").hex()
 
     def close(self) -> None:
         with self._lock:

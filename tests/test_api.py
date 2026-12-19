@@ -397,11 +397,14 @@ def _restart() -> None:
     """Drop the in-process service so the next request reloads everything from disk."""
     import causivern_api.main as api_main
 
+    if api_main._service is not None:
+        api_main._service.storage.close()
     api_main._service = None
 
 
 def test_state_survives_a_restart(client: TestClient) -> None:
-    incident = _ingest(client, "pipeline-oom")
+    original = _bundle("pipeline-oom")
+    incident = client.post("/incidents", content=original, headers=AUTH).json()["id"]
     key = str(uuid4())
     run = _start(client, incident, key).json()
     review = client.post(
@@ -429,8 +432,9 @@ def test_state_survives_a_restart(client: TestClient) -> None:
     assert replay.status_code == 200 and replay.json()["id"] == run["id"]
     assert _start(client, incident, str(uuid4())).status_code == 409
     # Reingesting the same bundle after a restart is recognized, not duplicated.
-    again = client.post("/incidents", content=_bundle("pipeline-oom"), headers=AUTH)
-    assert again.status_code in (201, 409)
+    again = client.post("/incidents", content=original, headers=AUTH)
+    assert again.status_code == 200
+    assert again.json()["id"] == incident
 
 
 def test_restart_keeps_review_idempotency(client: TestClient) -> None:
@@ -460,6 +464,8 @@ def test_markdown_export_is_served_from_the_package(client: TestClient) -> None:
     assert response.headers["content-type"].startswith("text/markdown")
     assert response.text.startswith(f"# Approval package for run {run_id}")
     assert "## Evidence index" in response.text
+    evidence = client.get(f"/runs/{run_id}/package", headers=AUTH).json()["evidence"]
+    assert evidence[0]["id"] in response.text
 
 
 def test_markdown_export_escapes_submitted_text(client: TestClient) -> None:
@@ -572,3 +578,19 @@ def test_failed_review_write_does_not_publish_state(client, monkeypatch):
         client.post(f"/runs/{run['id']}/review", json=body, headers=AUTH).status_code
         == 201
     )
+
+
+def test_padded_credential_and_phone_are_not_persisted(client):
+    from causivern_api import main
+
+    data = json.loads(_bundle("pipeline-oom"))
+    data["records"][0]["content"] = {
+        "x" * 120 + "_password": "synthetic-padded-value",
+        "message": "call +1 202-555-0199",
+    }
+    response = client.post("/incidents", json=data, headers=AUTH)
+    assert response.status_code == 201
+    row = main._svc().storage.get_incident(UUID(response.json()["id"]))
+    assert row is not None
+    assert b"synthetic-padded-value" not in row[1]
+    assert b"202-555-0199" not in row[1]

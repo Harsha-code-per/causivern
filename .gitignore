@@ -25,3 +25,7 @@ next-env.d.ts
 evaluations/.generate.lock
 evaluations/.dataset-staging/
 evaluations/.dataset-previous/
+
+# Local incident database and fingerprint key
+/data/*.sqlite3*
+/data/*.db*

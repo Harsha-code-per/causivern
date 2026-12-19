@@ -18,14 +18,13 @@ import sqlite3
 import threading
 from datetime import UTC, datetime
 from decimal import Decimal
-from hashlib import sha256
 from pathlib import Path
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 
 import simplejson
 from causivern_agent.investigation import InvestigationResult, investigate
-from causivern_agent.redaction import redact
+from causivern_agent.redaction import is_sensitive_field, redact
 from causivern_agent.render import render_markdown
 from causivern_agent.review import ReviewError, ReviewStore, RunRecord
 from causivern_connectors.bundles import MAX_BUNDLE_BYTES, BundleAdapter, BundleError
@@ -139,6 +138,24 @@ class _Service:
 
 _service: _Service | None = None
 _service_lock = threading.Lock()
+_service_users = 0
+_retired_services: list[_Service] = []
+
+
+@app.middleware("http")
+async def pin_storage_lifetime(request: Request, call_next):
+    global _service_users
+    with _service_lock:
+        _service_users += 1
+    try:
+        return await call_next(request)
+    finally:
+        with _service_lock:
+            _service_users -= 1
+            if _service_users == 0:
+                for retired in _retired_services:
+                    retired.storage.close()
+                _retired_services.clear()
 
 
 def _svc() -> _Service:
@@ -149,7 +166,10 @@ def _svc() -> _Service:
         if _service is None or _service.path != path:
             replacement = _Service(path)
             if _service is not None:
-                _service.storage.close()
+                if _service_users:
+                    _retired_services.append(_service)
+                else:
+                    _service.storage.close()
             _service = replacement
         return _service
 
@@ -207,7 +227,7 @@ def _revision_or_404(record: RunRecord, revision: int | None) -> InvestigationRe
     return found
 
 
-def _canonical_digest(body: bytes) -> str:
+def _canonical_digest(body: bytes, storage: Storage) -> str:
     """Digest of the parsed bundle, so equivalent JSON (whitespace, key order) matches."""
     canonical = simplejson.dumps(
         json.loads(body, parse_float=Decimal),
@@ -215,46 +235,50 @@ def _canonical_digest(body: bytes) -> str:
         separators=(",", ":"),
         ensure_ascii=False,
     )
-    return sha256(canonical.encode("utf-8")).hexdigest()
+    return storage.fingerprint(canonical.encode("utf-8"))
 
 
-def _safe_identifier(value: str) -> str:
+def _safe_identifier(value: str, storage: Storage) -> str:
     safe = redact(value)
-    return value if safe == value else "redacted-" + sha256(value.encode()).hexdigest()
+    return value if safe == value else "redacted-" + storage.fingerprint(value.encode())
 
 
-def _sanitize_content(value: Any) -> Any:
+def _sanitize_content(value: Any, storage: Storage) -> Any:
     if isinstance(value, str):
         return redact(value)
     if isinstance(value, list):
-        return [_sanitize_content(item) for item in value]
+        return [_sanitize_content(item, storage) for item in value]
     if isinstance(value, dict):
         result = {}
         for key, item in value.items():
             # A credential field may contain an object, number or string. Mask the
             # full value before traversing it, and sanitize untrusted field names.
-            safe_key = _safe_identifier(key)
-            if redact(key + "=maskprobe") != key + "=maskprobe":
+            safe_key = _safe_identifier(key, storage)
+            if safe_key in result:
+                raise BundleError("sanitized field collision")
+            if is_sensitive_field(key):
                 result[safe_key] = "[REDACTED]"
             else:
-                result[safe_key] = _sanitize_content(item)
+                result[safe_key] = _sanitize_content(item, storage)
         return result
     return value
 
 
-def _sanitized_bundle(body: bytes) -> bytes:
+def _sanitized_bundle(body: bytes, storage: Storage) -> bytes:
     data = json.loads(body, parse_float=Decimal)
-    data["bundle_id"] = _safe_identifier(data["bundle_id"])
+    data["bundle_id"] = _safe_identifier(data["bundle_id"], storage)
     for signal in data["signals"]:
-        signal["source_id"] = _safe_identifier(signal["source_id"])
-        signal["component"] = _safe_identifier(signal["component"])
+        signal["source_id"] = _safe_identifier(signal["source_id"], storage)
+        signal["component"] = _safe_identifier(signal["component"], storage)
         signal["summary"] = redact(signal["summary"])
     for record in data.get("records", []):
-        record["source_id"] = _safe_identifier(record["source_id"])
-        record["component"] = _safe_identifier(record["component"])
+        record["source_id"] = _safe_identifier(record["source_id"], storage)
+        record["component"] = _safe_identifier(record["component"], storage)
         if record.get("source_locator") is not None:
-            record["source_locator"] = _safe_identifier(record["source_locator"])
-        record["content"] = _sanitize_content(record["content"])
+            record["source_locator"] = _safe_identifier(
+                record["source_locator"], storage
+            )
+        record["content"] = _sanitize_content(record["content"], storage)
     return simplejson.dumps(
         data, ensure_ascii=False, sort_keys=True, separators=(",", ":")
     ).encode()
@@ -279,15 +303,15 @@ def openapi_schema(_: Auth) -> dict[str, Any]:
 @app.post("/incidents", status_code=201, response_model=Incident)
 async def create_incident(request: Request, response: Response, _: Auth) -> Incident:
     body = await request.body()
+    svc = _svc()
     try:
         BundleAdapter.from_json(body)
-        safe_bundle = _sanitized_bundle(body)
+        safe_bundle = _sanitized_bundle(body, svc.storage)
         adapter = BundleAdapter.from_json(safe_bundle)
     except BundleError as exc:
         raise HTTPException(422, str(exc)) from None
     incident = adapter.project_incident(redact)
-    digest = _canonical_digest(body)
-    svc = _svc()
+    digest = _canonical_digest(body, svc.storage)
     with svc.lock:
         stored = _incident(svc, incident.id)
         if stored is not None:
@@ -346,14 +370,16 @@ def get_package(
     return _revision_or_404(_run_or_404(run_id), revision).package
 
 
-@app.get("/runs/{run_id}/package.md", response_class=PlainTextResponse)
+class MarkdownResponse(PlainTextResponse):
+    media_type = "text/markdown"
+
+
+@app.get("/runs/{run_id}/package.md", response_class=MarkdownResponse)
 def get_package_markdown(
     run_id: UUID, _: Auth, revision: RevisionQuery = None
 ) -> PlainTextResponse:
     result = _revision_or_404(_run_or_404(run_id), revision)
-    return PlainTextResponse(
-        render_markdown(result.package), media_type="text/markdown; charset=utf-8"
-    )
+    return MarkdownResponse(render_markdown(result.package))
 
 
 @app.get("/runs/{run_id}/trace", response_model=RunTrace)
