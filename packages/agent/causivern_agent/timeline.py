@@ -15,8 +15,25 @@ from pydantic import ValidationError
 TIMELINE_NAMESPACE: UUID = uuid5(NAMESPACE_URL, "causivern:timeline:v1")
 
 
+def clock_conflicts(items: Sequence[Evidence]) -> tuple[Evidence, ...]:
+    """Records whose observed time is later than the moment they were retrieved.
+
+    The source clock disagrees with ours, so their time cannot place an event.
+    """
+    return tuple(
+        item
+        for item in items
+        if item.observed_at is not None and item.observed_at > item.retrieved_at
+    )
+
+
 def build_timeline(items: Sequence[Evidence]) -> tuple[TimelineEvent, ...]:
-    timed = [item for item in items if item.observed_at is not None]
+    """Timeline events from records with a consistent clock. Conflicts are excluded."""
+    timed = [
+        item
+        for item in items
+        if item.observed_at is not None and item.observed_at <= item.retrieved_at
+    ]
     timed.sort(key=lambda item: (item.observed_at, str(item.id)))
     return tuple(
         TimelineEvent(
