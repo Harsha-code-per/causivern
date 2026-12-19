@@ -668,3 +668,59 @@ def test_default_env_and_discovery_are_denied():
         asyncio.run(service.discover_provider_models("ws-a", Provider.GROQ))
     with pytest.raises(ByokError, match="invalid_credential"):
         service.put_credential("ws-a", Provider.GROQ, "démo-key")
+
+
+def test_pool_reconfiguration_cannot_discard_an_active_request():
+    from causivern_agent.model_pool import PoolUnavailable
+
+    async def exercise():
+        entered, release = asyncio.Event(), asyncio.Event()
+
+        async def handler(request):
+            entered.set()
+            await release.wait()
+            return _chat_response("openai/gpt-oss-20b")
+
+        service = _service(
+            EncryptedCredentialVault(_master_key()),
+            transport_factory=lambda _: httpx.MockTransport(handler),
+        )
+        service.put_credential("ws-a", Provider.GROQ, _KEY_A)
+        config = ProviderSettings(
+            provider=Provider.GROQ, free_access_confirmed=True, models=(_model(),)
+        )
+        service.configure_provider("ws-a", config)
+        pool = service.pool_for("ws-a")
+        assert pool is not None
+
+        async def call():
+            return await pool.complete(
+                (Message(role="user", content="ping"),),
+                _TinyReply,
+                RunBudget(4, 16000, 30),
+                prompt_version="test",
+                data_kind="synthetic",
+            )
+
+        running = asyncio.create_task(call())
+        await entered.wait()
+        with pytest.raises(ByokError, match="provider_busy"):
+            service.configure_provider("ws-a", config)
+        release.set()
+        await running
+        service.configure_provider("ws-a", config)
+        assert service.provider_status("ws-a", Provider.GROQ).daily_calls == 1
+        with pytest.raises(PoolUnavailable):
+            await call()
+
+    asyncio.run(exercise())
+
+
+def test_master_key_reference_always_denied(monkeypatch):
+    monkeypatch.setenv("CAUSIVERN_VAULT_KEY", generate_master_key())
+    service = ByokSettingsService(
+        EncryptedCredentialVault(_master_key()),
+        workspace_env_vars={"ws-a": frozenset({"CAUSIVERN_VAULT_KEY"})},
+    )
+    with pytest.raises(ByokError, match="env_reference_not_allowed"):
+        service.bind_env_reference("ws-a", Provider.GROQ, "CAUSIVERN_VAULT_KEY")
