@@ -1,5 +1,11 @@
 // Pure view logic for the investigation workspace. No React, so it can be tested directly.
-import type { ApprovalPackage, Claim, Evidence } from "./contracts.generated";
+import type {
+  ApprovalPackage,
+  Claim,
+  Completion,
+  Evidence,
+  RunState,
+} from "./contracts.generated";
 
 /** Next.js passes repeated query keys as arrays. Use the first value only. */
 export function firstParam(value: string | string[] | undefined): string | undefined {
@@ -69,4 +75,68 @@ export function citationAnchor(
 ): { href: string; position: number } | null {
   const position = positions.get(id);
   return position === undefined ? null : { href: `#ev-${id}`, position };
+}
+
+export function confidenceBand(value: number): string {
+  if (value >= 0.8) return "high";
+  if (value >= 0.5) return "moderate";
+  return "low";
+}
+
+export const RUN_STATE_LABEL: Record<RunState, string> = {
+  queued: "Queued",
+  investigating: "Investigating",
+  awaiting_review: "Awaiting human review",
+  approved: "Approved (terminal)",
+  rejected: "Rejected (terminal)",
+  superseded: "Superseded",
+  failed: "Failed",
+};
+
+export type ReviewEligibility = {
+  canApprove: boolean;
+  canReject: boolean;
+  canRequestMore: boolean;
+  reason: string | null;
+};
+
+/** Compute honest review control states matching backend ReviewStore rules. */
+export function reviewEligibility(
+  mode: "live" | "fixture",
+  state: RunState,
+  completion: Completion,
+): ReviewEligibility {
+  if (mode === "fixture") {
+    return {
+      canApprove: false,
+      canReject: false,
+      canRequestMore: false,
+      reason:
+        "Offline synthetic fixture mode is read-only. Configure CAUSIVERN_API_URL and CAUSIVERN_API_TOKEN on the server to submit real decisions.",
+    };
+  }
+  if (state !== "awaiting_review") {
+    return {
+      canApprove: false,
+      canReject: false,
+      canRequestMore: false,
+      reason: `This run is ${RUN_STATE_LABEL[state].toLowerCase()} and cannot accept new decisions.`,
+    };
+  }
+  const canApprove = completion === "complete" || completion === "false_alarm";
+  return {
+    canApprove,
+    canReject: true,
+    canRequestMore: true,
+    reason: canApprove
+      ? null
+      : "Approval is disabled because evidence is incomplete. Reject or request more investigation instead.",
+  };
+}
+
+/** Human-readable label for failure classes without exposing internal snake_case. */
+export function failureClassLabel(value: string): string {
+  return value
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }

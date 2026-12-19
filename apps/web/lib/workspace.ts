@@ -1,26 +1,61 @@
-// Workspace data. Packages come from scripts/generate_ui_fixtures.py, which validates
-// every package through the shared contract models (tests/test_ui_fixtures.py checks
-// the committed file). The cast below is safe only because of those checks.
-import type { ApprovalPackage } from "./contracts.generated";
+// Workspace data loader. Uses the authenticated live API when CAUSIVERN_API_URL and
+// CAUSIVERN_API_TOKEN are configured on the server; otherwise serves validated offline
+// synthetic fixtures from scripts/generate_ui_fixtures.py (checked by test_ui_fixtures.py).
+import { fetchLiveWorkspace, getApiConfig } from "./api";
+import type { ApprovalPackage, Run } from "./contracts.generated";
 import fixtures from "./workspace-fixtures.json";
 
 const PACKAGES = fixtures.packages as unknown as ApprovalPackage[];
 
-export type WorkspaceResult =
-  | { status: "ready"; packages: ApprovalPackage[] }
-  | { status: "empty" }
-  | { status: "error"; message: string };
+export type WorkspaceMode = "live" | "fixture";
 
-export function loadWorkspace(view: string | undefined): WorkspaceResult {
+export type WorkspaceResult =
+  | {
+      status: "ready";
+      mode: WorkspaceMode;
+      packages: ApprovalPackage[];
+      latestRuns: Record<string, Run>;
+    }
+  | { status: "empty"; mode: WorkspaceMode }
+  | { status: "error"; mode: WorkspaceMode; message: string };
+
+export async function loadWorkspace(view: string | undefined): Promise<WorkspaceResult> {
   if (view === "empty") {
-    return { status: "empty" };
+    return { status: "empty", mode: "fixture" };
   }
   if (view === "error") {
     return {
       status: "error",
+      mode: "fixture",
       message:
         "Incidents could not be loaded. Reload the page. If this keeps happening, the API is not reachable.",
     };
   }
-  return { status: "ready", packages: PACKAGES };
+  const config = getApiConfig();
+  if (config) {
+    try {
+      const snapshot = await fetchLiveWorkspace(config);
+      if (snapshot.packages.length === 0) {
+        return { status: "empty", mode: "live" };
+      }
+      return {
+        status: "ready",
+        mode: "live",
+        packages: snapshot.packages,
+        latestRuns: snapshot.latestRuns,
+      };
+    } catch {
+      return {
+        status: "error",
+        mode: "live",
+        message:
+          "The live Causivern API could not be reached or rejected the request. Check API health and credentials.",
+      };
+    }
+  }
+  const latestRuns: Record<string, Run> = {};
+  for (const pkg of PACKAGES) {
+    latestRuns[pkg.incident.id] = pkg.run;
+  }
+  return { status: "ready", mode: "fixture", packages: PACKAGES, latestRuns };
 }

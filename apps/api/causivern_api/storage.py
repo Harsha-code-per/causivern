@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS runs (
     incident_id TEXT NOT NULL,
     document TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_runs_incident_id ON runs (incident_id);
 """
 
 
@@ -231,3 +232,19 @@ class Storage:
 
     def all_runs(self) -> list[RunRecord]:
         return [decode_run(row[0]) for row in self._read("SELECT document FROM runs")]
+
+    def list_incidents(self, *, limit: int = 100, offset: int = 0) -> list[str]:
+        rows = self._read(
+            "SELECT incident FROM incidents ORDER BY rowid DESC LIMIT ? OFFSET ?",
+            (limit, offset),
+        )
+        return [row[0] for row in rows]
+
+    def runs_for_incident(
+        self, incident_id: UUID, *, limit: int = 50
+    ) -> list[RunRecord]:
+        rows = self._read(
+            "SELECT document FROM runs WHERE incident_id = ? ORDER BY rowid DESC LIMIT ?",
+            (str(incident_id), limit),
+        )
+        return [decode_run(row[0]) for row in rows]
