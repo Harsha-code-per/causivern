@@ -26,6 +26,10 @@ Every PR, including agent-authored work, requires the same review standard. The 
 
 Report every discovered defect, failed check, merge conflict or unresolved dependency in the PR with severity, affected behavior, reproduction and a concrete fix. Authors must resolve blocking findings and conflicts, push the fixes, and rerun relevant verification. Review the updated head and resolve discussions only after verifying the fix. Merge is permitted only when conflicts, blocking findings and required checks are resolved; the owner or explicitly authorized agent performs the merge through the owner account.
 
+### Issue completion after merge
+
+After each merged PR, the owner or authorized agent checks every linked issue against its acceptance criteria. Update verified checklist items, link the merged PR and actual verification, and record remaining work and dependencies. Close an issue only when its full acceptance criteria are satisfied and verified. Use `Refs #issue` for partial implementation and `Closes #issue` only for fully verified completion. For a blocked or rejected PR, record the issue status and blocking dependency without marking unverified work complete.
+
 ### Automated review feedback
 
 CodeRabbit and Sourcery supplement the owner review on their free public-repository plans. After opening or updating a PR, allow their reviews to complete, inspect findings against the current diff and verify actionable corrections with relevant tests. Resolve valid findings; explain disputed suggestions with evidence in the PR. Record unavailable reviews or exhausted free quotas and continue the owner's independent verification. AI review output is advisory evidence; only the owner account approves or merges. Keep paid upgrades, auto-merge and automated source changes disabled.
