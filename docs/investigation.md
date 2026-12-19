@@ -34,6 +34,12 @@ Diagnosed causes start at 0.5 plus 0.1 per matching record, capped at 0.9. A com
 
 `ReviewStore` records human decisions. Approval requires a `complete` or `false_alarm` package. Stale revisions, reused keys with different payloads, decisions on final runs and more than three revisions are rejected. A failed investigation is `failed` and not reviewable. A re-investigation runs before any state changes, so a failed re-run leaves the run awaiting review. Each superseded revision stays retrievable with `GET /runs/{id}/package?revision=N` (and `/trace`). Event numbers continue across revisions, so an event cursor from an earlier revision selects only newer events. Re-investigation reruns the same deterministic pipeline, so feedback does not change the result yet.
 
+## Durable state and export (#13, #18, #19)
+
+The API stores incidents, runs, revisions, reviews and idempotency keys in a local SQLite file (`CAUSIVERN_DB_PATH`, default `data/causivern.sqlite3`, git-ignored). A restart reloads all of it. The input bundle is sanitized before writing, including nested credential fields and sensitive identifiers. Each run is one JSON document, written in one transaction before the in-memory result is published. The database and separate local fingerprint-key file are owner-only; preserve that key alongside the database for restart/idempotency. HMAC fingerprints prevent offline guesses from a database copy alone. Both files are git-ignored. Single process only.
+
+`GET /runs/{id}/package.md` renders the approval package as Markdown from the same validated package as the JSON. Free text is escaped, so retrieved or submitted content cannot add markup.
+
 ## Evaluation
 
 `evaluations/run_offline.py` runs the pipeline over the held-out synthetic set and scores it with `evaluations/score.py`. `tests/test_evaluations.py` enforces the gates as a regression test. The scenarios were written alongside the playbook signatures, so the results are a sanity check, not evidence of generalization.
@@ -42,8 +48,8 @@ Diagnosed causes start at 0.5 plus 0.1 per matching record, capped at 0.9. A com
 
 - Model-backed hypothesis generation and LLM-assisted playbooks.
 - LangGraph state graph and NetworkX graph (the stdlib is used instead; cycles are reported).
-- Clock-conflict handling in the timeline and a dependency schema beyond declared `depends_on`.
-- Durable storage, multi-user authorization and a live run queue (#13).
+- Dependency inference beyond declared `depends_on`.
+- Multi-user authorization, a shared store for multiple workers and a live run queue (#13).
 - Live benchmark mode and latency or usage reporting against real models.
 - Re-ranking after a rejection (a tie with one rejected candidate still abstains), semantic or model-assisted contradiction detection, and per-playbook tunable refutation phrases or windows.
 
