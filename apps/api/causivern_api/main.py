@@ -271,6 +271,10 @@ def _sanitized_bundle(body: bytes, storage: Storage) -> bytes:
         signal["source_id"] = _safe_identifier(signal["source_id"], storage)
         signal["component"] = _safe_identifier(signal["component"], storage)
         signal["summary"] = redact(signal["summary"])
+    if data.get("impact") is not None:
+        data["impact"]["summary"] = redact(data["impact"]["summary"])
+    if data.get("sla") is not None:
+        data["sla"]["name"] = _safe_identifier(data["sla"]["name"], storage)
     for record in data.get("records", []):
         record["source_id"] = _safe_identifier(record["source_id"], storage)
         record["component"] = _safe_identifier(record["component"], storage)

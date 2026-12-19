@@ -20,8 +20,10 @@ from causivern_contracts.models import (
     SourceKind,
     Text,
     Timestamp,
+    nonblank,
 )
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -32,6 +34,11 @@ from pydantic import (
 MAX_BUNDLE_BYTES = 10 * 1024 * 1024
 MAX_RECORDS = 10_000
 MAX_SIGNALS = 1_000
+MAX_IMPACT_SUMMARY_CHARS = 1_000
+MAX_SLA_MINUTES = 525_600
+_CONTEXT_COMPONENT = "bundle"
+_CONTEXT_IMPACT_SOURCE_ID = "causivern:business-impact"
+_CONTEXT_SLA_SOURCE_ID = "causivern:sla"
 
 # Decimal retains JSON numeric precision without binary float conversion.
 type BundleValue = (
@@ -64,6 +71,21 @@ class _RecordInput(_Input):
     content: BundleValue = Field(repr=False)
 
 
+class _ImpactInput(_Input):
+    level: Literal["low", "medium", "high", "critical"]
+    summary: Annotated[
+        str,
+        Field(min_length=1, max_length=MAX_IMPACT_SUMMARY_CHARS),
+        AfterValidator(nonblank),
+    ] = Field(repr=False)
+
+
+class _SlaInput(_Input):
+    name: Identifier = Field(repr=False)
+    target_minutes: Annotated[int, Field(gt=0, le=MAX_SLA_MINUTES, strict=True)]
+    elapsed_minutes: Annotated[int, Field(ge=0, strict=True, le=MAX_SLA_MINUTES)]
+
+
 class _BundleInput(_Input):
     schema_version: Literal["1.0"]
     bundle_id: Identifier = Field(repr=False)
@@ -72,6 +94,15 @@ class _BundleInput(_Input):
         tuple[_SignalInput, ...], Field(min_length=1, max_length=MAX_SIGNALS)
     ]
     records: Annotated[tuple[_RecordInput, ...], Field(max_length=MAX_RECORDS)] = ()
+    impact: _ImpactInput | None = None
+    sla: _SlaInput | None = None
+
+    @model_validator(mode="after")
+    def validate_total_records(self) -> Self:
+        context_records = int(self.impact is not None) + int(self.sla is not None)
+        if len(self.records) + context_records > MAX_RECORDS:
+            raise ValueError("too many records")
+        return self
 
 
 @dataclass(frozen=True)
@@ -107,6 +138,21 @@ class SignalProvenance:
     id: UUID
     source: SourceKind
     source_id: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class ImpactContext:
+    level: Literal["low", "medium", "high", "critical"]
+    summary: str = field(repr=False)
+    locator: str
+
+
+@dataclass(frozen=True)
+class SlaContext:
+    name: str = field(repr=False)
+    target_minutes: int
+    elapsed_minutes: int
+    locator: str
 
 
 class RecordQuery(BaseModel):
@@ -239,6 +285,65 @@ class BundleAdapter:
             records[record_id] = SourceRecord(
                 metadata, content, "text" if isinstance(item.content, str) else "json"
             )
+        self._impact: ImpactContext | None = None
+        self._sla: SlaContext | None = None
+        existing = {(item.source, item.source_id) for item in data.records}
+
+        def add_context(source_id: str, payload: dict[str, BundleValue]) -> str:
+            if (SourceKind.METADATA, source_id) in existing:
+                raise BundleError("duplicate source record identifier")
+            record_id = _identifier(
+                self._incident_id, "record", SourceKind.METADATA, source_id
+            )
+            locator = f"bundle:{self._incident_id}/{record_id}"
+            metadata = RecordMetadata(
+                id=record_id,
+                source=SourceKind.METADATA,
+                component=_CONTEXT_COMPONENT,
+                locator=locator,
+                observed_at=None,
+                source_id=source_id,
+                source_locator=None,
+            )
+            content = simplejson.dumps(
+                payload,
+                use_decimal=True,
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+                allow_nan=False,
+            )
+            records[record_id] = SourceRecord(metadata, content, "json")
+            return locator
+
+        if data.impact is not None:
+            locator = add_context(
+                _CONTEXT_IMPACT_SOURCE_ID,
+                {
+                    "kind": "business_impact",
+                    "level": data.impact.level,
+                    "summary": data.impact.summary,
+                },
+            )
+            self._impact = ImpactContext(
+                data.impact.level, data.impact.summary, locator
+            )
+        if data.sla is not None:
+            locator = add_context(
+                _CONTEXT_SLA_SOURCE_ID,
+                {
+                    "kind": "sla",
+                    "name": data.sla.name,
+                    "target_minutes": data.sla.target_minutes,
+                    "elapsed_minutes": data.sla.elapsed_minutes,
+                },
+            )
+            self._sla = SlaContext(
+                data.sla.name,
+                data.sla.target_minutes,
+                data.sla.elapsed_minutes,
+                locator,
+            )
         self._records = records
         self._metadata = tuple(
             sorted(
@@ -283,6 +388,14 @@ class BundleAdapter:
     @property
     def incident_id(self) -> UUID:
         return self._incident_id
+
+    @property
+    def impact(self) -> ImpactContext | None:
+        return self._impact
+
+    @property
+    def sla(self) -> SlaContext | None:
+        return self._sla
 
     def signal_provenance(self, signal_id: UUID) -> SignalProvenance:
         for signal in self._signals:

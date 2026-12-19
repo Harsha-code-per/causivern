@@ -8,8 +8,9 @@ The "model" here is the playbook registry: no LLM is called, so no model usage.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import NAMESPACE_URL, UUID, uuid5
@@ -33,6 +34,7 @@ from causivern_contracts.models import (
     Run,
     RunEvent,
     RunTrace,
+    Severity,
     Signal,
     SourceKind,
     ToolEvent,
@@ -40,7 +42,7 @@ from causivern_contracts.models import (
 )
 from pydantic import ValidationError
 
-from .detect import CORRELATION_WINDOW, group_signals, severity_for
+from .detect import CORRELATION_WINDOW, SeverityInputs, assess_severity, group_signals
 from .playbooks import (
     PLAYBOOKS,
     Playbook,
@@ -368,8 +370,24 @@ def investigate(
                 f"{len(flagged_ids) - FLAGGED_LISTING_LIMIT} more flagged records were not used as cause evidence"
             )
     all_items = tuple(evidence.values())
+    context_locators = {
+        context.locator
+        for context in (adapter.impact, adapter.sla)
+        if context is not None
+    }
+    context_items = tuple(
+        item
+        for item in all_items
+        if item.locator in context_locators
+        and item.id in read_ids
+        and item.id not in flagged
+    )
     usable = tuple(
-        item for item in all_items if item.id in read_ids and item.id not in flagged
+        item
+        for item in all_items
+        if item.id in read_ids
+        and item.id not in flagged
+        and item.locator not in context_locators
     )
     known_ids = frozenset(item.id for item in all_items if item.id not in flagged)
     related, first_signal = group_signals(incident)
@@ -398,6 +416,57 @@ def investigate(
     blast = build_blast_radius(
         first_signal.component, dependencies, cycles, complete_read=complete_read
     )
+    if decision.classification is not None:
+        declarations = {}
+        for item in context_items:
+            try:
+                raw = json.loads(item.redacted_content)
+            except ValueError:
+                missing.append(
+                    "Impact or SLA declaration could not be decoded after redaction"
+                )
+                continue
+            if isinstance(raw, dict) and isinstance(raw.get("kind"), str):
+                declarations[raw["kind"]] = raw
+        impact = declarations.get("business_impact", {})
+        sla = declarations.get("sla", {})
+        severity_inputs = SeverityInputs(
+            impact_level=impact.get("level")
+            if isinstance(impact.get("level"), str)
+            else None,
+            impact_summary=impact.get("summary")
+            if isinstance(impact.get("summary"), str)
+            else None,
+            sla_name=sla.get("name") if isinstance(sla.get("name"), str) else None,
+            sla_target_minutes=sla.get("target_minutes")
+            if type(sla.get("target_minutes")) is int
+            else None,
+            sla_elapsed_minutes=sla.get("elapsed_minutes")
+            if type(sla.get("elapsed_minutes")) is int
+            else None,
+            downstream_components=blast.downstream,
+        )
+        assessment = assess_severity(decision.classification.outcome, severity_inputs)
+        extra = (
+            *_ids(context_items),
+            *(blast.evidence_ids if blast.downstream else ()),
+        )
+        classification = Classification.model_validate(
+            decision.classification.model_dump()
+            | {
+                "severity": assessment.severity,
+                "business_impact": assessment.business_impact,
+                "sla_impact": assessment.sla_impact,
+                "rationale": decision.classification.rationale
+                + ". "
+                + assessment.rationale,
+                "evidence_ids": tuple(
+                    dict.fromkeys((*decision.classification.evidence_ids, *extra))
+                ),
+            }
+        )
+        missing.extend(assessment.missing)
+        decision = replace(decision, classification=classification)
     note("diagnosis", decision.completion)
     for recommendation in decision.recommendations:
         note("recommendation", recommendation.description)
@@ -523,7 +592,7 @@ def _decide(
         classification = Classification(
             outcome="false_alarm",
             failure_class=FailureClass.UNKNOWN,
-            severity=severity_for("false_alarm", related),
+            severity=Severity.LOW,
             rationale="Recovery is recorded and no failure signature matched the retrieved records.",
             first_affected_component=first_signal.component,
             related_signal_ids=related_ids,
@@ -609,7 +678,7 @@ def _decide(
         classification = Classification(
             outcome="incident",
             failure_class=winner.failure_class,
-            severity=severity_for("incident", related),
+            severity=Severity.UNKNOWN,
             rationale=f"{winner.summary}; retrieved evidence supports this class.",
             first_affected_component=first_signal.component,
             related_signal_ids=related_ids,
@@ -684,7 +753,7 @@ def _decide(
     classification = Classification(
         outcome="incident",
         failure_class=FailureClass.UNKNOWN,
-        severity=severity_for("incident", related),
+        severity=Severity.UNKNOWN,
         rationale="No failure signature matched; the classification is unknown.",
         first_affected_component=first_signal.component,
         related_signal_ids=related_ids,
@@ -841,7 +910,7 @@ def _abstain(
     classification = Classification(
         outcome="incident",
         failure_class=failure_class,
-        severity=severity_for("incident", related),
+        severity=Severity.UNKNOWN,
         rationale="The root cause is not determined; see missing evidence.",
         first_affected_component=first_component,
         related_signal_ids=related_ids,
