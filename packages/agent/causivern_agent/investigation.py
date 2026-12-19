@@ -8,13 +8,14 @@ The "model" here is the playbook registry: no LLM is called, so no model usage.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Literal
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from causivern_connectors.bundles import MAX_RECORDS, BundleAdapter, RecordQuery
-from causivern_connectors.tools import ReadOnlyEvidenceTools
+from causivern_connectors.tools import ReadOnlyEvidenceTools, ToolOutcome
 from causivern_contracts.models import (
     ApprovalPackage,
     CausalLink,
@@ -39,10 +40,12 @@ from .detect import CORRELATION_WINDOW, group_signals, severity_for
 from .playbooks import (
     PLAYBOOKS,
     Playbook,
+    Refutation,
     dependency_names,
     is_recovery,
     location_of,
     matches,
+    refutations_for,
 )
 from .timeline import build_dependencies, build_timeline, clock_conflicts
 
@@ -61,6 +64,23 @@ UNREAD_RECOVERY = (
     "Not every record was read, so the recovery signal cannot close the incident"
 )
 FLAGGED_LISTING_LIMIT = 50
+REFUTATION_SKIPPED = "Refutation search was skipped because the read was incomplete; nothing was rejected"
+REFUTATION_BUDGET = (
+    "The tool budget ended the refutation search; unsearched hypotheses stay open"
+)
+UNRESOLVED = "Competing evidence is not resolved"
+NO_REFUTATION = "No refuting evidence was retrieved by the refutation search"
+NOT_RULED_OUT = (
+    "Refutation search did not complete, so contradicting evidence is not ruled out"
+)
+REJECTED_NOTE = "Rejected on retrieved contradicting evidence; the supporting records remain as conflicts"
+CONTESTED_NOTE = (
+    "Retrieved records both support and contradict this hypothesis; it is not confirmed"
+)
+CONTESTED_REASON = (
+    "Retrieved records both support and contradict the leading failure class; "
+    "they cannot confirm it"
+)
 # Records of observed state (metrics, logs, executions, source data) can support a symptom.
 _OBSERVED_EFFECT = frozenset(
     {SourceKind.METRIC, SourceKind.LOG, SourceKind.EXECUTION, SourceKind.SOURCE_DATA}
@@ -90,6 +110,21 @@ class _Decision:
     recommendations: tuple[Recommendation, ...]
     completion: str
     extra_missing: tuple[str, ...]
+
+
+_Ranked = tuple[tuple[Playbook, tuple[Evidence, ...]], ...]
+
+
+@dataclass(frozen=True)
+class _Challenge:
+    """Outcome of the refutation search for one failure class.
+
+    `refuting_ids` are canonical evidence IDs returned by read-only tool calls.
+    `complete` is False when budget, permitted sources or a failed call stopped the search.
+    """
+
+    refuting_ids: tuple[UUID, ...] = ()
+    complete: bool = False
 
 
 def _utc_now() -> datetime:
@@ -122,8 +157,9 @@ def investigate(
     """
     started = clock()
     incident = adapter.project_incident(sanitize)
+    allowed = frozenset(allowed_sources)
     tools = ReadOnlyEvidenceTools(
-        adapter, sanitize, allowed_sources=allowed_sources, clock=clock
+        adapter, sanitize, allowed_sources=allowed, clock=clock
     )
     events: list[RunEvent] = []
     tool_events: list[ToolEvent] = []
@@ -134,6 +170,7 @@ def investigate(
     by_locator: dict[str, UUID] = {}
     flagged: set[UUID] = set()
     missing: list[str] = []
+    read_ids: set[UUID] = set()
 
     def note(
         kind: str, summary: str, ids: Sequence[UUID] = (), tool: UUID | None = None
@@ -150,17 +187,8 @@ def investigate(
             )
         )
 
-    note("state", "investigating")
-    offset = 0
-    complete_read = False
-    while True:
-        if len(tool_events) >= budget.max_tool_calls:
-            note("budget", "tool call budget reached before all records were read")
-            missing.append(
-                "The tool budget ended the read before every record was checked"
-            )
-            break
-        outcome = tools.list_records(RecordQuery(offset=offset, limit=PAGE_SIZE))
+    def absorb(outcome: ToolOutcome) -> tuple[UUID, ...]:
+        """Merge one tool outcome; return canonical IDs of the records it returned."""
         for item in outcome.evidence:
             if item.locator not in by_locator:
                 by_locator[item.locator] = item.id
@@ -178,6 +206,101 @@ def investigate(
                 }
             )
         )
+        found = tuple(dict.fromkeys(canonical[item.id] for item in outcome.evidence))
+        read_ids.update(found)
+        return found
+
+    def absorb_search(outcome: ToolOutcome) -> tuple[UUID, ...]:
+        """Keep search evidence distinct so each tool event owns the records it cites."""
+        for item in outcome.evidence:
+            evidence[item.id] = item
+        tool_events.append(outcome.event)
+        return tuple(item.id for item in outcome.evidence)
+
+    def run_search(
+        pb: Playbook, ref: Refutation, supporting: Sequence[Evidence]
+    ) -> tuple[UUID, ...] | None:
+        outcome = tools.search(
+            ref.phrase
+        )  # source=None: the tool enforces allowed_sources
+        retrieved = absorb_search(outcome)
+        note(
+            "tool",
+            f"searched for evidence contradicting the {pb.failure_class.value} hypothesis",
+            retrieved,
+            outcome.event.id,
+        )
+        if outcome.event.status != "success":
+            missing.append(
+                f"A refutation search for the {pb.failure_class.value} hypothesis failed"
+            )
+            return None
+        flagged.update(outcome.flagged_record_ids)
+        refuting: list[UUID] = []
+        for item in outcome.evidence:
+            stored = evidence[item.id]
+            if stored.id in flagged or stored.source not in allowed:
+                continue
+            if ref.refutes(stored, supporting) and _concurrent(stored, supporting):
+                refuting.append(stored.id)
+        return tuple(dict.fromkeys(refuting))
+
+    def search_refutations(complete_read: bool) -> dict[FailureClass, _Challenge]:
+        results: dict[FailureClass, _Challenge] = {}
+        ranked = _rank(
+            tuple(
+                item
+                for item in evidence.values()
+                if item.id in read_ids and item.id not in flagged
+            )
+        )
+        if not ranked:
+            return results
+        if not complete_read:
+            note("loop", REFUTATION_SKIPPED)
+            missing.append(REFUTATION_SKIPPED)
+            return results
+        # Competitors first; the leading hypothesis is challenged last with leftover budget.
+        order = ranked if _is_tie(ranked) else (*ranked[1:], ranked[0])
+        exhausted = False
+        for pb, supporting in order:
+            refutations = tuple(
+                ref for ref in refutations_for(pb) if ref.kinds & allowed
+            )
+            complete = bool(refutations)
+            found: list[UUID] = []
+            for ref in refutations:
+                if len(tool_events) >= budget.max_tool_calls:
+                    exhausted = True
+                    complete = False
+                    break
+                hits = run_search(pb, ref, supporting)
+                if hits is None:
+                    complete = False
+                    continue
+                found.extend(hits)
+                if found:
+                    break
+            results[pb.failure_class] = _Challenge(
+                tuple(dict.fromkeys(found)), complete
+            )
+        if exhausted:
+            note("budget", "tool call budget reached during refutation search")
+            missing.append(REFUTATION_BUDGET)
+        return results
+
+    note("state", "investigating")
+    offset = 0
+    complete_read = False
+    while True:
+        if len(tool_events) >= budget.max_tool_calls:
+            note("budget", "tool call budget reached before all records were read")
+            missing.append(
+                "The tool budget ended the read before every record was checked"
+            )
+            break
+        outcome = tools.list_records(RecordQuery(offset=offset, limit=PAGE_SIZE))
+        absorb(outcome)
         note(
             "tool",
             f"read {len(outcome.evidence)} records at offset {offset}",
@@ -197,6 +320,8 @@ def investigate(
             break
         offset += PAGE_SIZE
 
+    refuted = search_refutations(complete_read)
+
     if flagged:
         flagged_ids = sorted(flagged, key=str)
         note(
@@ -215,7 +340,10 @@ def investigate(
                 f"{len(flagged_ids) - FLAGGED_LISTING_LIMIT} more flagged records were not used as cause evidence"
             )
     all_items = tuple(evidence.values())
-    usable = tuple(item for item in all_items if item.id not in flagged)
+    usable = tuple(
+        item for item in all_items if item.id in read_ids and item.id not in flagged
+    )
+    known_ids = frozenset(item.id for item in all_items if item.id not in flagged)
     related, first_signal = group_signals(incident)
 
     decision = _decide(
@@ -225,6 +353,8 @@ def investigate(
         usable=usable,
         missing=missing,
         complete_read=complete_read,
+        refuted=refuted,
+        known_ids=known_ids,
     )
 
     timeline = build_timeline(usable)
@@ -319,6 +449,8 @@ def _decide(
     usable: tuple[Evidence, ...],
     missing: list[str],
     complete_read: bool,
+    refuted: Mapping[FailureClass, _Challenge] | None = None,
+    known_ids: frozenset[UUID] | None = None,
 ) -> _Decision:
     if not usable:
         return _Decision(
@@ -333,13 +465,14 @@ def _decide(
     if not complete_read:
         missing.append("Not every record was read, so absent evidence is unconfirmed")
     related_ids = tuple(signal.id for signal in related)
-
-    hits = {pb: matches(pb, usable) for pb in PLAYBOOKS}
-    hits = {pb: items for pb, items in hits.items() if items}
-    ranked = sorted(hits.items(), key=lambda pair: -len(pair[1]))
+    challenges = refuted or {}
+    known = (
+        known_ids if known_ids is not None else frozenset(item.id for item in usable)
+    )
+    ranked = _rank(usable)
     recovered = any(is_recovery(item) for item in usable)
 
-    if not hits and recovered:
+    if not ranked and recovered:
         if not complete_read:
             # Unread records could contradict the recovery, so no false alarm is claimed.
             return _Decision(None, None, (), (), "partial", (UNREAD_RECOVERY,))
@@ -366,13 +499,37 @@ def _decide(
     # Unread records can contradict a match, so only a complete read may be approved.
     completion = "complete" if complete_read else "partial"
 
-    tie = len(ranked) > 1 and len(ranked[0][1]) == len(ranked[1][1])
+    tie = _is_tie(ranked)
 
-    if hits and not tie:
+    if ranked and not tie:
         winner, winner_items = ranked[0]
         location = location_of(winner_items)
         if location is None:  # only alerts matched; alerts are never cause evidence
             raise InvestigationError("cause match without a cause-capable component")
+        contest = _verified(
+            challenges[winner.failure_class].refuting_ids
+            if winner.failure_class in challenges
+            else (),
+            known,
+        )
+        if contest:
+            # Credible refutation of the leading class: abstain and escalate; never confirm.
+            return _abstain(
+                related,
+                symptom,
+                hypotheses=_hypotheses(
+                    run_id,
+                    ranked,
+                    winner=winner,
+                    challenges=challenges,
+                    known=known,
+                ),
+                evidence_ids=tuple(dict.fromkeys((*_ids(winner_items), *contest))),
+                reason=CONTESTED_REASON,
+                failure_class=FailureClass.UNKNOWN,
+                first_component=first_signal.component,
+                related_ids=related_ids,
+            )
         others = len(ranked) - 1
         confidence = min(MAX_CONFIDENCE, 0.5 + 0.1 * len(winner_items))
         if others:
@@ -406,9 +563,8 @@ def _decide(
             confidence=round(confidence, 2),
             confidence_rationale=rationale,
         )
-        hypotheses = tuple(
-            _hypothesis(run_id, pb, items, supported=pb is winner)
-            for pb, items in ranked
+        hypotheses = _hypotheses(
+            run_id, ranked, winner=winner, challenges=challenges, known=known
         )
         recommendation = Recommendation(
             action=winner.action,  # type: ignore[arg-type]
@@ -424,13 +580,13 @@ def _decide(
             classification, diagnosis, hypotheses, (recommendation,), completion, ()
         )
 
-    if hits and tie:
+    if tie:
         tied_items = tuple(item for _, items in ranked for item in items)
         return _abstain(
             related,
             symptom,
-            hypotheses=tuple(
-                _hypothesis(run_id, pb, items, supported=False) for pb, items in ranked
+            hypotheses=_hypotheses(
+                run_id, ranked, winner=None, challenges=challenges, known=known
             ),
             evidence_ids=_ids(tied_items),
             reason="Two failure classes have equal evidence; the retrieved records cannot separate them",
@@ -519,16 +675,91 @@ def _link(root: Claim, symptom: Claim) -> CausalLink:
     )
 
 
+def _rank(usable: Sequence[Evidence]) -> _Ranked:
+    hits = ((pb, matches(pb, usable)) for pb in PLAYBOOKS)
+    return tuple(
+        sorted(
+            ((pb, items) for pb, items in hits if items),
+            key=lambda pair: -len(pair[1]),
+        )
+    )
+
+
+def _is_tie(ranked: _Ranked) -> bool:
+    return len(ranked) > 1 and len(ranked[0][1]) == len(ranked[1][1])
+
+
+def _concurrent(item: Evidence, supporting: Sequence[Evidence]) -> bool:
+    """A contradiction must be observed within the correlation window of the support.
+
+    A later success is recovery, not a refutation; unordered records are not trusted.
+    """
+    seen = item.observed_at
+    if seen is None:
+        return False
+    return any(
+        s.observed_at is not None and abs(seen - s.observed_at) <= CORRELATION_WINDOW
+        for s in supporting
+    )
+
+
+def _verified(ids: Iterable[UUID], known: frozenset[UUID]) -> tuple[UUID, ...]:
+    """Keep only IDs of retrieved, usable evidence; unknown or forged IDs are dropped."""
+    return tuple(dict.fromkeys(item_id for item_id in ids if item_id in known))
+
+
+def _hypotheses(
+    run_id: UUID,
+    ranked: _Ranked,
+    *,
+    winner: Playbook | None,
+    challenges: Mapping[FailureClass, _Challenge],
+    known: frozenset[UUID],
+) -> tuple[Hypothesis, ...]:
+    return tuple(
+        _hypothesis(
+            run_id,
+            pb,
+            items,
+            supported=pb is winner,
+            challenge=challenges.get(pb.failure_class),
+            known=known,
+        )
+        for pb, items in ranked
+    )
+
+
 def _hypothesis(
-    run_id: UUID, pb: Playbook, items: Sequence[Evidence], *, supported: bool
+    run_id: UUID,
+    pb: Playbook,
+    items: Sequence[Evidence],
+    *,
+    supported: bool,
+    challenge: _Challenge | None = None,
+    known: frozenset[UUID] = frozenset(),
 ) -> Hypothesis:
-    ids = _ids(items)
+    refuting = _verified(challenge.refuting_ids, known) if challenge is not None else ()
+    unresolved = challenge is None or not challenge.complete
+    status: Literal["open", "supported", "rejected"]
+    notes: tuple[str, ...]
+    if refuting and supported:
+        status, notes = "open", (CONTESTED_NOTE,)
+    elif refuting:
+        status, notes = "rejected", (REJECTED_NOTE,)
+    else:
+        status = "supported" if supported else "open"
+        notes = () if supported else (UNRESOLVED,)
+        if unresolved:
+            notes = (*notes, NOT_RULED_OUT)
+        elif not supported:
+            notes = (*notes, NO_REFUTATION)
     return Hypothesis(
         id=_id(run_id, f"hypothesis:{pb.failure_class.value}"),
         statement=pb.summary,
-        status="supported" if supported else "open",
-        supporting_evidence_ids=ids,
-        missing_evidence=() if supported else ("Competing evidence is not resolved",),
+        status=status,
+        supporting_evidence_ids=_ids(items),
+        refuting_evidence_ids=refuting,
+        missing_evidence=notes,
     )
 
 
@@ -560,7 +791,10 @@ def _abstain(
     )
     recommendation = Recommendation(
         action="escalate",
-        description="Ask the on-call owner to confirm the cause; the evidence points at more than one candidate",
+        description=(
+            "Ask the on-call owner to confirm the cause; "
+            "the retrieved evidence does not confirm a single cause"
+        ),
         impacted_components=(),
         risks=("Acting on one candidate may hide the real cause",),
         validation=("Collect the missing evidence listed in this package",),
