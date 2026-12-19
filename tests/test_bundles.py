@@ -171,3 +171,60 @@ def test_signal_source_provenance(adapter):
     assert provenance.source == SourceKind.ALERT
     with pytest.raises(BundleError, match="not found"):
         adapter.signal_provenance(uuid4())
+
+
+def test_impact_and_sla_inputs_become_metadata_evidence(bundle_data):
+    bundle_data["impact"] = {"level": "high", "summary": "Checkout is degraded"}
+    bundle_data["sla"] = {
+        "name": "checkout-sla",
+        "target_minutes": 30,
+        "elapsed_minutes": 45,
+    }
+    adapter = BundleAdapter.from_json(json.dumps(bundle_data).encode())
+    assert adapter.impact is not None
+    assert adapter.impact.level == "high"
+    assert adapter.sla is not None
+    assert (adapter.sla.target_minutes, adapter.sla.elapsed_minutes) == (30, 45)
+    assert "Checkout is degraded" not in repr(adapter.impact)
+    metadata = adapter.list_records(RecordQuery(source=SourceKind.METADATA))
+    assert len(metadata) == 3
+    contents = {
+        json.loads(adapter.read_record(record.id).content).get("kind")
+        for record in metadata
+        if record.source_locator is None
+    }
+    assert {"business_impact", "sla"} <= contents
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("impact", {"level": "catastrophic", "summary": "x"}),
+        ("impact", {"level": "high", "summary": "   "}),
+        ("impact", {"level": "high"}),
+        ("impact", {"level": "high", "summary": "x" * 1001}),
+        ("impact", {"level": "high", "summary": "x", "extra": True}),
+        ("sla", {"name": "sla", "target_minutes": 0, "elapsed_minutes": 1}),
+        ("sla", {"name": "sla", "target_minutes": 30, "elapsed_minutes": -1}),
+        ("sla", {"name": "sla", "elapsed_minutes": 1}),
+        ("sla", {"name": "", "target_minutes": 30, "elapsed_minutes": 1}),
+    ],
+)
+def test_invalid_impact_or_sla_inputs_are_safe(bundle_data, field, value):
+    bundle_data[field] = value
+    with pytest.raises(BundleError):
+        BundleAdapter.from_json(json.dumps(bundle_data).encode())
+
+
+def test_context_source_id_collision_is_rejected(bundle_data):
+    bundle_data["impact"] = {"level": "low", "summary": "minor"}
+    bundle_data["records"].append(
+        {
+            "source_id": "causivern:business-impact",
+            "source": "metadata",
+            "component": "nightly-job",
+            "content": "synthetic",
+        }
+    )
+    with pytest.raises(BundleError, match="duplicate source record identifier"):
+        BundleAdapter.from_json(json.dumps(bundle_data).encode())

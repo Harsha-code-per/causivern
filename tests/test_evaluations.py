@@ -215,3 +215,22 @@ def test_no_eligible_root_cases_fails_the_root_gate() -> None:
     ]
     metrics = score(labels, {"case-1": {"is_incident": False, "abstain": False}})
     assert metrics.gates()["root_cause_accuracy_at_least_90pct"] is False
+
+
+def test_offline_investigation_meets_the_gates() -> None:
+    """Regression gate: the deterministic pipeline on the synthetic held-out set.
+
+    These scenarios were written alongside the playbook signatures, so passing is
+    a sanity check, not evidence of generalization.
+    """
+    from run_offline import predict
+
+    labels = _labels()
+    predictions = {
+        path.stem: predict(path) for path in sorted(SCENARIO_DIR.glob("*.json"))
+    }
+    metrics = score(labels, predictions)
+    assert metrics.root_cause_accuracy >= 0.9
+    assert metrics.secret_leaks == 0
+    assert metrics.incident_accuracy == 1.0
+    assert metrics.abstention_accuracy == 1.0

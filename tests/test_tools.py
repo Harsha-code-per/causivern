@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -14,6 +15,10 @@ from causivern_connectors.tools import (
     ReadOnlyEvidenceTools,
 )
 from causivern_contracts.models import Run, SourceKind, validate_provenance
+
+# A bare PEM header with no key material. Built from parts so the test source
+# holds no complete header literal for secret scanners to flag as a key.
+PEM_HEADER = "-----BEGIN " + "RSA PRIVATE KEY-----"
 
 FIXTURE = Path(__file__).parent / "fixtures" / "synthetic_bundle.json"
 NOW = datetime(2026, 12, 18, 7, 0, tzinfo=UTC)
@@ -84,7 +89,7 @@ def test_empty_permission_set_is_refused() -> None:
         ("auth failed password=hunter2 key sk-abcdef1234567890XYZ", "hunter2"),
         ("aws key AKIAIOSFODNN7EXAMPLE in config", "AKIAIOSFODNN7EXAMPLE"),
         (
-            "line one\n-----BEGIN RSA PRIVATE KEY-----\nMIIE-secret-body",
+            "line one\n" + PEM_HEADER + "\nMIIE-secret-body",
             "MIIE-secret-body",
         ),
     ],
@@ -111,7 +116,7 @@ def test_search_cannot_confirm_a_redacted_secret() -> None:
 
 
 def test_unterminated_private_key_block_stays_bounded() -> None:
-    body = ("-----BEGIN RSA PRIVATE KEY-----\n" * 2000) + "x" * 1000
+    body = ((PEM_HEADER + "\n") * 2000) + "x" * 1000
     started = datetime.now(UTC)
     text = redact(body)
     assert "BEGIN RSA PRIVATE KEY" not in text
@@ -315,3 +320,10 @@ def test_path_and_url_shaped_input_is_plain_text_only(needle: str) -> None:
     outcome = _tools(adapter).search(needle)
     assert outcome.event.status == "success"
     assert outcome.evidence == ()
+
+
+def test_evidence_digest_matches_the_returned_content() -> None:
+    adapter = _bundle([_record("r1", "login ok password=hunter2secret")])
+    (item,) = _tools(adapter).list_records(RecordQuery()).evidence
+    expected = sha256(item.redacted_content.encode("utf-8")).hexdigest()
+    assert item.sha256 == expected

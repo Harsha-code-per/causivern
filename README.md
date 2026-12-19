@@ -28,19 +28,21 @@ Licensed under [Apache 2.0](LICENSE).
 Requires Docker with Compose. Launch the local API, web shell and PostgreSQL:
 
 ```bash
+export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
 docker compose up --build
 ```
 
-Web: http://localhost:3000 · API health: http://localhost:8000/health · API schema: http://localhost:8000/docs
+Web: http://localhost:3000 · API health: http://localhost:8000/health · API schema (bearer token required): http://localhost:8000/openapi.json · interactive docs are disabled
 
-When finished, run `docker compose down`. The local database volume is retained and the containers will not start automatically on boot.
+For the protected schema, run `curl -H "Authorization: Bearer $CAUSIVERN_API_TOKEN" http://localhost:8000/openapi.json`. When finished, run `docker compose down`. The local database volume is retained and the containers will not start automatically on boot.
 
 For native development install Python 3.12–3.14, uv, Node 22+ and pnpm 11.13.1:
 
 ```bash
 uv sync --frozen
 pnpm install --frozen-lockfile
+export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
 uv run uvicorn causivern_api.main:app --app-dir apps/api --reload
 ```
 
-In another terminal run `pnpm dev`. Check with `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`, `pnpm contracts:check`, `pnpm typecheck`, `pnpm build` and `python3 scripts/check_docs.py`. Default pytest coverage uses synthetic fixtures and blocks Python network sockets; the opt-in live model smoke command and explicit local integration checks are documented separately. No credentials are needed for the foundation.
+In another terminal run `pnpm dev`. The API keeps state in `CAUSIVERN_DB_PATH` (default `data/causivern.sqlite3`); delete that file to reset local data. Check with `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`, `pnpm contracts:check`, `pnpm typecheck`, `pnpm build` and `python3 scripts/check_docs.py`. Default pytest coverage uses synthetic fixtures and blocks Python network sockets; the opt-in live model smoke command and explicit local integration checks are documented separately. No credentials are needed for the foundation.
