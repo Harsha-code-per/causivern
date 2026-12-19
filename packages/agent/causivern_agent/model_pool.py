@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from threading import RLock
 from time import monotonic
 from typing import Annotated, Literal, Self
 
@@ -149,6 +150,8 @@ class ModelPool:
         trusted_custom_endpoints: tuple[str, ...] = (),
     ) -> None:
         self.config = PoolConfig.model_validate(config.model_dump())
+        self._selection_lock = RLock()
+        self.retired = False
         self.accounts: dict[Provider, _AccountState] = {}
         self.routes: list[_Route] = []
         for account in self.config.accounts:
@@ -184,6 +187,14 @@ class ModelPool:
                         model.initial_latency_ms,
                     )
                 )
+
+    def retire(self) -> bool:
+        """Stop stale pool references from submitting further requests."""
+        with self._selection_lock:
+            if any(account.in_flight for account in self.accounts.values()):
+                return False
+            self.retired = True
+            return True
 
     def _available(
         self,
@@ -240,14 +251,17 @@ class ModelPool:
         initial_calls = budget.calls
         while budget.calls - initial_calls < self.config.max_attempts:
             budget.check(0)
-            available = self._available(task, data_kind, attempted)
-            if not available:
-                break
-            route = available[0]
-            attempted.add(route.order)
-            account = self.accounts[route.gateway.profile.provider]
-            route.in_flight += 1
-            account.in_flight += 1
+            with self._selection_lock:
+                if self.retired:
+                    break
+                available = self._available(task, data_kind, attempted)
+                if not available:
+                    break
+                route = available[0]
+                attempted.add(route.order)
+                account = self.accounts[route.gateway.profile.provider]
+                route.in_flight += 1
+                account.in_flight += 1
             started = monotonic()
             try:
                 result = await route.gateway.complete(
@@ -336,8 +350,9 @@ class ModelPool:
                         account.disabled = True
                     raise
             finally:
-                route.in_flight -= 1
-                account.in_flight -= 1
+                with self._selection_lock:
+                    route.in_flight -= 1
+                    account.in_flight -= 1
         raise PoolUnavailable(
             "no approved free model is available within the routing budget"
         )

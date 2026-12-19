@@ -9,13 +9,15 @@ from __future__ import annotations
 
 import base64
 import binascii
+import fcntl
 import json
 import os
 import re
 import stat
 import tempfile
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -94,6 +96,7 @@ def _validate_secret(secret: str) -> str:
         not secret
         or not secret.strip()
         or len(secret) > _MAX_SECRET_LENGTH
+        or not secret.isascii()
         or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in secret)
     ):
         raise ByokError("invalid_credential")
@@ -107,16 +110,21 @@ def _validate_env_binding(
 ) -> str:
     if not isinstance(env_var, str) or not _ENV_NAME_RE.fullmatch(env_var):
         raise ByokError("env_reference_not_allowed")
-    if env_var in DEFAULT_KEYS.values() and env_var != DEFAULT_KEYS.get(provider):
+    if env_var == "CAUSIVERN_VAULT_KEY" or (
+        env_var in DEFAULT_KEYS.values() and env_var != DEFAULT_KEYS.get(provider)
+    ):
         raise ByokError("env_reference_not_allowed")
     if env_var not in allowed_env_vars:
         raise ByokError("env_reference_not_allowed")
     return env_var
 
 
-def _aad(workspace_id: str, provider: Provider, key_version: int) -> bytes:
+def _aad(
+    workspace_id: str, provider: Provider, key_version: int, endpoint: str | None = None
+) -> bytes:
     return json.dumps(
-        ["causivern-byok-v1", workspace_id, provider.value, key_version],
+        ["causivern-byok-v1", workspace_id, provider.value, key_version]
+        + ([endpoint] if endpoint is not None else []),
         separators=(",", ":"),
     ).encode("utf-8")
 
@@ -149,6 +157,7 @@ class CredentialRecord(BaseModel):
     source: Literal["vault", "env"]
     nonce_b64: str | None = None
     ciphertext_b64: str | None = None
+    endpoint: str | None = None
     env_var: str | None = None
     key_version: int = _KEY_VERSION
     revision: Positive = 1
@@ -166,6 +175,12 @@ class CredentialStore(Protocol):
 
     def list_workspace(self, workspace_id: str) -> dict[Provider, CredentialRecord]: ...
 
+    def get_configs(self, workspace_id: str) -> list[dict[str, object]]: ...
+
+    def put_configs(
+        self, workspace_id: str, configs: list[dict[str, object]]
+    ) -> None: ...
+
 
 class MemoryCredentialStore:
     """Thread-safe in-memory store for tests and ephemeral local runs."""
@@ -173,6 +188,7 @@ class MemoryCredentialStore:
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._entries: dict[tuple[str, str], CredentialRecord] = {}
+        self._configs: dict[str, list[dict[str, object]]] = {}
 
     def get(self, workspace_id: str, provider: Provider) -> CredentialRecord | None:
         with self._lock:
@@ -196,6 +212,14 @@ class MemoryCredentialStore:
                 if ws == workspace_id
             }
 
+    def get_configs(self, workspace_id: str) -> list[dict[str, object]]:
+        with self._lock:
+            return list(self._configs.get(workspace_id, []))
+
+    def put_configs(self, workspace_id: str, configs: list[dict[str, object]]) -> None:
+        with self._lock:
+            self._configs[workspace_id] = list(configs)
+
 
 class FileCredentialStore:
     """Atomic single-file encrypted credential store with owner-only permissions."""
@@ -211,6 +235,17 @@ class FileCredentialStore:
 
     def _check_existing_path(self) -> None:
         parent = self._path.parent
+        for ancestor in (parent.absolute(), *parent.absolute().parents):
+            if ancestor.is_symlink():
+                raise ByokError("credential_store_unsafe_path")
+            if ancestor.exists():
+                mode = ancestor.stat().st_mode
+                if not stat.S_ISDIR(mode) or (mode & 0o022 and not mode & stat.S_ISVTX):
+                    raise ByokError("credential_store_unsafe_path")
+        if parent.exists() and (
+            parent.stat().st_uid != os.getuid() or parent.stat().st_mode & 0o022
+        ):
+            raise ByokError("credential_store_unsafe_path")
         if (parent.exists() or parent.is_symlink()) and (
             parent.is_symlink() or not parent.is_dir()
         ):
@@ -219,7 +254,7 @@ class FileCredentialStore:
             st = os.lstat(self._path)
             if not stat.S_ISREG(st.st_mode):
                 raise ByokError("credential_store_unsafe_path")
-            if st.st_mode & 0o077:
+            if st.st_mode & 0o077 or st.st_uid != os.getuid():
                 raise ByokError("credential_store_unsafe_path")
 
     def _load(self) -> dict[str, dict[str, dict[str, object]]]:
@@ -265,7 +300,6 @@ class FileCredentialStore:
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(tmp_name, self._path)
-            os.chmod(self._path, 0o600)
         except Exception:
             try:
                 os.unlink(tmp_name)
@@ -273,8 +307,44 @@ class FileCredentialStore:
                 pass
             raise
 
-    def get(self, workspace_id: str, provider: Provider) -> CredentialRecord | None:
+    @contextmanager
+    def _transaction(self) -> Iterator[None]:
         with self._lock:
+            self._check_existing_path()
+            self._path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            self._check_existing_path()
+            lock_path = self._path.with_name(self._path.name + ".lock")
+            fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            try:
+                if os.fstat(fd).st_mode & 0o077 or os.fstat(fd).st_uid != os.getuid():
+                    raise ByokError("credential_store_unsafe_path")
+                fcntl.flock(fd, fcntl.LOCK_EX)
+                yield
+            finally:
+                os.close(fd)
+
+    def get_configs(self, workspace_id: str) -> list[dict[str, object]]:
+        with self._transaction():
+            raw = (
+                self._load()
+                .get("__settings__", {})
+                .get(workspace_id, {})
+                .get("configs", [])
+            )
+            if not isinstance(raw, list) or not all(
+                isinstance(item, dict) for item in raw
+            ):
+                raise ByokError("credential_store_corrupt")
+            return raw
+
+    def put_configs(self, workspace_id: str, configs: list[dict[str, object]]) -> None:
+        with self._transaction():
+            entries = self._load()
+            entries.setdefault("__settings__", {})[workspace_id] = {"configs": configs}
+            self._save(entries)
+
+    def get(self, workspace_id: str, provider: Provider) -> CredentialRecord | None:
+        with self._transaction():
             raw = self._load().get(workspace_id, {}).get(provider.value)
             if raw is None:
                 return None
@@ -286,14 +356,14 @@ class FileCredentialStore:
     def put(
         self, workspace_id: str, provider: Provider, record: CredentialRecord
     ) -> None:
-        with self._lock:
+        with self._transaction():
             entries = self._load()
             bucket = entries.setdefault(workspace_id, {})
             bucket[provider.value] = record.model_dump(mode="json")
             self._save(entries)
 
     def delete(self, workspace_id: str, provider: Provider) -> bool:
-        with self._lock:
+        with self._transaction():
             entries = self._load()
             bucket = entries.get(workspace_id)
             if not bucket or provider.value not in bucket:
@@ -305,7 +375,7 @@ class FileCredentialStore:
             return True
 
     def list_workspace(self, workspace_id: str) -> dict[Provider, CredentialRecord]:
-        with self._lock:
+        with self._transaction():
             bucket = self._load().get(workspace_id, {})
             result: dict[Provider, CredentialRecord] = {}
             for raw_provider, raw_record in bucket.items():
@@ -336,6 +406,12 @@ class EncryptedCredentialVault:
         self._store: CredentialStore = store or MemoryCredentialStore()
         self._lock = threading.RLock()
 
+    def get_configs(self, workspace_id: str) -> list[dict[str, object]]:
+        return self._store.get_configs(workspace_id)
+
+    def put_configs(self, workspace_id: str, configs: list[dict[str, object]]) -> None:
+        self._store.put_configs(workspace_id, configs)
+
     def __repr__(self) -> str:
         return f"EncryptedCredentialVault(key_version={self._key_version})"
 
@@ -362,7 +438,12 @@ class EncryptedCredentialVault:
         )
 
     def put_secret(
-        self, workspace_id: str, provider: Provider, secret: str
+        self,
+        workspace_id: str,
+        provider: Provider,
+        secret: str,
+        *,
+        endpoint: str | None = None,
     ) -> CredentialMetadata:
         ws = _validate_workspace_id(workspace_id)
         cleaned = _validate_secret(secret)
@@ -373,10 +454,11 @@ class EncryptedCredentialVault:
             ciphertext = self._aead.encrypt(
                 nonce,
                 cleaned.encode("utf-8"),
-                _aad(ws, provider, self._key_version),
+                _aad(ws, provider, self._key_version, endpoint),
             )
             record = CredentialRecord(
                 source="vault",
+                endpoint=endpoint,
                 nonce_b64=base64.b64encode(nonce).decode("ascii"),
                 ciphertext_b64=base64.b64encode(ciphertext).decode("ascii"),
                 key_version=self._key_version,
@@ -395,6 +477,8 @@ class EncryptedCredentialVault:
         allowed_env_vars: frozenset[str],
     ) -> CredentialMetadata:
         ws = _validate_workspace_id(workspace_id)
+        if provider == Provider.COMPATIBLE:
+            raise ByokError("env_reference_not_allowed")
         validated = _validate_env_binding(provider, env_var, allowed_env_vars)
         with self._lock:
             existing = self._store.get(ws, provider)
@@ -425,12 +509,15 @@ class EncryptedCredentialVault:
         provider: Provider,
         *,
         allowed_env_vars: frozenset[str],
+        endpoint: str | None = None,
     ) -> str:
         ws = _validate_workspace_id(workspace_id)
         with self._lock:
             record = self._store.get(ws, provider)
         if record is None:
             raise ByokError("credential_not_found")
+        if record.endpoint != endpoint:
+            raise ByokError("custom_endpoint_not_trusted")
         if record.source == "env":
             if not record.env_var:
                 raise ByokError("credential_store_corrupt")
@@ -447,7 +534,7 @@ class EncryptedCredentialVault:
             plaintext = self._aead.decrypt(
                 nonce,
                 ciphertext,
-                _aad(ws, provider, record.key_version),
+                _aad(ws, provider, record.key_version, record.endpoint),
             )
             return _validate_secret(plaintext.decode("utf-8"))
         except (InvalidTag, ValueError, UnicodeDecodeError, binascii.Error):
@@ -502,6 +589,8 @@ class ByokSettingsService:
         vault: EncryptedCredentialVault,
         *,
         allowed_env_vars: frozenset[str] | None = None,
+        workspace_env_vars: dict[str, frozenset[str]] | None = None,
+        approved_accounts: dict[str, tuple[PoolAccount, ...]] | None = None,
         trusted_custom_endpoints: tuple[str, ...] = (),
         allow_loopback: bool = False,
         transport_factory: Callable[[ModelProfile], httpx.AsyncBaseTransport | None]
@@ -512,16 +601,30 @@ class ByokSettingsService:
         | None = None,
     ) -> None:
         self._vault = vault
-        self._allowed_env_vars = (
-            frozenset(allowed_env_vars)
-            if allowed_env_vars is not None
-            else frozenset(DEFAULT_KEYS.values())
-        )
+        self._workspace_env_vars = dict(workspace_env_vars or {})
+        # Global allowlists cannot safely grant workspace keys. Kept for compatibility
+        # only as an additional restriction on explicitly assigned references.
+        if allowed_env_vars is not None:
+            self._workspace_env_vars = {
+                ws: names & allowed_env_vars
+                for ws, names in self._workspace_env_vars.items()
+            }
+        names = [
+            name for values in self._workspace_env_vars.values() for name in values
+        ]
+        if len(names) != len(set(names)):
+            raise ByokError("env_reference_not_allowed")
+        self._approved_accounts = {
+            ws: {account.provider: account for account in accounts}
+            for ws, accounts in (approved_accounts or {}).items()
+        }
         self._allow_loopback = allow_loopback
         self._trusted_custom_endpoints = tuple(
             validate_endpoint(url, allow_loopback=allow_loopback)
             for url in trusted_custom_endpoints
         )
+        if len(self._trusted_custom_endpoints) > 1:
+            raise ByokError("custom_endpoint_not_trusted")
         self._transport_factory = transport_factory
         self._discovery_transport_factory = discovery_transport_factory
         self._lock = threading.RLock()
@@ -529,9 +632,33 @@ class ByokSettingsService:
 
     def _state(self, workspace_id: str) -> _WorkspaceState:
         ws = _validate_workspace_id(workspace_id)
-        return self._workspaces.setdefault(ws, _WorkspaceState())
+        if ws not in self._workspaces:
+            configs = {
+                cfg.provider: cfg
+                for cfg in (
+                    ProviderSettings.model_validate(raw)
+                    for raw in self._vault.get_configs(ws)
+                )
+            }
+            pool = self._build_pool(ws, configs) if configs else None
+            self._workspaces[ws] = _WorkspaceState(configs, pool)
+        return self._workspaces[ws]
 
-    def _to_pool_account(self, settings: ProviderSettings) -> PoolAccount:
+    def _build_pool(
+        self, ws: str, configs: dict[Provider, ProviderSettings]
+    ) -> ModelPool:
+        return ModelPool(
+            PoolConfig(
+                accounts=tuple(
+                    self._to_pool_account(ws, cfg) for cfg in configs.values()
+                )
+            ),
+            transport_factory=self._transport_factory,
+            credential_resolver=self.credential_resolver_for(ws),
+            trusted_custom_endpoints=self._trusted_custom_endpoints,
+        )
+
+    def _to_pool_account(self, ws: str, settings: ProviderSettings) -> PoolAccount:
         built_in = DEFAULT_ENDPOINTS.get(settings.provider)
         endpoint = settings.base_url or built_in
         if not endpoint:
@@ -553,6 +680,32 @@ class ByokSettingsService:
             if is_custom
             else DEFAULT_KEYS.get(settings.provider)
         )
+        policy = self._approved_accounts.get(ws, {}).get(settings.provider)
+        if settings.provider == Provider.OPENROUTER and any(
+            not model.model.endswith(":free") for model in settings.models
+        ):
+            raise ByokError("invalid_provider_config")
+        if policy is None or (policy.base_url or built_in) != normalized:
+            raise ByokError("provider_not_approved")
+        if settings.free_access_confirmed and not policy.free_access_confirmed:
+            raise ByokError("provider_not_approved")
+        if (
+            settings.external_redacted_data_approved
+            and not policy.external_redacted_data_approved
+        ):
+            raise ByokError("provider_not_approved")
+        trusted_models = {model.model: model for model in policy.models}
+        if any(
+            model.model not in trusted_models or not trusted_models[model.model].enabled
+            for model in settings.models
+        ):
+            raise ByokError("provider_not_approved")
+        if (
+            settings.calls_per_minute > policy.calls_per_minute
+            or settings.daily_calls > policy.daily_calls
+            or settings.daily_tokens > policy.daily_tokens
+        ):
+            raise ByokError("provider_not_approved")
         try:
             return PoolAccount(
                 provider=settings.provider,
@@ -567,7 +720,12 @@ class ByokSettingsService:
                 calls_per_minute=settings.calls_per_minute,
                 daily_calls=settings.daily_calls,
                 daily_tokens=settings.daily_tokens,
-                models=settings.models,
+                models=tuple(
+                    trusted_models[model.model].model_copy(
+                        update={"enabled": model.enabled}
+                    )
+                    for model in settings.models
+                ),
             )
         except ValidationError:
             raise ByokError("invalid_provider_config") from None
@@ -593,10 +751,23 @@ class ByokSettingsService:
                 or normalized not in self._trusted_custom_endpoints
             ):
                 raise ByokError("custom_endpoint_not_trusted")
+            with self._lock:
+                state = self._state(ws)
+                config = state.configs.get(profile.provider)
+                if config is None or not config.free_access_confirmed:
+                    raise ByokError("free_access_not_confirmed")
+                account = self._to_pool_account(ws, config)
+                if not any(
+                    account.profile(model) == profile for model in account.models
+                ):
+                    raise ByokError("provider_not_approved")
             return self._vault.resolve_secret(
                 ws,
                 profile.provider,
-                allowed_env_vars=self._allowed_env_vars,
+                allowed_env_vars=self._workspace_env_vars.get(ws, frozenset()),
+                endpoint=normalized
+                if profile.provider == Provider.COMPATIBLE
+                else None,
             )
 
         return _resolve
@@ -604,17 +775,53 @@ class ByokSettingsService:
     def put_credential(
         self, workspace_id: str, provider: Provider, secret: str
     ) -> CredentialMetadata:
-        return self._vault.put_secret(workspace_id, provider, secret)
+        with self._lock:
+            state = self._state(workspace_id)
+            if state.pool and any(
+                account.in_flight for account in state.pool.accounts.values()
+            ):
+                raise ByokError("provider_busy")
+            endpoint = None
+            if provider == Provider.COMPATIBLE:
+                policy = self._approved_accounts.get(workspace_id, {}).get(provider)
+                if (
+                    policy is None
+                    or policy.base_url not in self._trusted_custom_endpoints
+                ):
+                    raise ByokError("custom_endpoint_not_trusted")
+                endpoint = policy.base_url
+            meta = self._vault.put_secret(
+                workspace_id, provider, secret, endpoint=endpoint
+            )
+            self._recover_auth(workspace_id, provider)
+            return meta
 
     def bind_env_reference(
         self, workspace_id: str, provider: Provider, env_var: str
     ) -> CredentialMetadata:
-        return self._vault.bind_env_reference(
-            workspace_id,
+        ws = _validate_workspace_id(workspace_id)
+        meta = self._vault.bind_env_reference(
+            ws,
             provider,
             env_var,
-            allowed_env_vars=self._allowed_env_vars,
+            allowed_env_vars=self._workspace_env_vars.get(ws, frozenset()),
         )
+        with self._lock:
+            self._recover_auth(ws, provider)
+        return meta
+
+    def _recover_auth(self, workspace_id: str, provider: Provider) -> None:
+        pool = self._state(workspace_id).pool
+        if (
+            pool
+            and provider in pool.accounts
+            and any(
+                route.gateway.profile.provider == provider
+                and route.last_error in ("provider_http_401", "provider_http_403")
+                for route in pool.routes
+            )
+        ):
+            pool.accounts[provider].disabled = False
 
     def delete_credential(self, workspace_id: str, provider: Provider) -> bool:
         return self._vault.delete(workspace_id, provider)
@@ -623,28 +830,33 @@ class ByokSettingsService:
         self, workspace_id: str, settings: ProviderSettings
     ) -> ProviderStatusView:
         ws = _validate_workspace_id(workspace_id)
-        validated_account = self._to_pool_account(settings)
+        validated = self._to_pool_account(ws, settings)
+        settings = settings.model_copy(
+            update={"models": validated.models, "base_url": validated.base_url}
+        )
         with self._lock:
             state = self._state(ws)
             staged_configs = dict(state.configs)
             staged_configs[settings.provider] = settings
-            accounts: list[PoolAccount] = []
-            for cfg in staged_configs.values():
-                if cfg.provider == settings.provider:
-                    accounts.append(validated_account)
-                else:
-                    accounts.append(self._to_pool_account(cfg))
-            new_pool = ModelPool(
-                PoolConfig(accounts=tuple(accounts)),
-                transport_factory=self._transport_factory,
-                credential_resolver=self.credential_resolver_for(ws),
-                trusted_custom_endpoints=self._trusted_custom_endpoints,
-            )
-            if state.pool is not None:
-                self._preserve_account_state(state.pool, new_pool)
+            new_pool = self._build_pool(ws, staged_configs)
+            # Check the fallible metadata read before committing any settings.
+            meta = self._vault.metadata(ws, settings.provider)
+            old_pool = state.pool
+            if old_pool is not None:
+                if not old_pool.retire():
+                    raise ByokError("provider_busy")
+                self._preserve_account_state(old_pool, new_pool)
+            try:
+                self._vault.put_configs(
+                    ws, [cfg.model_dump(mode="json") for cfg in staged_configs.values()]
+                )
+            except Exception:
+                if old_pool is not None:
+                    old_pool.retired = False
+                raise
             state.configs = staged_configs
             state.pool = new_pool
-            return self.provider_status(ws, settings.provider)
+            return self.provider_status(ws, settings.provider, metadata=meta)
 
     @staticmethod
     def _preserve_account_state(old_pool: ModelPool, new_pool: ModelPool) -> None:
@@ -654,6 +866,7 @@ class ByokSettingsService:
             if old_account is None:
                 continue
             old_account.quota.refresh()
+            new_account.quota.refresh()
             if old_account.quota.day == new_account.quota.day:
                 new_account.quota.daily_calls = old_account.quota.daily_calls
                 new_account.quota.daily_tokens = old_account.quota.daily_tokens
@@ -662,25 +875,49 @@ class ByokSettingsService:
                 new_account.cooldown_until, old_account.cooldown_until
             )
             new_account.disabled = new_account.disabled or old_account.disabled
+        previous = {
+            (
+                route.gateway.profile.provider,
+                route.gateway.profile.endpoint,
+                route.model.model,
+            ): route
+            for route in old_pool.routes
+        }
+        for route in new_pool.routes:
+            old = previous.get(
+                (
+                    route.gateway.profile.provider,
+                    route.gateway.profile.endpoint,
+                    route.model.model,
+                )
+            )
+            if old:
+                route.disabled = old.disabled
+                route.cooldown_until = old.cooldown_until
+                route.latency_ms = old.latency_ms
+                route.last_error = old.last_error
 
     def pool_for(self, workspace_id: str) -> ModelPool | None:
         ws = _validate_workspace_id(workspace_id)
         with self._lock:
-            state = self._workspaces.get(ws)
-            return state.pool if state else None
+            return self._state(ws).pool
 
     def provider_status(
-        self, workspace_id: str, provider: Provider
+        self,
+        workspace_id: str,
+        provider: Provider,
+        *,
+        metadata: CredentialMetadata | None = None,
     ) -> ProviderStatusView:
         ws = _validate_workspace_id(workspace_id)
         with self._lock:
-            state = self._workspaces.get(ws)
-            cfg = state.configs.get(provider) if state else None
+            state = self._state(ws)
+            cfg = state.configs.get(provider)
             pool_status_map: dict[str, dict[str, object]] = {}
             if state and state.pool is not None:
                 for item in state.pool.status():
                     pool_status_map[str(item["provider"])] = item
-        meta = self._vault.metadata(ws, provider)
+        meta = metadata or self._vault.metadata(ws, provider)
         entry = pool_status_map.get(provider.value)
         if entry is None or cfg is None:
             return ProviderStatusView(
@@ -720,16 +957,22 @@ class ByokSettingsService:
         return [self.provider_status(ws, provider) for provider in Provider]
 
     async def discover_provider_models(
-        self, workspace_id: str, provider: Provider
+        self,
+        workspace_id: str,
+        provider: Provider,
+        *,
+        free_access_confirmed: bool = False,
     ) -> tuple[CatalogModel, ...]:
         """Discover models from a built-in provider endpoint using the workspace key."""
         ws = _validate_workspace_id(workspace_id)
+        if not free_access_confirmed:
+            raise ByokError("free_access_not_confirmed")
         if provider not in DEFAULT_ENDPOINTS:
             raise ByokError("discovery_unavailable")
         credential = self._vault.resolve_secret(
             ws,
             provider,
-            allowed_env_vars=self._allowed_env_vars,
+            allowed_env_vars=self._workspace_env_vars.get(ws, frozenset()),
         )
         transport = (
             self._discovery_transport_factory(provider)

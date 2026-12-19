@@ -24,7 +24,7 @@ from causivern_agent.byok import (
 )
 from causivern_agent.model_config import Provider
 from causivern_agent.model_gateway import Message
-from causivern_agent.model_pool import PoolModel
+from causivern_agent.model_pool import PoolAccount, PoolModel
 from causivern_api.settings_api import (
     create_settings_router,
     install_safe_validation_handler,
@@ -61,6 +61,49 @@ def _model(
     )
 
 
+def _service(vault, **kwargs):
+    trusted = kwargs.get("trusted_custom_endpoints", ())
+    accounts = [
+        PoolAccount(
+            provider=Provider.GROQ,
+            free_access_confirmed=True,
+            calls_per_minute=100,
+            daily_calls=100,
+            daily_tokens=1_000_000,
+            models=(_model(),),
+        ),
+        PoolAccount(
+            provider=Provider.GEMINI,
+            free_access_confirmed=True,
+            calls_per_minute=100,
+            daily_calls=100,
+            daily_tokens=1_000_000,
+            models=(_model("gemini-3.1-flash-lite"),),
+        ),
+    ]
+    if trusted:
+        accounts.append(
+            PoolAccount(
+                provider=Provider.COMPATIBLE,
+                base_url=trusted[0],
+                key_env="COMPATIBLE_VAULT_KEY_COMPATIBLE",
+                approved_custom_endpoints=trusted,
+                free_access_confirmed=True,
+                calls_per_minute=100,
+                daily_calls=100,
+                daily_tokens=1_000_000,
+                models=(_model("custom-free"),),
+            )
+        )
+    return ByokSettingsService(
+        vault,
+        approved_accounts={
+            ws: tuple(accounts) for ws in ("ws-a", "ws-b", "ws-alpha", "ws-beta")
+        },
+        **kwargs,
+    )
+
+
 def _chat_response(model_id: str, answer: str = "ok") -> httpx.Response:
     return httpx.Response(
         200,
@@ -81,7 +124,7 @@ def _chat_response(model_id: str, answer: str = "ok") -> httpx.Response:
 def test_master_key_env_loading(monkeypatch: pytest.MonkeyPatch) -> None:
     encoded = generate_master_key()
     monkeypatch.setenv("CAUSIVERN_VAULT_KEY", encoded)
-    assert len(load_master_key_from_env()) == 32
+    assert load_master_key_from_env() == __import__("base64").urlsafe_b64decode(encoded)
 
     bad = "not-a-valid-key"
     monkeypatch.setenv("CAUSIVERN_VAULT_KEY", bad)
@@ -200,7 +243,9 @@ def test_env_reference_allowlist_and_cross_provider_rejection(
 
     vault = EncryptedCredentialVault(_master_key())
     allowed = frozenset({"GROQ_API_KEY", "GEMINI_API_KEY"})
-    service = ByokSettingsService(vault, allowed_env_vars=allowed)
+    service = _service(
+        vault, allowed_env_vars=allowed, workspace_env_vars={"ws-a": allowed}
+    )
 
     meta = service.bind_env_reference("ws-a", Provider.GROQ, "GROQ_API_KEY")
     assert meta.source == "env"
@@ -217,7 +262,7 @@ def test_env_reference_allowlist_and_cross_provider_rejection(
 def test_custom_endpoint_and_free_tier_guards() -> None:
     vault = EncryptedCredentialVault(_master_key())
     trusted = ("https://llm.example.org/v1",)
-    service = ByokSettingsService(vault, trusted_custom_endpoints=trusted)
+    service = _service(vault, trusted_custom_endpoints=trusted)
     service.put_credential("ws-a", Provider.GROQ, _KEY_A)
     service.put_credential("ws-a", Provider.COMPATIBLE, _KEY_B)
 
@@ -312,7 +357,7 @@ def test_pool_integration_isolation_failover_and_quota_preservation() -> None:
         return httpx.MockTransport(handler)
 
     vault = EncryptedCredentialVault(_master_key())
-    service = ByokSettingsService(vault, transport_factory=transport_factory)
+    service = _service(vault, transport_factory=transport_factory)
 
     service.put_credential("ws-a", Provider.GROQ, _KEY_A)
     service.put_credential("ws-a", Provider.GEMINI, _KEY_GEMINI)
@@ -406,19 +451,27 @@ def test_discovery_uses_workspace_credential_and_hides_errors() -> None:
         )
 
     vault = EncryptedCredentialVault(_master_key())
-    service = ByokSettingsService(
+    service = _service(
         vault,
         discovery_transport_factory=lambda _provider: httpx.MockTransport(handler),
     )
     service.put_credential("ws-a", Provider.GROQ, _KEY_A)
     service.put_credential("ws-b", Provider.GROQ, _KEY_B)
 
-    models = asyncio.run(service.discover_provider_models("ws-a", Provider.GROQ))
+    models = asyncio.run(
+        service.discover_provider_models(
+            "ws-a", Provider.GROQ, free_access_confirmed=True
+        )
+    )
     assert [m.id for m in models] == ["openai/gpt-oss-20b"]
     assert seen_headers[0] == f"Bearer {_KEY_A}"
 
     with pytest.raises(ByokError) as exc:
-        asyncio.run(service.discover_provider_models("ws-b", Provider.GROQ))
+        asyncio.run(
+            service.discover_provider_models(
+                "ws-b", Provider.GROQ, free_access_confirmed=True
+            )
+        )
     assert _KEY_B not in str(exc.value)
     assert str(exc.value) == "catalog_http_401"
 
@@ -438,7 +491,7 @@ def test_settings_api_auth_isolation_and_no_secret_echo(
         return ws
 
     vault = EncryptedCredentialVault(_master_key())
-    service = ByokSettingsService(
+    service = _service(
         vault,
         discovery_transport_factory=lambda _p: httpx.MockTransport(
             lambda _r: httpx.Response(
@@ -501,7 +554,10 @@ def test_settings_api_auth_isolation_and_no_secret_echo(
         assert beta_del.json()["deleted"] is False
 
         # Discovery uses Alpha's stored credential and returns catalog only.
-        disc = client.post("/settings/providers/groq/discover", headers=alpha_headers)
+        disc = client.post(
+            "/settings/providers/groq/discover?free_access_confirmed=true",
+            headers=alpha_headers,
+        )
         assert disc.status_code == 200
         assert disc.json()["models"][0]["id"] == "openai/gpt-oss-20b"
         assert _KEY_A not in disc.text
@@ -536,9 +592,79 @@ def test_settings_api_auth_isolation_and_no_secret_echo(
 
         # Ensure discovery fails cleanly with 404 after deletion.
         missing = client.post(
-            "/settings/providers/groq/discover", headers=alpha_headers
+            "/settings/providers/groq/discover?free_access_confirmed=true",
+            headers=alpha_headers,
         )
         assert missing.status_code == 404
 
     assert _KEY_A not in caplog.text
     assert _KEY_B not in caplog.text
+
+
+def test_server_policy_blocks_paid_models_and_unapproved_data():
+    service = _service(EncryptedCredentialVault(_master_key()))
+    with pytest.raises(ByokError, match="provider_not_approved"):
+        service.configure_provider(
+            "ws-a",
+            ProviderSettings(
+                provider=Provider.GROQ,
+                free_access_confirmed=True,
+                models=(_model("paid-model"),),
+            ),
+        )
+    with pytest.raises(ByokError, match="provider_not_approved"):
+        service.configure_provider(
+            "ws-a",
+            ProviderSettings(
+                provider=Provider.GROQ,
+                free_access_confirmed=True,
+                external_redacted_data_approved=True,
+                models=(_model(),),
+            ),
+        )
+
+
+def test_settings_restore_and_endpoint_binding(tmp_path):
+    key = _master_key()
+    path = tmp_path / "vault.json"
+    service = _service(
+        EncryptedCredentialVault(key, FileCredentialStore(path)),
+        trusted_custom_endpoints=("https://one.example/v1",),
+    )
+    service.put_credential("ws-a", Provider.COMPATIBLE, _KEY_A)
+    service.configure_provider(
+        "ws-a",
+        ProviderSettings(
+            provider=Provider.COMPATIBLE,
+            base_url="https://one.example/v1",
+            free_access_confirmed=True,
+            models=(_model("custom-free"),),
+        ),
+    )
+    restored = _service(
+        EncryptedCredentialVault(key, FileCredentialStore(path)),
+        trusted_custom_endpoints=("https://one.example/v1",),
+    )
+    pool = restored.pool_for("ws-a")
+    assert pool is not None
+    assert (
+        restored.credential_resolver_for("ws-a")(pool.routes[0].gateway.profile)
+        == _KEY_A
+    )
+    with pytest.raises(ByokError, match="custom_endpoint_not_trusted"):
+        EncryptedCredentialVault(key, FileCredentialStore(path)).resolve_secret(
+            "ws-a",
+            Provider.COMPATIBLE,
+            allowed_env_vars=frozenset(),
+            endpoint="https://two.example/v1",
+        )
+
+
+def test_default_env_and_discovery_are_denied():
+    service = ByokSettingsService(EncryptedCredentialVault(_master_key()))
+    with pytest.raises(ByokError, match="env_reference_not_allowed"):
+        service.bind_env_reference("ws-a", Provider.GROQ, "GROQ_API_KEY")
+    with pytest.raises(ByokError, match="free_access_not_confirmed"):
+        asyncio.run(service.discover_provider_models("ws-a", Provider.GROQ))
+    with pytest.raises(ByokError, match="invalid_credential"):
+        service.put_credential("ws-a", Provider.GROQ, "démo-key")

@@ -63,6 +63,10 @@ class DiscoveryResponse(BaseModel):
 
 _ERROR_STATUS: dict[str, int] = {
     "invalid_workspace": 403,
+    "provider_not_approved": 403,
+    "provider_busy": 409,
+    "catalog_invalid_page_token": 502,
+    "catalog_pagination_limit": 502,
     "invalid_credential": 422,
     "invalid_provider_config": 422,
     "env_reference_not_allowed": 403,
@@ -84,10 +88,16 @@ def _http_error(exc: ByokError) -> HTTPException:
     code = str(exc)
     if code.startswith("catalog_http_"):
         return HTTPException(
-            status_code=502, detail={"error": "catalog_upstream_error"}
+            status_code=502,
+            detail={"error": "catalog_upstream_error"},
+            headers={"Cache-Control": "no-store"},
         )
     status = _ERROR_STATUS.get(code, 400)
-    return HTTPException(status_code=status, detail={"error": code})
+    return HTTPException(
+        status_code=status,
+        detail={"error": code},
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 def install_safe_validation_handler(app: FastAPI) -> None:
@@ -97,17 +107,9 @@ def install_safe_validation_handler(app: FastAPI) -> None:
     async def _validation_error_handler(
         _request: Request, exc: RequestValidationError
     ) -> JSONResponse:
-        sanitized = [
-            {
-                "loc": list(err.get("loc", ())),
-                "type": str(err.get("type", "validation_error")),
-                "msg": str(err.get("msg", "Invalid input")),
-            }
-            for err in exc.errors()
-        ]
         return JSONResponse(
             status_code=422,
-            content={"detail": sanitized},
+            content={"detail": "invalid request"},
             headers={"Cache-Control": "no-store"},
         )
 
@@ -196,10 +198,13 @@ def create_settings_router(
         provider: Provider,
         response: Response,
         workspace_id: str = Depends(require_workspace),
+        free_access_confirmed: bool = False,
     ) -> DiscoveryResponse:
         response.headers["Cache-Control"] = "no-store"
         try:
-            models = await service.discover_provider_models(workspace_id, provider)
+            models = await service.discover_provider_models(
+                workspace_id, provider, free_access_confirmed=free_access_confirmed
+            )
             return DiscoveryResponse(provider=provider, models=models)
         except ByokError as exc:
             raise _http_error(exc) from None
