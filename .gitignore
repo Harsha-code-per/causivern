@@ -20,3 +20,8 @@ data/private/
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
+
+# Evaluation generation scratch
+evaluations/.generate.lock
+evaluations/.dataset-staging/
+evaluations/.dataset-previous/
