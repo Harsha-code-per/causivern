@@ -394,3 +394,15 @@ def test_overlong_dependency_name_is_skipped_not_fatal() -> None:
         _all_evidence(BundleAdapter.from_json(_bundle_bytes(records)))
     )
     assert [edge.upstream for edge in edges] == ["ledger-db"]
+
+
+def test_records_with_a_conflicting_clock_are_kept_out_of_the_timeline() -> None:
+    future = _rec("f1", "log", "orders-load", "routine heartbeat")
+    future["observed_at"] = "2027-01-01T00:00:00Z"
+    consistent = _rec("ok1", "log", "orders-load", "routine heartbeat")
+    package = _run_bytes(_bundle_bytes([future, consistent])).package
+    by_year = {item.observed_at.year: item.id for item in package.evidence}
+    timeline_evidence = {event.evidence_ids[0] for event in package.timeline}
+    assert by_year[2026] in timeline_evidence
+    assert by_year[2027] not in timeline_evidence
+    assert any("after retrieval" in line for line in package.missing_evidence)

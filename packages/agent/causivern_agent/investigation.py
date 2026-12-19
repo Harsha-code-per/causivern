@@ -44,7 +44,7 @@ from .playbooks import (
     location_of,
     matches,
 )
-from .timeline import build_dependencies, build_timeline
+from .timeline import build_dependencies, build_timeline, clock_conflicts
 
 PAGE_SIZE = 500
 PROVIDER = "deterministic"
@@ -228,6 +228,12 @@ def investigate(
     )
 
     timeline = build_timeline(usable)
+    conflicts = clock_conflicts(usable)
+    if conflicts:
+        missing.append(
+            f"{len(conflicts)} records have observed times after retrieval; "
+            "they are excluded from the timeline"
+        )
     dependencies, cycles = build_dependencies(usable)
     for cycle in cycles:
         note("loop", cycle)
