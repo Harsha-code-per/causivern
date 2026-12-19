@@ -387,3 +387,43 @@ def test_no_second_run_while_a_revision_awaits_review(client: TestClient) -> Non
     )
     # The superseded run is replaced by a revision that is still awaiting review.
     assert _start(client, incident).status_code == 409
+
+
+def test_distinct_decimal_values_conflict(client):
+    first = _bundle("pipeline-oom").replace(b'"content":', b'"content":', 1)
+    data = json.loads(first)
+    data["records"][0]["content"] = {"value": "PLACEHOLDER"}
+    first = json.dumps(data).replace('"PLACEHOLDER"', "0.123456789012345678").encode()
+    assert client.post("/incidents", content=first, headers=AUTH).status_code == 201
+    changed = first.replace(b"0.123456789012345678", b"0.123456789012345679")
+    assert client.post("/incidents", content=changed, headers=AUTH).status_code == 409
+
+
+def test_review_body_limit_and_sensitive_feedback(client):
+    incident = _ingest(client, "pipeline-oom")
+    run = _start(client, incident).json()
+    path = f"/runs/{run['id']}/review"
+    assert (
+        client.post(
+            path,
+            content=b"x",
+            headers={**AUTH, "Content-Length": str(11 * 1024 * 1024)},
+        ).status_code
+        == 413
+    )
+    response = client.post(
+        path,
+        json={
+            "revision": 1,
+            "idempotency_key": str(uuid4()),
+            "decision": "reject",
+            "feedback": "password=synthetic-review-secret",
+        },
+        headers=AUTH,
+    )
+    assert response.status_code == 422
+    assert "synthetic-review-secret" not in response.text
+    assert (
+        client.get(f"/runs/{run['id']}", headers=AUTH).json()["state"]
+        == "awaiting_review"
+    )
