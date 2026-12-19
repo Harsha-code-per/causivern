@@ -101,7 +101,15 @@ def find_cycles(edges: Sequence[DependencyEdge]) -> tuple[str, ...]:
                 done.add(node)
             elif nxt in on_path:
                 cycle = path[path.index(nxt) :] + [nxt]
-                notes.append("dependency cycle: " + " -> ".join(cycle))
+                notes.append(
+                    "dependency cycle: "
+                    + " -> ".join(cycle[:20])
+                    + (
+                        f" -> … ({len(cycle) - 20} more nodes)"
+                        if len(cycle) > 20
+                        else ""
+                    )
+                )
             elif nxt not in done:
                 path.append(nxt)
                 on_path.add(nxt)

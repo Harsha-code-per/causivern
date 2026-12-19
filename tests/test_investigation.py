@@ -307,7 +307,12 @@ def test_unread_records_block_a_false_alarm() -> None:
     records = [
         _rec(f"r{i}", "log", "orders-load", "routine heartbeat") for i in range(501)
     ]
-    records.append(_rec("ok", "log", "orders-load", "Service is back to normal"))
+    records.append(
+        {
+            **_rec("ok", "log", "orders-load", "Service is back to normal"),
+            "observed_at": "2026-12-18T06:20:00Z",
+        }
+    )
     package = _run_bytes(
         _bundle_bytes(records), budget=InvestigationBudget(max_tool_calls=1)
     ).package
@@ -326,7 +331,8 @@ def test_source_filtered_pages_keep_reading_until_the_source_ends() -> None:
     ).package
     logs = [item for item in package.evidence if item.source == SourceKind.LOG]
     assert len(logs) == 500
-    assert not any("Not every record" in item for item in package.missing_evidence)
+    assert any("withheld" in item for item in package.missing_evidence)
+    assert package.completion == "partial"
 
 
 def test_full_capacity_bundle_is_not_marked_incomplete() -> None:
@@ -703,3 +709,26 @@ def test_truncated_refutation_search_is_not_treated_as_complete() -> None:
     assert api.refuting_evidence_ids == ()
     assert any("result limit" in note for note in package.missing_evidence)
     assert any("did not complete" in note for note in api.missing_evidence)
+
+
+@pytest.mark.parametrize(
+    "source,content",
+    [
+        ("log", "schema validation successful, contract checks passed"),
+        ("log", "googleapis request completed with status 200"),
+        ("metric", "publish_errors=0"),
+        ("metric", "http_429=0"),
+    ],
+)
+def test_ordinary_success_records_do_not_establish_cause(source, content):
+    package = _run_bytes(
+        _bundle_bytes([_rec("n", source, "orders-load", content)])
+    ).package
+    assert package.completion == "partial"
+
+
+def test_unrelated_recovery_does_not_close_incident():
+    package = _run_bytes(
+        _bundle_bytes([_rec("n", "log", "cache-service", "latency back to baseline")])
+    ).package
+    assert package.completion != "false_alarm"

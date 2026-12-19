@@ -184,6 +184,7 @@ def investigate(
     flagged: set[UUID] = set()
     missing: list[str] = []
     read_ids: set[UUID] = set()
+    withheld = False
 
     def note(
         kind: str, summary: str, ids: Sequence[UUID] = (), tool: UUID | None = None
@@ -319,6 +320,7 @@ def investigate(
             break
         outcome = tools.list_records(RecordQuery(offset=offset, limit=PAGE_SIZE))
         absorb(outcome)
+        withheld |= outcome.scanned > len(outcome.evidence)
         note(
             "tool",
             f"read {len(outcome.evidence)} records at offset {offset}",
@@ -338,6 +340,9 @@ def investigate(
             break
         offset += PAGE_SIZE
 
+    if withheld:
+        missing.append("Some records were withheld by the source access policy")
+        complete_read = False
     refuted = search_refutations(complete_read)
 
     if flagged:
@@ -488,13 +493,24 @@ def _decide(
         known_ids if known_ids is not None else frozenset(item.id for item in usable)
     )
     ranked = _rank(usable)
-    recovered = any(is_recovery(item) for item in usable)
+    recovery_items = tuple(
+        item
+        for item in usable
+        if is_recovery(item)
+        and item.observed_at is not None
+        and item.observed_at <= item.retrieved_at
+        and any(
+            item.component == signal.component
+            and abs(item.observed_at - signal.observed_at) <= CORRELATION_WINDOW
+            for signal in related
+        )
+    )
+    recovered = bool(recovery_items)
 
     if not ranked and recovered:
         if not complete_read:
             # Unread records could contradict the recovery, so no false alarm is claimed.
             return _Decision(None, None, (), (), "partial", (UNREAD_RECOVERY,))
-        recovery_items = tuple(item for item in usable if is_recovery(item))
         classification = Classification(
             outcome="false_alarm",
             failure_class=FailureClass.UNKNOWN,
@@ -640,7 +656,8 @@ def _decide(
             evidence_ids=_ids(usable),
             reason=(
                 "Retrieved records name more than one dependency: "
-                + ", ".join(sorted(names))
+                + ", ".join(sorted(names)[:20])
+                + (f" (+{len(names) - 20} more)" if len(names) > 20 else "")
                 if len(names) >= 2
                 else "No cause-capable record was retrieved"
             ),

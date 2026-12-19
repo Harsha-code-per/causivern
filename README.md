@@ -28,18 +28,20 @@ Licensed under [Apache 2.0](LICENSE).
 Requires Docker with Compose. Launch the local API, web shell and PostgreSQL:
 
 ```bash
+export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
 docker compose up --build
 ```
 
 Web: http://localhost:3000 · API health: http://localhost:8000/health · API schema (bearer token required): http://localhost:8000/openapi.json · interactive docs are disabled
 
-When finished, run `docker compose down`. The local database volume is retained and the containers will not start automatically on boot.
+For the protected schema, run `curl -H "Authorization: Bearer $CAUSIVERN_API_TOKEN" http://localhost:8000/openapi.json`. When finished, run `docker compose down`. The local database volume is retained and the containers will not start automatically on boot.
 
 For native development install Python 3.12–3.14, uv, Node 22+ and pnpm 11.13.1:
 
 ```bash
 uv sync --frozen
 pnpm install --frozen-lockfile
+export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
 uv run uvicorn causivern_api.main:app --app-dir apps/api --reload
 ```
 

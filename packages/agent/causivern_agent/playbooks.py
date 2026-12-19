@@ -8,7 +8,7 @@ evidence because they report symptoms. Matching runs on redacted content only.
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from causivern_contracts.models import Evidence, FailureClass, SourceKind
 
@@ -48,7 +48,10 @@ class Signature:
         if item.source not in self.kinds:
             return False
         text = item.redacted_content
-        if not self.pattern.search(text):
+        if not any(
+            not _negated_before(text, hit.start())
+            for hit in self.pattern.finditer(text)
+        ):
             return False
         return self.context is None or bool(self.context.search(text))
 
@@ -108,7 +111,12 @@ PLAYBOOKS: tuple[Playbook, ...] = (
     Playbook(
         failure_class=FailureClass.SCHEMA,
         summary="A response or table schema changed incompatibly",
-        signatures=(_sig([_CHANGE, _LOG], r"removed field|KeyError|schema|contract"),),
+        signatures=(
+            _sig(
+                [_CHANGE, _LOG],
+                r"removed field|KeyError|schema (?:mismatch|violation|incompatible)|contract (?:violation|failed|broken)",
+            ),
+        ),
         action="code",
         change="Restore or version the removed field in {component}",
         risks=("Consumers may still depend on the removed field",),
@@ -137,7 +145,14 @@ PLAYBOOKS: tuple[Playbook, ...] = (
         failure_class=FailureClass.GCP,
         summary="A managed cloud service is unavailable",
         signatures=(
-            _sig([_LOG, _METRIC], r"googleapis|ServiceUnavailable|publish_errors"),
+            _sig(
+                [_LOG],
+                r"ServiceUnavailable|googleapis[^\n]{0,80}\b(?:503|unavailable)\b",
+            ),
+            _sig(
+                [_METRIC],
+                r"publish_errors(?:_per_min)?[\"\s:=]+(?:[1-9]\d*|0\.\d*[1-9])",
+            ),
         ),
         action="wait",
         change="Wait for the cloud service behind {component} to recover, then replay the backlog",
@@ -174,7 +189,13 @@ PLAYBOOKS: tuple[Playbook, ...] = (
     Playbook(
         failure_class=FailureClass.API,
         summary="An upstream API is rate limiting requests",
-        signatures=(_sig([_LOG, _METRIC], r"429|Too Many Requests|http_429"),),
+        signatures=(
+            _sig([_LOG], r"\b429\b|Too Many Requests"),
+            _sig(
+                [_METRIC],
+                r"http_429(?:_ratio|_count)?[\"\s:=]+(?:count\s+)?(?:[1-9]\d*|0\.\d*[1-9])",
+            ),
+        ),
         action="configuration",
         change="Add backoff for calls to {component} and request a higher quota if needed",
         risks=("Enrichment runs slower while backoff is active",),
@@ -219,6 +240,39 @@ DEPENDENCY_NAME = re.compile(
 )
 
 
+_GENERIC_COMPONENT_WORDS = {
+    "api",
+    "service",
+    "worker",
+    "config",
+    "configuration",
+    "account",
+    "job",
+    "db",
+    "node",
+}
+
+
+def _associated(item: Evidence, primary: Evidence) -> bool:
+    if item.component == primary.component:
+        return True
+    left = (
+        set(re.findall(r"[a-z0-9]+", item.component.lower())) - _GENERIC_COMPONENT_WORDS
+    )
+    right = (
+        set(re.findall(r"[a-z0-9]+", primary.component.lower()))
+        - _GENERIC_COMPONENT_WORDS
+    )
+    return bool(
+        left & right
+        and item.observed_at is not None
+        and primary.observed_at is not None
+        and timedelta(0)
+        <= primary.observed_at - item.observed_at
+        <= timedelta(minutes=15)
+    )
+
+
 def matches(playbook: Playbook, items: Sequence[Evidence]) -> tuple[Evidence, ...]:
     primary = {
         item.id
@@ -233,7 +287,12 @@ def matches(playbook: Playbook, items: Sequence[Evidence]) -> tuple[Evidence, ..
         item
         for item in items
         if item.id in primary
-        or any(sig.corroborating and sig.matches(item) for sig in playbook.signatures)
+        or (
+            any(sig.corroborating and sig.matches(item) for sig in playbook.signatures)
+            and any(
+                _associated(item, support) for support in items if support.id in primary
+            )
+        )
     )
 
 
