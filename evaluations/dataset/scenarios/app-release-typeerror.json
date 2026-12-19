@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "bundle_id": "eval-app-release-typeerror",
+  "created_at": "2026-12-18T06:00:00Z",
+  "signals": [
+    {
+      "source_id": "a1",
+      "source": "alert",
+      "component": "checkout-web",
+      "observed_at": "2026-12-18T06:14:00Z",
+      "summary": "checkout 500 after release"
+    }
+  ],
+  "records": [
+    {
+      "source_id": "c1",
+      "source": "change",
+      "component": "checkout-web",
+      "observed_at": "2026-12-18T06:13:00Z",
+      "content": "release 4.1.0 deployed to production"
+    },
+    {
+      "source_id": "l1",
+      "source": "log",
+      "component": "checkout-web",
+      "observed_at": "2026-12-18T06:14:00Z",
+      "content": "TypeError: cannot read 'total' of undefined in cart handler"
+    }
+  ]
+}

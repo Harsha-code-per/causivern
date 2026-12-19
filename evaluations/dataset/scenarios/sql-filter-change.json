@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "bundle_id": "eval-sql-filter-change",
+  "created_at": "2026-12-18T06:00:00Z",
+  "signals": [
+    {
+      "source_id": "a1",
+      "source": "alert",
+      "component": "revenue-dashboard",
+      "observed_at": "2026-12-18T06:09:00Z",
+      "summary": "revenue totals dropped"
+    }
+  ],
+  "records": [
+    {
+      "source_id": "k1",
+      "source": "code",
+      "component": "revenue-daily",
+      "observed_at": "2026-12-18T06:04:00Z",
+      "content": "WHERE status = 'SHIPPED' (was 'DELIVERED' in v11)"
+    },
+    {
+      "source_id": "m1",
+      "source": "metric",
+      "component": "revenue-daily",
+      "observed_at": "2026-12-18T06:08:00Z",
+      "content": {
+        "rows_out": 1200,
+        "rows_out_prev_day": 48000
+      }
+    }
+  ]
+}
