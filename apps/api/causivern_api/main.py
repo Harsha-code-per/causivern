@@ -362,6 +362,38 @@ def start_run(
     return record.run()
 
 
+@app.get("/incidents", response_model=list[Incident])
+def list_incidents(
+    response: Response,
+    _: Auth,
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[Incident]:
+    response.headers["Cache-Control"] = "no-store"
+    svc = _svc()
+    return [
+        Incident.model_validate_json(raw)
+        for raw in svc.storage.list_incidents(limit=limit, offset=offset)
+    ]
+
+
+@app.get("/incidents/{incident_id}/runs", response_model=list[Run])
+def list_incident_runs(
+    incident_id: UUID,
+    response: Response,
+    _: Auth,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> list[Run]:
+    response.headers["Cache-Control"] = "no-store"
+    svc = _svc()
+    if _incident(svc, incident_id) is None:
+        raise HTTPException(404, "incident not found")
+    return [
+        record.run()
+        for record in svc.storage.runs_for_incident(incident_id, limit=limit)
+    ]
+
+
 @app.get("/runs/{run_id}", response_model=Run)
 def get_run(run_id: UUID, _: Auth) -> Run:
     return _run_or_404(run_id).run()
@@ -383,7 +415,9 @@ def get_package_markdown(
     run_id: UUID, _: Auth, revision: RevisionQuery = None
 ) -> PlainTextResponse:
     result = _revision_or_404(_run_or_404(run_id), revision)
-    return MarkdownResponse(render_markdown(result.package))
+    return MarkdownResponse(
+        render_markdown(result.package), headers={"Cache-Control": "no-store"}
+    )
 
 
 @app.get("/runs/{run_id}/trace", response_model=RunTrace)
