@@ -1,0 +1,212 @@
+{
+  "max_attempts": 4,
+  "rate_limit_cooldown_seconds": 60,
+  "transient_cooldown_seconds": 15,
+  "accounts": [
+    {
+      "provider": "nvidia",
+      "free_access_confirmed": false,
+      "external_redacted_data_approved": false,
+      "calls_per_minute": 3,
+      "daily_calls": 25,
+      "daily_tokens": 200000,
+      "models": [
+        {
+          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "tier": "fast",
+          "context_tokens": 16384,
+          "max_output_tokens": 2048,
+          "timeout_seconds": 12
+        },
+        {
+          "model": "qwen/qwen4-35b-a3b",
+          "tier": "balanced",
+          "context_tokens": 32768,
+          "max_output_tokens": 2048,
+          "initial_latency_ms": 2108,
+          "timeout_seconds": 20
+        },
+        {
+          "model": "z-ai/glm-5.3-flash",
+          "tier": "balanced",
+          "context_tokens": 16384,
+          "max_output_tokens": 2048,
+          "timeout_seconds": 20
+        },
+        {
+          "model": "poolside/laguna-xs-2.1",
+          "tier": "balanced",
+          "context_tokens": 16384,
+          "max_output_tokens": 2048,
+          "initial_latency_ms": 3298,
+          "timeout_seconds": 20
+        },
+        {
+          "model": "moonshotai/kimi-k3.1-pro",
+          "tier": "deep",
+          "context_tokens": 32768,
+          "max_output_tokens": 4096,
+          "initial_latency_ms": 17051,
+          "timeout_seconds": 30
+        }
+      ]
+    },
+    {
+      "provider": "groq",
+      "free_access_confirmed": false,
+      "external_redacted_data_approved": false,
+      "calls_per_minute": 5,
+      "daily_calls": 50,
+      "daily_tokens": 200000,
+      "models": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "tier": "fast",
+          "context_tokens": 32768,
+          "max_output_tokens": 1024,
+          "initial_latency_ms": 610,
+          "timeout_seconds": 12
+        },
+        {
+          "model": "qwen/qwen3.8-27b",
+          "tier": "balanced",
+          "context_tokens": 32768,
+          "max_output_tokens": 2048,
+          "initial_latency_ms": 278,
+          "timeout_seconds": 20
+        },
+        {
+          "model": "openai/gpt-oss-120b",
+          "tier": "deep",
+          "context_tokens": 32768,
+          "max_output_tokens": 4096,
+          "initial_latency_ms": 952,
+          "timeout_seconds": 30
+        }
+      ]
+    },
+    {
+      "provider": "gemini",
+      "free_access_confirmed": false,
+      "external_redacted_data_approved": false,
+      "calls_per_minute": 3,
+      "daily_calls": 20,
+      "daily_tokens": 200000,
+      "models": [
+        {
+          "model": "gemini-3.1-flash-lite",
+          "tier": "fast",
+          "context_tokens": 32768,
+          "max_output_tokens": 1024,
+          "initial_latency_ms": 979,
+          "timeout_seconds": 12,
+          "allowed_returned_models": [
+            "models/gemini-3.1-flash-lite"
+          ]
+        },
+        {
+          "model": "gemini-3.5-flash-lite",
+          "tier": "fast",
+          "context_tokens": 32768,
+          "max_output_tokens": 1024,
+          "initial_latency_ms": 2003,
+          "timeout_seconds": 12,
+          "allowed_returned_models": [
+            "models/gemini-3.5-flash-lite"
+          ]
+        },
+        {
+          "model": "gemini-3.6-flash",
+          "tier": "balanced",
+          "context_tokens": 32768,
+          "max_output_tokens": 2048,
+          "timeout_seconds": 20,
+          "allowed_returned_models": [
+            "models/gemini-3.6-flash"
+          ]
+        },
+        {
+          "model": "gemini-3.8-flash",
+          "tier": "balanced",
+          "context_tokens": 32768,
+          "max_output_tokens": 2048,
+          "timeout_seconds": 20,
+          "allowed_returned_models": [
+            "models/gemini-3.8-flash"
+          ]
+        },
+        {
+          "model": "gemini-4-hydrogen",
+          "tier": "deep",
+          "context_tokens": 32768,
+          "max_output_tokens": 4096,
+          "timeout_seconds": 30,
+          "allowed_returned_models": [
+            "models/gemini-4-hydrogen"
+          ]
+        }
+      ]
+    },
+    {
+      "provider": "openrouter",
+      "free_access_confirmed": false,
+      "external_redacted_data_approved": false,
+      "calls_per_minute": 5,
+      "daily_calls": 40,
+      "daily_tokens": 200000,
+      "models": [
+        {
+          "model": "nvidia/nemotron-3.5-lightning:free",
+          "tier": "fast",
+          "context_tokens": 32768,
+          "max_output_tokens": 1024,
+          "initial_latency_ms": 17880,
+          "timeout_seconds": 27,
+          "allowed_returned_models": [
+            "nvidia/nemotron-3.5-lightning"
+          ]
+        },
+        {
+          "model": "google/gemma-4-31b-it:free",
+          "tier": "balanced",
+          "context_tokens": 32768,
+          "max_output_tokens": 2048,
+          "timeout_seconds": 20,
+          "allowed_returned_models": [
+            "google/gemma-4-31b-it"
+          ]
+        },
+        {
+          "model": "recursive/flint-v1.1:free",
+          "tier": "balanced",
+          "context_tokens": 32768,
+          "max_output_tokens": 2048,
+          "timeout_seconds": 20,
+          "allowed_returned_models": [
+            "recursive/flint-v1.1"
+          ]
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "tier": "deep",
+          "context_tokens": 32768,
+          "max_output_tokens": 4096,
+          "timeout_seconds": 30,
+          "allowed_returned_models": [
+            "nvidia/nemotron-3.5-super-vl"
+          ]
+        },
+        {
+          "model": "z-ai/glm-5.3:free",
+          "tier": "deep",
+          "context_tokens": 32768,
+          "max_output_tokens": 4096,
+          "timeout_seconds": 30,
+          "allowed_returned_models": [
+            "z-ai/glm-5.3"
+          ]
+        }
+      ]
+    }
+  ]
+}

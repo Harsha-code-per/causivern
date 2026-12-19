@@ -7,7 +7,7 @@
     "build": "pnpm --filter @causivern/web build",
     "typecheck": "pnpm --filter @causivern/web typecheck",
     "contracts:generate": "uv run python scripts/generate_contracts.py && node scripts/generate-contract-types.mjs",
-    "contracts:check": "uv run python scripts/generate_contracts.py --check && node scripts/generate-contract-types.mjs --check"
+    "contracts:check": "uv run python scripts/generate_contracts.py --check && node scripts/generate-contract-types.mjs --check && uv run python scripts/generate_ui_fixtures.py --check"
   },
   "devDependencies": {
     "json-schema-to-typescript": "^16.0.0"

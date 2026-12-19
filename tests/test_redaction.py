@@ -9,6 +9,9 @@ from causivern_agent.redaction import redact
 @pytest.mark.parametrize(
     "content, secret",
     [
+        ("AWS secret access key: synthetic-aws-value", "synthetic-aws-value"),
+        ("postgres://user:synthetic-db-value@host/db", "synthetic-db-value"),
+        ("mongodb+srv://user:synthetic-db-value@host/db", "synthetic-db-value"),
         ("db_password=Sup3rSecretValue", "Sup3rSecretValue"),
         ("client_secret: abcdef-123456-xyz", "abcdef-123456-xyz"),
         ('{"access_token": "tok_live_abcdef123456"}', "tok_live_abcdef123456"),

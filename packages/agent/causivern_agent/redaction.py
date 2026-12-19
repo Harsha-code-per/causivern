@@ -7,7 +7,7 @@ Every pattern does bounded work, so crafted input cannot force quadratic scans.
 
 import re
 
-_SECRET_WORD = r"(?:api[_-]?key|apikey|passwd|password|secret|token|credential)"
+_SECRET_WORD = r"(?:api[_-]?key|apikey|passwd|password|secret|token|credential|aws[_-]?secret[_-]?access[_-]?key)"
 # A key that contains a secret word as a whole word, e.g. db_password or access_token.
 # "tokenizer" is not a match: the secret word must not continue into another letter.
 # Values are masked to the closing quote or the end of the token. Nothing is capped,
@@ -22,6 +22,7 @@ _KEYED = re.compile(
     r"(?:'[^'\n]*'|\"(?:[^\"\\\n]|\\.)*\"|[^\s,;\]}]+)"
 )
 _PATTERNS = (
+    re.compile(r"(?i)\baws[ _-]+secret[ _-]+access[ _-]+key\s*[:=]\s*[^\s,;]+"),
     re.compile(r"(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/<>=-]{6,}"),
     re.compile(
         r"-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----[\s\S]{0,16384}?"
@@ -33,7 +34,7 @@ _PATTERNS = (
     re.compile(r"\b(?:sk-or-v1-|nvapi-|gsk_|sk-|AIza)[A-Za-z0-9_-]{12,}\b"),
     re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
     re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
-    re.compile(r"(?i)\bhttps?://[^\s/@:]+:[^\s/@]+@"),
+    re.compile(r"(?i)\b[a-z][a-z0-9+.-]*://[^\s/@:]+:[^\s/@]+@"),
 )
 
 
