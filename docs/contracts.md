@@ -8,6 +8,8 @@ All incident, run, signal, claim, hypothesis, evidence and tool event IDs are UU
 
 Records are frozen and nested collections are tuples. Use `model_validate` on materialized data when creating revisions; never use unvalidated model construction or copy-with-update for untrusted inputs. Persist package revisions and review decisions as separate records; applying a review changes only internal run state. Package snapshots reference their original run ID and positive revision. A complete package requires diagnosed root cause; partial packages identify missing evidence; false alarms have matching classification. An undetermined root cause requires confidence at most 0.5 and missing evidence. Confidence calibration remains the RCA implementation's responsibility.
 
+`ApprovalPackage.blast_radius` is optional and additive (`BlastRadius`: `origin`, `upstream`, `downstream`, `evidence_ids`, `limits`). Its evidence IDs must belong to the declared dependency edges included in the same package.
+
 ## HTTP contract
 
 The API implementation is tracked by #13 and #19. The table defines agreed payloads without publishing unimplemented routes. Requests carrying an idempotency key must be replay-safe; authenticated server supplies actor identity and validates the current revision.
@@ -27,3 +29,5 @@ Use 401/403 for authentication/authorization failures, 404 for inaccessible or a
 Create a new run revision when an engineer requests additional investigation. Preserve original package bytes and prior review decisions. RunEvent sequence is positive, unique and increasing in a trace. RunTrace embeds its Run snapshot, evidence and usage ledger so every event citation can resolve. Run records require actual model and tool call counts; validation compares these against the included usage and tool records. The service must capture actual counts independently. The event stream may resume after the last sequence. Use bounded pagination or streaming for long traces. Usage records identify provider, model, prompt version, optional seed and available token counts; unknown usage and unreported cost remain null; the zero-cost gateway refuses a provider-reported nonzero cost. Every model call must be independently authorized against free quota and explicit budget before execution.
 
 Breaking changes require a coordinated new version and regenerated frontend definitions. Read [architecture](architecture.md) and [competition constraints](requirements.md) before adding fields.
+
+The optional blast-radius field was coordinated in #44 during the pre-release v1.0 development period. Regenerate and deploy readers and writers together: older strict v1.0 consumers must update before receiving packages with this field. Its origin, reachability and citations are validated against declared dependency edges.

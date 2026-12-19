@@ -3,8 +3,7 @@
 Standard-library SQLite, so there is no service to run and no cost. Each run is one
 JSON document holding its current investigation, every superseded revision, review
 records and idempotency keys. A write is one transaction, so a restart reloads the
-last committed state. Bundles are stored as the exact bytes that were accepted, so a
-re-investigation runs on what was ingested.
+last committed state. Bundles are stored as sanitized snapshots so a re-investigation uses the same redacted data.
 
 Single process only: SQLite serializes writes, and the API layer holds its own lock
 around each decision. Multi-worker operation needs a shared store (tracked in #13).
@@ -13,7 +12,9 @@ around each decision. Multi-worker operation needs a shared store (tracked in #1
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import stat
 import threading
 from pathlib import Path
 from typing import Any
@@ -95,6 +96,17 @@ def decode_run(document: str) -> RunRecord:
 class Storage:
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        try:
+            mode = os.fstat(fd)
+            if (
+                not stat.S_ISREG(mode.st_mode)
+                or mode.st_uid != os.getuid()
+                or mode.st_mode & 0o077
+            ):
+                raise OSError("database path must be owner-only")
+        finally:
+            os.close(fd)
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.executescript(SCHEMA)
         self._lock = threading.Lock()

@@ -485,3 +485,90 @@ def test_switching_database_closes_the_previous_connection(
     api_main._svc()
     with pytest.raises(sqlite3.ProgrammingError):
         previous._db.execute("SELECT 1")
+
+
+def test_distinct_decimal_values_conflict(client):
+    first = _bundle("pipeline-oom").replace(b'"content":', b'"content":', 1)
+    data = json.loads(first)
+    data["records"][0]["content"] = {"value": "PLACEHOLDER"}
+    first = json.dumps(data).replace('"PLACEHOLDER"', "0.123456789012345678").encode()
+    assert client.post("/incidents", content=first, headers=AUTH).status_code == 201
+    changed = first.replace(b"0.123456789012345678", b"0.123456789012345679")
+    assert client.post("/incidents", content=changed, headers=AUTH).status_code == 409
+
+
+def test_review_body_limit_and_sensitive_feedback(client):
+    incident = _ingest(client, "pipeline-oom")
+    run = _start(client, incident).json()
+    path = f"/runs/{run['id']}/review"
+    assert (
+        client.post(
+            path,
+            content=b"x",
+            headers={**AUTH, "Content-Length": str(11 * 1024 * 1024)},
+        ).status_code
+        == 413
+    )
+    response = client.post(
+        path,
+        json={
+            "revision": 1,
+            "idempotency_key": str(uuid4()),
+            "decision": "reject",
+            "feedback": "password=synthetic-review-secret",
+        },
+        headers=AUTH,
+    )
+    assert response.status_code == 422
+    assert "synthetic-review-secret" not in response.text
+    assert (
+        client.get(f"/runs/{run['id']}", headers=AUTH).json()["state"]
+        == "awaiting_review"
+    )
+
+
+def test_database_persists_only_sanitized_content(client):
+    from causivern_api import main
+
+    data = json.loads(_bundle("pipeline-oom"))
+    data["records"][0]["content"] = {
+        "password": {"nested": "synthetic-private-value"},
+        "message": "OOMKilled password=synthetic-inline-secret",
+    }
+    response = client.post("/incidents", json=data, headers=AUTH)
+    assert response.status_code == 201
+    row = main._svc().storage.get_incident(UUID(response.json()["id"]))
+    assert row is not None
+    assert b"synthetic-private-value" not in row[1]
+    assert b"synthetic-inline-secret" not in row[1]
+    _restart()
+    assert _start(client, response.json()["id"]).status_code == 202
+
+
+def test_failed_review_write_does_not_publish_state(client, monkeypatch):
+    from causivern_api import main
+
+    incident = _ingest(client, "pipeline-oom")
+    run = _start(client, incident).json()
+    body = {"revision": 1, "idempotency_key": str(uuid4()), "decision": "reject"}
+
+    def fail(*args, **kwargs):
+        raise OSError("disk failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(main._svc().storage, "commit_run", fail)
+        assert (
+            client.post(
+                f"/runs/{run['id']}/review", json=body, headers=AUTH
+            ).status_code
+            == 503
+        )
+    assert (
+        client.get(f"/runs/{run['id']}", headers=AUTH).json()["state"]
+        == "awaiting_review"
+    )
+    _restart()
+    assert (
+        client.post(f"/runs/{run['id']}/review", json=body, headers=AUTH).status_code
+        == 201
+    )

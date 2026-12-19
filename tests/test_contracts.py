@@ -143,6 +143,25 @@ def test_invalid_packages(package, mutate, message) -> None:
         ApprovalPackage.model_validate(data)
 
 
+def test_blast_radius_must_cite_declared_dependency_edges(
+    package: ApprovalPackage,
+) -> None:
+    data = package.model_dump(mode="json")
+    data["classification"]["first_affected_component"] = "scheduler"
+    data["blast_radius"] = {
+        "origin": "scheduler",
+        "evidence_ids": [data["evidence"][0]["id"]],
+    }
+    with pytest.raises(ValidationError, match="declared dependency edges"):
+        ApprovalPackage.model_validate(data)
+    data["blast_radius"] = {
+        "origin": "scheduler",
+        "evidence_ids": [str(uuid4())],
+    }
+    with pytest.raises(ValidationError, match="unknown blast radius evidence"):
+        ApprovalPackage.model_validate(data)
+
+
 def test_unresolved_diagnosis(package: ApprovalPackage) -> None:
     data = package.model_dump(mode="json")
     data["diagnosis"].update(

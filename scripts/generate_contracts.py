@@ -19,6 +19,7 @@ MODELS = (
     models.Hypothesis,
     models.TimelineEvent,
     models.DependencyEdge,
+    models.BlastRadius,
     models.CausalLink,
     models.Diagnosis,
     models.Recommendation,

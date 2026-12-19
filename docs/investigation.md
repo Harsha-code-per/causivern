@@ -4,13 +4,27 @@
 
 ## Steps
 
-1. **Read.** Read-only paged `list_records` calls through `ReadOnlyEvidenceTools`, bounded by `InvestigationBudget.max_tool_calls` (default 20). Paging continues while the source returns full pages, counting records before the permitted-source filter. A read is complete only when the last page is short or the bundle's maximum record count has been reached. Every tool call is a `ToolEvent`; every record is `Evidence` with a digest.
-2. **Trust filter.** Records with instruction-like text are kept as evidence but never used as cause evidence. Their IDs are listed in `missing_evidence`.
+1. **Read.** Read-only paged `list_records` calls through `ReadOnlyEvidenceTools`, bounded by `InvestigationBudget.max_tool_calls` (default 20). Paging continues while the source returns full pages, counting records before the permitted-source filter. A read is complete only when the last page is short or the bundle's maximum record count has been reached, and no records were withheld by source policy. Every tool call is a `ToolEvent`; every record is `Evidence` with a digest.
+2. **Trust filter.** Records with instruction-like text are kept as evidence but never used as cause, supporting or refuting evidence. Their IDs are listed in `missing_evidence`.
 3. **Detect (#7).** Signals within 15 minutes of the earliest are grouped. Severity is `high` for failure or staleness words, `low` for false alarms, otherwise `medium`.
-4. **Match (#10).** Each playbook has generic signatures over non-alert records. A signature can require a context marker in the same record, e.g. a SQL clause must appear with a change marker such as "was". Corroborating signatures (an expiry date, a timeout setting) count only alongside a primary match, so ordinary configuration or queries never become a root cause alone. Alerts never count as causes because they report symptoms. Recovery phrases preceded by negation (e.g. "not back to baseline") do not count as recovery.
-5. **Decide (#9, #12).** One matching class gives an incident with a root cause. Equal matches abstain. No match with recovery markers gives a false alarm. No match otherwise gives an `unknown` class with a low-confidence location, unless the evidence names two or more dependencies, which abstains. The symptom cites records from the signal's component, or observed-effect records (metric, log, execution, source data) within 15 minutes; with neither, the package is partial with no diagnosis. A result is `complete` or a `false_alarm` only after a complete read; an incomplete read is `partial` and cannot be approved.
-6. **Verify (#11).** Every claim cites retrieved evidence IDs. The contract validator rejects any reference that was not retrieved. If assembly fails validation, the run is marked `failed` and no claims are reported.
-7. **Recommend (#17).** Proposed-only changes with location, risks, validation and rollback. Nothing is applied.
+4. **Match (#10).** Each playbook has generic signatures over non-alert records. A signature can require a context marker in the same record, e.g. a SQL clause must appear with a change marker such as "was". Corroborating signatures (an expiry date, a timeout setting) count only alongside a primary match, so ordinary configuration or queries never become a root cause alone. Alerts never count as causes because they report symptoms. Recovery must concern the related component and incident time. Positive counters and failure-specific markers are required. Recovery phrases preceded by negation (e.g. "not back to baseline") do not count as recovery.
+5. **Refute (#45).** After a complete read, each competing playbook (every non-leading class, or every tied class) is checked for contradicting records. Each class has a few generic, literal contradiction phrases, for example `exited 0` for a pipeline failure or `no throttling` for rate limiting. Each phrase is searched with a read-only `search` call until a class finds its first confirmed refutation, so calls count against `max_tool_calls` and appear as `ToolEvent`s and trace events. Searches never name a source, so `allowed_sources` is enforced by the tool layer; phrases whose source kinds are all disallowed are skipped. A hit refutes a hypothesis only if all of these hold: it is not flagged as instruction-like; it comes from an allowed source kind that the phrase permits; the same supporting record shares its component and has an observed time no earlier than the hit and within 15 minutes; the hit has no conflicting clock (observed after retrieval); it is not itself one of that hypothesis's supporting records; and the phrase is not negated in its clause (for example "not true that there is no throttling" does not count, while an unrelated earlier sentence does not hide it). A competing hypothesis with at least one such record is `rejected`, citing only those retrieved evidence IDs; its supporting records stay in the package as visible conflicts. Otherwise it stays `open` with a missing-evidence note: either no refuting evidence was retrieved, or the search did not complete. A refutation search stops at the tool's 50-record limit between the searched phrase and any unreturned matches; if no contradiction was confirmed, that search is incomplete. The leading class is searched last with leftover budget. If it is credibly contradicted, or its refutation search did not complete (skipped, failed, capped, limited by permitted sources or budget), the package abstains and escalates (root cause withheld, confidence at most 0.5); the hypothesis stays `open` with an uncertainty note, and a contradicted one keeps both its supporting and refuting IDs. Nothing is rejected after an incomplete read. If the tool budget runs out, a `budget` event and a missing-evidence note are recorded and unsearched classes stay `open`.
+6. **Decide (#9, #12).** One matching class gives an incident with a root cause, unless a retrieved refuting record contests it or its refutation search did not complete, in which case the package abstains. Equal matches abstain. No match with recovery markers gives a false alarm. No match otherwise gives an `unknown` class with a low-confidence location, unless the evidence names two or more dependencies, which abstains. The symptom cites records from the signal's component, or observed-effect records (metric, log, execution, source data) within 15 minutes; with neither, the package is partial with no diagnosis. A result is `complete` or a `false_alarm` only after a complete read; an incomplete read is `partial` and cannot be approved.
+7. **Verify (#11).** Every claim cites retrieved evidence IDs. Cited refuting IDs are filtered against retrieved, non-flagged evidence before a hypothesis is built, and the contract validator rejects any reference that was not retrieved. If assembly fails validation, the run is marked `failed` and no claims are reported.
+8. **Recommend (#17).** Proposed-only changes with location, risks, validation and rollback. Nothing is applied.
+
+## Limits of refutation search
+
+- Contradiction phrases are literal and generic. They are not a semantic check, so a record that phrases a contradiction differently is missed and the hypothesis stays `open`.
+- `rejected` means "contradicted by a retrieved record under these rules", not "proven false". A human reviews it. A rejected hypothesis does not change a tie into a winner; tied packages still abstain.
+- A later success (a retry, a recovery) is not treated as a contradiction; only a record observed no later than the support, within 15 minutes, qualifies.
+- Negation is checked across the current clause, which is conservative: an ambiguous earlier negation leaves the contradiction unconfirmed.
+- Each search returns at most 50 records, and a class stops searching after its first confirmed refutation. Reaching the cap without a confirmed refutation marks the search incomplete.
+- Supporting signatures are still negation-blind, so a record such as "schema unchanged" can match a class as support. The refutation phrases avoid signature tokens and a record cannot both support and refute.
+
+## Dependency radius (#44)
+
+The radius uses declared edges only. It cites every traversed edge, excludes unrelated cycles, and reports incomplete reads or missing edges as limits.
 
 ## Confidence
 
@@ -22,7 +36,7 @@ Diagnosed causes start at 0.5 plus 0.1 per matching record, capped at 0.9. A com
 
 ## Durable state and export (#13, #18, #19)
 
-The API stores incidents, runs, revisions, reviews and idempotency keys in a local SQLite file (`CAUSIVERN_DB_PATH`, default `data/causivern.sqlite3`, git-ignored). A restart reloads all of it. Each run is one JSON document, written in one transaction. Single process only.
+The API stores incidents, runs, revisions, reviews and idempotency keys in a local SQLite file (`CAUSIVERN_DB_PATH`, default `data/causivern.sqlite3`, git-ignored). A restart reloads all of it. The input bundle is sanitized before writing, including nested credential fields and sensitive identifiers. Each run is one JSON document, written in one transaction before the in-memory result is published. The database file is owner-only. Single process only.
 
 `GET /runs/{id}/package.md` renders the approval package as Markdown from the same validated package as the JSON. Free text is escaped, so retrieved or submitted content cannot add markup.
 
@@ -34,6 +48,9 @@ The API stores incidents, runs, revisions, reviews and idempotency keys in a loc
 
 - Model-backed hypothesis generation and LLM-assisted playbooks.
 - LangGraph state graph and NetworkX graph (the stdlib is used instead; cycles are reported).
-- Clock-conflict handling in the timeline and a dependency schema beyond declared `depends_on`.
+- Dependency inference beyond declared `depends_on`.
 - Multi-user authorization, a shared store for multiple workers and a live run queue (#13).
 - Live benchmark mode and latency or usage reporting against real models.
+- Re-ranking after a rejection (a tie with one rejected candidate still abstains), semantic or model-assisted contradiction detection, and per-playbook tunable refutation phrases or windows.
+
+All HTTP write bodies are capped before JSON parsing. Review feedback containing detectable secrets is rejected, and event polling includes retained revisions. Bundle conflict fingerprints preserve decimal precision.

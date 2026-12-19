@@ -25,6 +25,9 @@
     "DependencyEdge": {
       "$ref": "#/$defs/DependencyEdge"
     },
+    "BlastRadius": {
+      "$ref": "#/$defs/BlastRadius"
+    },
     "CausalLink": {
       "$ref": "#/$defs/CausalLink"
     },
@@ -132,6 +135,17 @@
           "title": "Dependencies",
           "type": "array"
         },
+        "blast_radius": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlastRadius"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "diagnosis": {
           "anyOf": [
             {
@@ -195,6 +209,61 @@
         "completion"
       ],
       "title": "ApprovalPackage",
+      "type": "object"
+    },
+    "BlastRadius": {
+      "additionalProperties": false,
+      "properties": {
+        "origin": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Origin",
+          "type": "string"
+        },
+        "upstream": {
+          "default": [],
+          "items": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Upstream",
+          "type": "array"
+        },
+        "downstream": {
+          "default": [],
+          "items": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Downstream",
+          "type": "array"
+        },
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "limits": {
+          "default": [],
+          "items": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Limits",
+          "type": "array"
+        }
+      },
+      "required": [
+        "origin"
+      ],
+      "title": "BlastRadius",
       "type": "object"
     },
     "CausalLink": {

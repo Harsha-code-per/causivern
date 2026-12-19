@@ -14,13 +14,16 @@ yet and is tracked in #13.
 import hmac
 import json
 import os
+import sqlite3
 import threading
 from datetime import UTC, datetime
+from decimal import Decimal
 from hashlib import sha256
 from pathlib import Path
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 
+import simplejson
 from causivern_agent.investigation import InvestigationResult, investigate
 from causivern_agent.redaction import redact
 from causivern_agent.render import render_markdown
@@ -37,12 +40,68 @@ from causivern_contracts.models import (
     StartRunRequest,
 )
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
-from fastapi.responses import PlainTextResponse
 
-from .storage import Storage, encode_run
+from .storage import Storage, decode_run, encode_run
 
 DEFAULT_DB_PATH = Path("data/causivern.sqlite3")
 _ACTOR = "api-user"
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, PlainTextResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+
+class RequestSizeLimit:
+    """Bound all HTTP request bodies before framework decoding."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] not in ("POST", "PUT", "PATCH"):
+            await self.app(scope, receive, send)
+            return
+        declared = Request(scope).headers.get("content-length")
+        if declared is not None and (not declared.isdigit() or len(declared) > 10):
+            await JSONResponse({"detail": "invalid content-length"}, status_code=400)(
+                scope, receive, send
+            )
+            return
+        if declared is not None and int(declared) > MAX_BUNDLE_BYTES:
+            await JSONResponse(
+                {"detail": "request exceeds the size limit"}, status_code=413
+            )(scope, receive, send)
+            return
+        chunks: list[bytes] = []
+        received = 0
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            received += len(chunk)
+            if received > MAX_BUNDLE_BYTES:
+                await JSONResponse(
+                    {"detail": "request exceeds the size limit"}, status_code=413
+                )(scope, receive, send)
+                return
+            chunks.append(chunk)
+            if not message.get("more_body", False):
+                break
+        pending = True
+
+        async def replay():
+            nonlocal pending
+            if pending:
+                pending = False
+                return {
+                    "type": "http.request",
+                    "body": b"".join(chunks),
+                    "more_body": False,
+                }
+            return await receive()
+
+        await self.app(scope, replay, send)
+
 
 app = FastAPI(
     title="Causivern",
@@ -51,6 +110,14 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None,
 )
+
+app.add_middleware(RequestSizeLimit)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+    # Framework validation details can include submitted credentials or evidence.
+    return JSONResponse({"detail": "invalid request"}, status_code=422)
 
 
 def _now() -> datetime:
@@ -71,17 +138,20 @@ class _Service:
 
 
 _service: _Service | None = None
+_service_lock = threading.Lock()
 
 
 def _svc() -> _Service:
     """The service for the configured database. A changed path reloads from that file."""
     global _service
     path = Path(os.environ.get("CAUSIVERN_DB_PATH") or DEFAULT_DB_PATH)
-    if _service is None or _service.path != path:
-        if _service is not None:
-            _service.storage.close()
-        _service = _Service(path)
-    return _service
+    with _service_lock:
+        if _service is None or _service.path != path:
+            replacement = _Service(path)
+            if _service is not None:
+                _service.storage.close()
+            _service = replacement
+        return _service
 
 
 def require_token(authorization: Annotated[str | None, Header()] = None) -> str:
@@ -139,10 +209,61 @@ def _revision_or_404(record: RunRecord, revision: int | None) -> InvestigationRe
 
 def _canonical_digest(body: bytes) -> str:
     """Digest of the parsed bundle, so equivalent JSON (whitespace, key order) matches."""
-    canonical = json.dumps(
-        json.loads(body), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    canonical = simplejson.dumps(
+        json.loads(body, parse_float=Decimal),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
     )
     return sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _safe_identifier(value: str) -> str:
+    safe = redact(value)
+    return value if safe == value else "redacted-" + sha256(value.encode()).hexdigest()
+
+
+def _sanitize_content(value: Any) -> Any:
+    if isinstance(value, str):
+        return redact(value)
+    if isinstance(value, list):
+        return [_sanitize_content(item) for item in value]
+    if isinstance(value, dict):
+        result = {}
+        for key, item in value.items():
+            # A credential field may contain an object, number or string. Mask the
+            # full value before traversing it, and sanitize untrusted field names.
+            safe_key = _safe_identifier(key)
+            if redact(key + "=maskprobe") != key + "=maskprobe":
+                result[safe_key] = "[REDACTED]"
+            else:
+                result[safe_key] = _sanitize_content(item)
+        return result
+    return value
+
+
+def _sanitized_bundle(body: bytes) -> bytes:
+    data = json.loads(body, parse_float=Decimal)
+    data["bundle_id"] = _safe_identifier(data["bundle_id"])
+    for signal in data["signals"]:
+        signal["source_id"] = _safe_identifier(signal["source_id"])
+        signal["component"] = _safe_identifier(signal["component"])
+        signal["summary"] = redact(signal["summary"])
+    for record in data.get("records", []):
+        record["source_id"] = _safe_identifier(record["source_id"])
+        record["component"] = _safe_identifier(record["component"])
+        if record.get("source_locator") is not None:
+            record["source_locator"] = _safe_identifier(record["source_locator"])
+        record["content"] = _sanitize_content(record["content"])
+    return simplejson.dumps(
+        data, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode()
+
+
+@app.exception_handler(sqlite3.Error)
+@app.exception_handler(OSError)
+async def storage_failure(_: Request, exc: Exception) -> JSONResponse:
+    return JSONResponse({"detail": "local storage unavailable"}, status_code=503)
 
 
 @app.get("/health")
@@ -157,23 +278,11 @@ def openapi_schema(_: Auth) -> dict[str, Any]:
 
 @app.post("/incidents", status_code=201, response_model=Incident)
 async def create_incident(request: Request, response: Response, _: Auth) -> Incident:
-    declared = request.headers.get("content-length")
-    if declared is not None:
-        if not declared.isdigit():
-            raise HTTPException(400, "invalid content-length")
-        if int(declared) > MAX_BUNDLE_BYTES:
-            raise HTTPException(413, "bundle exceeds the size limit")
-    # Stream and count bytes so an absent or chunked length cannot buffer past the cap.
-    chunks: list[bytes] = []
-    received = 0
-    async for chunk in request.stream():
-        received += len(chunk)
-        if received > MAX_BUNDLE_BYTES:
-            raise HTTPException(413, "bundle exceeds the size limit")
-        chunks.append(chunk)
-    body = b"".join(chunks)
+    body = await request.body()
     try:
-        adapter = BundleAdapter.from_json(body)
+        BundleAdapter.from_json(body)
+        safe_bundle = _sanitized_bundle(body)
+        adapter = BundleAdapter.from_json(safe_bundle)
     except BundleError as exc:
         raise HTTPException(422, str(exc)) from None
     incident = adapter.project_incident(redact)
@@ -186,7 +295,9 @@ async def create_incident(request: Request, response: Response, _: Auth) -> Inci
                 raise HTTPException(409, "bundle id was reused with different contents")
             response.status_code = 200
             return stored[2]
-        svc.storage.put_incident(incident.id, digest, body, incident.model_dump_json())
+        svc.storage.put_incident(
+            incident.id, digest, safe_bundle, incident.model_dump_json()
+        )
         svc.incidents[incident.id] = (digest, adapter, incident)
     return incident
 
@@ -216,10 +327,10 @@ def start_run(
         record = RunRecord(
             result=investigate(stored[1], redact, run_id=run_id, clock=_now)
         )
-        svc.store.add(record)
         svc.storage.commit_run(
             run_id, incident_id, encode_run(record), start_key=body.idempotency_key
         )
+        svc.store.add(record)
     return record.run()
 
 
@@ -261,7 +372,12 @@ def get_events(
     after: Annotated[int, Query(ge=0)] = 0,
 ) -> list[RunEvent]:
     record = _run_or_404(run_id)
-    return [event for event in record.result.trace.events if event.sequence > after]
+    return [
+        event
+        for result in (*record.history, record.result)
+        for event in result.trace.events
+        if event.sequence > after
+    ]
 
 
 @app.post("/runs/{run_id}/review", status_code=201, response_model=ReviewRecord)
@@ -284,14 +400,18 @@ def review_run(run_id: UUID, body: ReviewRequest, actor: Auth) -> ReviewRecord:
         )
 
     try:
-        # Shares the write lock with start_run, so the active-run check and a
-        # re-investigation cannot interleave and leave two runs awaiting review.
         with svc.lock:
-            incident_id = svc.store.get(run_id).result.package.run.incident_id
-            review = svc.store.decide(run_id, body, actor, _now(), rerun)
+            if body.feedback is not None and redact(body.feedback) != body.feedback:
+                raise HTTPException(422, "remove sensitive data from review feedback")
+            current = svc.store.get(run_id)
+            staged = ReviewStore()
+            staged.add(decode_run(encode_run(current)))
+            review = staged.decide(run_id, body, actor, _now(), rerun)
+            updated = staged.get(run_id)
             svc.storage.commit_run(
-                run_id, incident_id, encode_run(svc.store.get(run_id))
+                run_id, current.result.package.run.incident_id, encode_run(updated)
             )
+            svc.store.add(updated)
             return review
     except ReviewError as exc:
         raise HTTPException(exc.status, exc.message) from None

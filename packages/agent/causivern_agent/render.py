@@ -5,6 +5,9 @@ retrieved or submitted data, so text is escaped before it is written into Markdo
 Nothing here adds a claim: the renderer only reads the package.
 """
 
+from collections.abc import Sequence
+from uuid import UUID
+
 from causivern_contracts.models import ApprovalPackage
 
 # Characters that start Markdown structure or inline markup. Hyphens and dots stay
@@ -31,6 +34,12 @@ def _list(
     return [f"- {_text(item)}" for item in items]
 
 
+def _citations(ids: Sequence[UUID]) -> str:
+    return (
+        ", ".join(f"[{value}](#evidence-{value})" for value in ids) or "None recorded"
+    )
+
+
 def render_markdown(package: ApprovalPackage) -> str:
     run = package.run
     classification = package.classification
@@ -51,6 +60,7 @@ def render_markdown(package: ApprovalPackage) -> str:
             f"- Failure class: {_ident(classification.failure_class)}",
             f"- Severity: {_ident(classification.severity)}",
             f"- First affected component: {_text(classification.first_affected_component)}",
+            f"- Classification evidence: {_citations(classification.evidence_ids)}",
         ]
     if diagnosis is not None and diagnosis.root_cause is not None:
         lines.append(
@@ -63,12 +73,36 @@ def render_markdown(package: ApprovalPackage) -> str:
         lines.append("No diagnosis was made. See missing evidence below.")
     else:
         lines += [
-            f"- Symptom: {_text(diagnosis.symptom.statement)}",
+            f"- Symptom: {_text(diagnosis.symptom.statement)} ({_citations(diagnosis.symptom.evidence_ids)})",
             f"- Root cause: {_text(diagnosis.root_cause.statement) if diagnosis.root_cause else 'not determined'}",
             f"- Confidence rationale: {_text(diagnosis.confidence_rationale)}",
         ]
-        if diagnosis.causal_chain:
-            lines.append(f"- Causal links: {len(diagnosis.causal_chain)}")
+        if diagnosis.root_cause:
+            lines.append(
+                f"- Root cause evidence: {_citations(diagnosis.root_cause.evidence_ids)}"
+            )
+        for link in diagnosis.causal_chain:
+            lines.append(
+                f"- Causal link {link.cause_claim_id} → {link.effect_claim_id}: {_citations(link.evidence_ids)}"
+            )
+    if package.blast_radius:
+        radius = package.blast_radius
+        lines += [
+            "",
+            "## Dependency radius",
+            f"- Origin: {_text(radius.origin)}",
+            f"- Upstream: {_text(', '.join(radius.upstream))}",
+            f"- Downstream: {_text(', '.join(radius.downstream))}",
+            f"- Evidence: {_citations(radius.evidence_ids)}",
+            *_list(radius.limits),
+        ]
+    lines += ["", "## Hypotheses"]
+    for hypothesis in package.hypotheses:
+        lines += [
+            f"- {_text(hypothesis.statement)} ({_text(hypothesis.status)})",
+            f"  - Supporting: {_citations(hypothesis.supporting_evidence_ids)}",
+            f"  - Refuting: {_citations(hypothesis.refuting_evidence_ids)}",
+        ]
     lines += ["", "## Recommendations", ""]
     if not package.recommendations:
         lines.append("No change is proposed. Nothing in this package is applied.")
@@ -77,6 +111,7 @@ def render_markdown(package: ApprovalPackage) -> str:
             f"### {_ident(rec.action)} at {_text(rec.location or 'unspecified location')}",
             "",
             _text(rec.description),
+            f"Evidence: {_citations(rec.evidence_ids)}",
             "",
             "Risks:",
             *_list(rec.risks),
@@ -97,20 +132,24 @@ def render_markdown(package: ApprovalPackage) -> str:
     if not package.evidence:
         lines.append("No evidence was retrieved.")
     for item in package.evidence:
-        lines.append(
-            f"- {_ident(item.id)} · {_ident(item.source.value)} · "
-            f"{_text(item.component)} · digest {_ident(item.sha256[:12])}"
-        )
-    usage = package.usage[0] if package.usage else None
-    lines += ["", "## Usage", ""]
-    if usage is None:
-        lines.append("No usage was recorded.")
-    else:
         lines += [
-            f"- Provider: {_ident(usage.provider)} · model {_ident(usage.model)}",
-            f"- Prompt version: {_ident(usage.prompt_version)}",
-            f"- Model calls: {usage.model_calls} · tool calls: {usage.tool_calls}",
-            f"- Elapsed: {usage.elapsed_ms} ms",
+            f"### Evidence {item.id}",
+            f"- {_ident(item.source.value)} · {_text(item.component)} · digest {_ident(item.sha256)}",
+            f"- Content: {_text(item.redacted_content)}",
+        ]
+    lines += [
+        "",
+        "## Usage",
+        "",
+        f"- Total model calls: {run.model_calls}",
+        f"- Total tool calls: {run.tool_calls}",
+    ]
+    for usage in package.usage:
+        lines += [
+            f"- Provider: {_text(usage.provider)} · model {_text(usage.model)}",
+            f"  - Prompt version: {_text(usage.prompt_version)}",
+            f"  - Model calls: {usage.model_calls} · tool calls: {usage.tool_calls}",
+            f"  - Elapsed: {usage.elapsed_ms} ms",
         ]
     lines.append("")
     return "\n".join(lines)
