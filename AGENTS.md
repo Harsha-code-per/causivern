@@ -28,7 +28,7 @@ Report every discovered defect, failed check, merge conflict or unresolved depen
 
 ### Issue completion after merge
 
-After each merged PR, the owner or authorized agent checks every linked issue against its acceptance criteria. Update verified checklist items, link the merged PR and actual verification, and record remaining work and dependencies. Close an issue only when its full acceptance criteria are satisfied and verified. Use `Refs #issue` for partial implementation and `Closes #issue` only for fully verified completion. For a blocked or rejected PR, record the issue status and blocking dependency without marking unverified work complete.
+After each merged PR, the owner or authorized agent checks every linked issue against its acceptance criteria. Update verified checklist items, link the merged PR and actual verification, and record remaining work and dependencies. Close an issue only when its full acceptance criteria are satisfied and verified. Use `Refs #issue` in PRs so issues remain open until the owner confirms completion after merge. Coordinate issue updates through the owner, reconcile one linked issue at a time, and reread its latest checklist before editing to preserve other verified progress. For a blocked or rejected PR, record the issue status and blocking dependency without marking unverified work complete.
 
 ### Automated review feedback
 
