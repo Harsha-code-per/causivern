@@ -6,3 +6,10 @@
 **/__pycache__
 artifacts
 data/private
+
+# Incident data, keys and local database files must not enter build context
+data/
+**/*.sqlite*
+**/*.db*
+**/*.key
+**/*.pem

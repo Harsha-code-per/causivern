@@ -147,6 +147,7 @@ def test_blast_radius_must_cite_declared_dependency_edges(
     package: ApprovalPackage,
 ) -> None:
     data = package.model_dump(mode="json")
+    data["classification"]["first_affected_component"] = "scheduler"
     data["blast_radius"] = {
         "origin": "scheduler",
         "evidence_ids": [data["evidence"][0]["id"]],

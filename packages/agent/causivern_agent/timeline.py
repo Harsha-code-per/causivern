@@ -6,7 +6,6 @@ Dependencies come only from records that declare them as JSON
 """
 
 import json
-from collections import deque
 from collections.abc import Sequence
 from uuid import NAMESPACE_URL, UUID, uuid5
 
@@ -15,6 +14,7 @@ from causivern_contracts.models import (
     DependencyEdge,
     Evidence,
     TimelineEvent,
+    dependency_reachability,
 )
 from pydantic import ValidationError
 
@@ -89,6 +89,8 @@ def build_blast_radius(
     origin: str,
     edges: Sequence[DependencyEdge],
     cycles: Sequence[str] | None = None,
+    *,
+    complete_read: bool = True,
 ) -> BlastRadius:
     """Walk declared depends_on edges around the first affected component.
 
@@ -97,54 +99,30 @@ def build_blast_radius(
     traversed edge. Cycles and an origin with no declared edges are limits.
     The traversal is iterative, so deep chains cannot hit recursion limits.
     """
-    upstream_edges: dict[str, list[tuple[str, tuple[UUID, ...]]]] = {}
-    downstream_edges: dict[str, list[tuple[str, tuple[UUID, ...]]]] = {}
-    connected: set[str] = set()
-    for edge in edges:
-        upstream_edges.setdefault(edge.downstream, []).append(
-            (edge.upstream, edge.evidence_ids)
-        )
-        downstream_edges.setdefault(edge.upstream, []).append(
-            (edge.downstream, edge.evidence_ids)
-        )
-        connected.update((edge.upstream, edge.downstream))
-
-    def walk(
-        adjacency: dict[str, list[tuple[str, tuple[UUID, ...]]]],
-    ) -> tuple[list[str], list[UUID]]:
-        seen = {origin}
-        found: list[str] = []
-        cited: list[UUID] = []
-        queue: deque[str] = deque([origin])
-        while queue:
-            current = queue.popleft()
-            for neighbor, evidence_ids in sorted(
-                adjacency.get(current, ()), key=lambda pair: pair[0]
-            ):
-                for evidence_id in evidence_ids:
-                    if evidence_id not in cited:
-                        cited.append(evidence_id)
-                if neighbor not in seen:
-                    seen.add(neighbor)
-                    found.append(neighbor)
-                    queue.append(neighbor)
-        return found, cited
-
-    upstream, upstream_ids = walk(upstream_edges)
-    downstream, downstream_ids = walk(downstream_edges)
-    evidence_ids = tuple(dict.fromkeys((*upstream_ids, *downstream_ids)))
-    cycle_notes = tuple(cycles) if cycles is not None else find_cycles(edges)
-    limits = [f"Cycles limit blast-radius traversal: {cycle}" for cycle in cycle_notes]
-    if origin not in connected:
+    upstream, downstream, cited = dependency_reachability(origin, edges)
+    reachable = {origin, *upstream, *downstream}
+    relevant_edges = tuple(
+        edge
+        for edge in edges
+        if edge.upstream in reachable and edge.downstream in reachable
+    )
+    limits = [
+        f"Cycles limit blast-radius traversal: {cycle}"[:16384]
+        for cycle in find_cycles(relevant_edges)
+    ]
+    if not upstream and not downstream:
         limits.append(
-            f"No declared dependency edges connect to {origin}; "
-            f"blast radius is limited to {origin}"
+            f"No declared dependency edges connect to {origin}; additional dependencies may exist"
+        )
+    if not complete_read:
+        limits.append(
+            "Dependency evidence is incomplete; additional components may exist"
         )
     return BlastRadius(
         origin=origin,
         upstream=tuple(sorted(upstream)),
         downstream=tuple(sorted(downstream)),
-        evidence_ids=evidence_ids,
+        evidence_ids=tuple(sorted(cited, key=str)),
         limits=tuple(limits),
     )
 
@@ -171,7 +149,15 @@ def find_cycles(edges: Sequence[DependencyEdge]) -> tuple[str, ...]:
                 done.add(node)
             elif nxt in on_path:
                 cycle = path[path.index(nxt) :] + [nxt]
-                notes.append("dependency cycle: " + " -> ".join(cycle))
+                notes.append(
+                    "dependency cycle: "
+                    + " -> ".join(cycle[:20])
+                    + (
+                        f" -> … ({len(cycle) - 20} more nodes)"
+                        if len(cycle) > 20
+                        else ""
+                    )
+                )
             elif nxt not in done:
                 path.append(nxt)
                 on_path.add(nxt)

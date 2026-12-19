@@ -194,6 +194,38 @@ class DependencyEdge(Contract):
     evidence_ids: EvidenceRefs
 
 
+def dependency_reachability(
+    origin: str, edges: Sequence[DependencyEdge]
+) -> tuple[set[str], set[str], set[UUID]]:
+    """Return reachable ancestors, descendants and their traversed citations."""
+
+    def walk(reverse: bool) -> tuple[set[str], set[UUID]]:
+        adjacency: dict[str, list[tuple[str, tuple[UUID, ...]]]] = {}
+        for edge in edges:
+            if edge.relation != "depends_on":
+                continue
+            start, end = (
+                (edge.downstream, edge.upstream)
+                if reverse
+                else (edge.upstream, edge.downstream)
+            )
+            adjacency.setdefault(start, []).append((end, edge.evidence_ids))
+        seen = {origin}
+        pending = [origin]
+        cited: set[UUID] = set()
+        while pending:
+            for neighbor, ids in adjacency.get(pending.pop(), []):
+                cited.update(ids)
+                if neighbor not in seen:
+                    seen.add(neighbor)
+                    pending.append(neighbor)
+        return seen - {origin}, cited
+
+    upstream, upstream_ids = walk(True)
+    downstream, downstream_ids = walk(False)
+    return upstream, downstream, upstream_ids | downstream_ids
+
+
 class BlastRadius(Contract):
     origin: Identifier
     upstream: tuple[Identifier, ...] = ()
@@ -510,11 +542,21 @@ class ApprovalPackage(Contract):
                 evidence_ids,
                 "blast radius evidence",
             )
-            edge_evidence = {
-                item for edge in self.dependencies for item in edge.evidence_ids
-            }
-            if not set(self.blast_radius.evidence_ids) <= edge_evidence:
-                raise ValueError("blast radius must cite declared dependency edges")
+            radius = self.blast_radius
+            if (
+                self.classification
+                and self.classification.first_affected_component != radius.origin
+            ):
+                raise ValueError("blast radius origin must match classification")
+            upstream, downstream, cited = dependency_reachability(
+                radius.origin, self.dependencies
+            )
+            if (
+                set(radius.upstream) != upstream
+                or set(radius.downstream) != downstream
+                or set(radius.evidence_ids) != cited
+            ):
+                raise ValueError("blast radius must match declared dependency edges")
         if self.diagnosis:
             diagnosis = self.diagnosis
             claims = (diagnosis.symptom, *diagnosis.causal_claims)

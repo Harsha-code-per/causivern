@@ -82,8 +82,8 @@ class _ImpactInput(_Input):
 
 class _SlaInput(_Input):
     name: Identifier = Field(repr=False)
-    target_minutes: Annotated[int, Field(gt=0, le=MAX_SLA_MINUTES)]
-    elapsed_minutes: Annotated[int, Field(ge=0)]
+    target_minutes: Annotated[int, Field(gt=0, le=MAX_SLA_MINUTES, strict=True)]
+    elapsed_minutes: Annotated[int, Field(ge=0, strict=True, le=MAX_SLA_MINUTES)]
 
 
 class _BundleInput(_Input):

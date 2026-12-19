@@ -130,7 +130,12 @@ async def discover_models(
                         if isinstance(top, dict)
                         else None
                     )
-                if not isinstance(name, str) or not name or len(name) > 512:
+                if (
+                    not isinstance(name, str)
+                    or not name
+                    or len(name) > 512
+                    or credential in name
+                ):
                     continue
                 flags = row.get("supported_parameters")
                 result.append(
@@ -143,7 +148,9 @@ async def discover_models(
                         else None,
                         zero_list_price=_zero_price(row),
                         supported_parameters=tuple(
-                            value for value in flags if isinstance(value, str)
+                            value
+                            for value in flags
+                            if isinstance(value, str) and credential not in value
                         )
                         if isinstance(flags, list)
                         else (),

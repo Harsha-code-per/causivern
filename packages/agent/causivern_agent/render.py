@@ -1,0 +1,183 @@
+"""Human-readable approval package (#18). Rendered from the same validated package as JSON.
+
+The output is one summary screen followed by detail sections. Every value comes from
+retrieved or submitted data, so text is escaped before it is written into Markdown.
+Nothing here adds a claim: the renderer only reads the package.
+"""
+
+from collections.abc import Sequence
+from string import punctuation
+from uuid import UUID
+
+from causivern_contracts.models import ApprovalPackage
+
+# Characters that start Markdown structure or inline markup. Hyphens and dots stay
+# readable; they cannot open a list or link on their own inside a sentence.
+_MARKDOWN_SPECIAL = set(punctuation)
+
+
+def _text(value: object) -> str:
+    """One line of free text, escaped so retrieved or submitted content cannot add markup."""
+    flat = (
+        " ".join(str(value).split())
+        .replace("://", ":\u200b//")
+        .replace("www.", "www.\u200b")
+    )
+    return "".join(f"\\{char}" if char in _MARKDOWN_SPECIAL else char for char in flat)
+
+
+def _ident(value: object) -> str:
+    """An identifier or enumeration from the validated contract. Printed as written."""
+    return " ".join(str(value).split())
+
+
+def _list(
+    items: tuple[object, ...] | list[object], empty: str = "None recorded."
+) -> list[str]:
+    if not items:
+        return [empty]
+    return [f"- {_text(item)}" for item in items]
+
+
+def _citations(ids: Sequence[UUID]) -> str:
+    return (
+        ", ".join(f"[{value}](#evidence-{value})" for value in ids) or "None recorded"
+    )
+
+
+def render_markdown(package: ApprovalPackage) -> str:
+    run = package.run
+    classification = package.classification
+    diagnosis = package.diagnosis
+    lines: list[str] = [
+        f"# Approval package for run {_ident(run.id)}",
+        "",
+        "## Summary",
+        "",
+        f"- Incident: {_ident(package.incident.id)}",
+        f"- Revision: {run.revision}",
+        f"- Run state: {_ident(run.state)}",
+        f"- Completion: {_ident(package.completion)}",
+    ]
+    if classification is not None:
+        lines += [
+            f"- Outcome: {_ident(classification.outcome)}",
+            f"- Failure class: {_ident(classification.failure_class)}",
+            f"- Severity: {_ident(classification.severity)}",
+            f"- First affected component: {_text(classification.first_affected_component)}",
+            f"- Classification evidence: {_citations(classification.evidence_ids)}",
+            f"- Rationale: {_text(classification.rationale)}",
+            f"- Business impact: {_text(classification.business_impact or 'unknown')}",
+        ]
+    if diagnosis is not None and diagnosis.root_cause is not None:
+        lines.append(
+            f"- Root cause location: {_text(diagnosis.root_cause_location or 'unknown')}"
+        )
+    if diagnosis is not None:
+        lines.append(f"- Confidence: {diagnosis.confidence:.2f}")
+    lines += ["", "## Diagnosis", ""]
+    if diagnosis is None:
+        lines.append("No diagnosis was made. See missing evidence below.")
+    else:
+        lines += [
+            f"- Symptom: {_text(diagnosis.symptom.statement)} ({_citations(diagnosis.symptom.evidence_ids)})",
+            f"- Root cause: {_text(diagnosis.root_cause.statement) if diagnosis.root_cause else 'not determined'}",
+            f"- Confidence rationale: {_text(diagnosis.confidence_rationale)}",
+        ]
+        if diagnosis.root_cause:
+            lines.append(
+                f"- Root cause evidence: {_citations(diagnosis.root_cause.evidence_ids)}"
+            )
+        for claim in diagnosis.causal_claims:
+            lines.append(
+                f"- Causal claim: {_text(claim.statement)} ({_citations(claim.evidence_ids)})"
+            )
+        for link in diagnosis.causal_chain:
+            lines.append(
+                f"- Causal link {link.cause_claim_id} → {link.effect_claim_id}: {_citations(link.evidence_ids)}"
+            )
+    if package.blast_radius:
+        radius = package.blast_radius
+        lines += [
+            "",
+            "## Dependency radius",
+            f"- Origin: {_text(radius.origin)}",
+            f"- Upstream: {_text(', '.join(radius.upstream))}",
+            f"- Downstream: {_text(', '.join(radius.downstream))}",
+            f"- Evidence: {_citations(radius.evidence_ids)}",
+            *_list(radius.limits),
+        ]
+    lines += ["", "## Hypotheses"]
+    for hypothesis in package.hypotheses:
+        lines += [
+            f"- {_text(hypothesis.statement)} ({_text(hypothesis.status)})",
+            f"  - Supporting: {_citations(hypothesis.supporting_evidence_ids)}",
+            f"  - Refuting: {_citations(hypothesis.refuting_evidence_ids)}",
+        ]
+    lines += ["", "## Recommendations", ""]
+    if not package.recommendations:
+        lines.append("No change is proposed. Nothing in this package is applied.")
+    for rec in package.recommendations:
+        lines += [
+            f"### {_ident(rec.action)} at {_text(rec.location or 'unspecified location')}",
+            "",
+            _text(rec.description),
+            f"Evidence: {_citations(rec.evidence_ids)}",
+            f"Impacted components: {_text(', '.join(rec.impacted_components))}",
+            f"Proposed patch: {_text(rec.proposed_patch or 'none')}",
+            "",
+            "Risks:",
+            *_list(rec.risks),
+            "",
+            "Validation:",
+            *_list(rec.validation),
+            "",
+            "Rollback:",
+            *_list(rec.rollback),
+            "",
+        ]
+    lines += ["", "## Timeline"]
+    for event in package.timeline:
+        lines.append(
+            f"- {event.occurred_at.isoformat()} · {_text(event.component)} · {_text(event.description)} ({_citations(event.evidence_ids)})"
+        )
+    lines += ["", "## Declared dependencies"]
+    for edge in package.dependencies:
+        lines.append(
+            f"- {_text(edge.downstream)} {_text(edge.relation)} {_text(edge.upstream)} ({_citations(edge.evidence_ids)})"
+        )
+    lines += ["", "## Tool events"]
+    for tool_event in package.tool_events:
+        lines.append(
+            f"- {tool_event.id} · {_text(tool_event.tool)} · {_text(tool_event.status)} · {_citations(tool_event.evidence_ids)}"
+        )
+    lines += [
+        "## Missing evidence",
+        "",
+        *_list(package.missing_evidence, "None recorded."),
+    ]
+    lines += ["", "## Evidence index", ""]
+    if not package.evidence:
+        lines.append("No evidence was retrieved.")
+    for item in package.evidence:
+        lines += [
+            f"### Evidence {item.id}",
+            f"- {_ident(item.source.value)} · {_text(item.component)} · digest {_ident(item.sha256)}",
+            f"- Content: {_text(item.redacted_content)}",
+        ]
+    lines += [
+        "",
+        "## Usage",
+        "",
+        f"- Total model calls: {run.model_calls}",
+        f"- Total tool calls: {run.tool_calls}",
+    ]
+    for usage in package.usage:
+        lines += [
+            f"- Provider: {_text(usage.provider)} · model {_text(usage.model)}",
+            f"  - Prompt version: {_text(usage.prompt_version)}",
+            f"  - Model calls: {usage.model_calls} · tool calls: {usage.tool_calls}",
+            f"  - Elapsed: {usage.elapsed_ms} ms",
+        ]
+    lines.append("")
+    return "\n".join(lines)

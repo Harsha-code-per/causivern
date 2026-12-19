@@ -79,8 +79,8 @@ def assess_severity(outcome: str, inputs: SeverityInputs) -> SeverityAssessment:
     if outcome == "false_alarm":
         return SeverityAssessment(
             severity=Severity.LOW,
-            business_impact=None,
-            sla_impact=None,
+            business_impact=inputs.impact_summary,
+            sla_impact=_sla_impact(inputs)[0],
             rationale="False alarms are low severity and do not require impact data.",
         )
 
