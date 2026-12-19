@@ -5,6 +5,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from causivern_agent.redaction import redact
 
+# A bare PEM header with no key material. Built from parts so the test source
+# holds no complete header literal for secret scanners to flag as a key.
+PEM_HEADER = "-----BEGIN " + "RSA PRIVATE KEY-----"
+
 
 @pytest.mark.parametrize(
     "content, secret",
@@ -47,13 +51,13 @@ def test_non_secret_keys_are_left_alone() -> None:
 
 
 def test_unterminated_private_key_is_masked_to_the_end() -> None:
-    text = redact("header\n-----BEGIN RSA PRIVATE KEY-----\nMIIE-body-line\nmore")
+    text = redact("header\n" + PEM_HEADER + "\nMIIE-body-line\nmore")
     assert "MIIE-body-line" not in text
     assert "more" not in text
 
 
 def test_crafted_key_blocks_stay_fast() -> None:
-    body = "-----BEGIN RSA PRIVATE KEY-----\n" * 3000
+    body = (PEM_HEADER + "\n") * 3000
     started = datetime.now(UTC)
     redact(body)
     assert datetime.now(UTC) - started < timedelta(seconds=5)
