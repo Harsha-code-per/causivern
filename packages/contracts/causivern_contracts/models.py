@@ -194,6 +194,60 @@ class DependencyEdge(Contract):
     evidence_ids: EvidenceRefs
 
 
+def dependency_reachability(
+    origin: str, edges: Sequence[DependencyEdge]
+) -> tuple[set[str], set[str], set[UUID]]:
+    """Return reachable ancestors, descendants and their traversed citations."""
+
+    def walk(reverse: bool) -> tuple[set[str], set[UUID]]:
+        adjacency: dict[str, list[tuple[str, tuple[UUID, ...]]]] = {}
+        for edge in edges:
+            if edge.relation != "depends_on":
+                continue
+            start, end = (
+                (edge.downstream, edge.upstream)
+                if reverse
+                else (edge.upstream, edge.downstream)
+            )
+            adjacency.setdefault(start, []).append((end, edge.evidence_ids))
+        seen = {origin}
+        pending = [origin]
+        cited: set[UUID] = set()
+        while pending:
+            for neighbor, ids in adjacency.get(pending.pop(), []):
+                cited.update(ids)
+                if neighbor not in seen:
+                    seen.add(neighbor)
+                    pending.append(neighbor)
+        return seen - {origin}, cited
+
+    upstream, upstream_ids = walk(True)
+    downstream, downstream_ids = walk(False)
+    return upstream, downstream, upstream_ids | downstream_ids
+
+
+class BlastRadius(Contract):
+    origin: Identifier
+    upstream: tuple[Identifier, ...] = ()
+    downstream: tuple[Identifier, ...] = ()
+    evidence_ids: tuple[UUID, ...] = ()
+    limits: tuple[Text, ...] = ()
+
+    @model_validator(mode="after")
+    def validate_components(self) -> Self:
+        for label, values in (
+            ("upstream", self.upstream),
+            ("downstream", self.downstream),
+        ):
+            if len(set(values)) != len(values):
+                raise ValueError(f"duplicate {label} component")
+            if self.origin in values:
+                raise ValueError("blast radius cannot include its origin")
+        if len(set(self.evidence_ids)) != len(self.evidence_ids):
+            raise ValueError("duplicate blast radius evidence id")
+        return self
+
+
 class CausalLink(Contract):
     cause_claim_id: UUID
     effect_claim_id: UUID
@@ -405,6 +459,7 @@ class ApprovalPackage(Contract):
     hypotheses: tuple[Hypothesis, ...] = ()
     timeline: tuple[TimelineEvent, ...] = ()
     dependencies: tuple[DependencyEdge, ...] = ()
+    blast_radius: BlastRadius | None = None
     diagnosis: Diagnosis | None = None
     recommendations: tuple[Recommendation, ...] = ()
     tool_events: tuple[ToolEvent, ...] = ()
@@ -481,6 +536,27 @@ class ApprovalPackage(Contract):
         )
         for item in cited_items:
             require_refs(item.evidence_ids, evidence_ids, "evidence")
+        if self.blast_radius:
+            require_refs(
+                self.blast_radius.evidence_ids,
+                evidence_ids,
+                "blast radius evidence",
+            )
+            radius = self.blast_radius
+            if (
+                self.classification
+                and self.classification.first_affected_component != radius.origin
+            ):
+                raise ValueError("blast radius origin must match classification")
+            upstream, downstream, cited = dependency_reachability(
+                radius.origin, self.dependencies
+            )
+            if (
+                set(radius.upstream) != upstream
+                or set(radius.downstream) != downstream
+                or set(radius.evidence_ids) != cited
+            ):
+                raise ValueError("blast radius must match declared dependency edges")
         if self.diagnosis:
             diagnosis = self.diagnosis
             claims = (diagnosis.symptom, *diagnosis.causal_claims)

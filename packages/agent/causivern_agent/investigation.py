@@ -51,7 +51,12 @@ from .playbooks import (
     matches,
     refutations_for,
 )
-from .timeline import build_dependencies, build_timeline, clock_conflicts
+from .timeline import (
+    build_blast_radius,
+    build_dependencies,
+    build_timeline,
+    clock_conflicts,
+)
 
 PAGE_SIZE = 500
 PROVIDER = "deterministic"
@@ -390,6 +395,9 @@ def investigate(
     dependencies, cycles = build_dependencies(usable)
     for cycle in cycles:
         note("loop", cycle)
+    blast = build_blast_radius(
+        first_signal.component, dependencies, cycles, complete_read=complete_read
+    )
     note("diagnosis", decision.completion)
     for recommendation in decision.recommendations:
         note("recommendation", recommendation.description)
@@ -431,6 +439,7 @@ def investigate(
             hypotheses=decision.hypotheses,
             timeline=timeline,
             dependencies=dependencies,
+            blast_radius=blast,
             diagnosis=decision.diagnosis,
             recommendations=decision.recommendations,
             tool_events=tool_tuple,

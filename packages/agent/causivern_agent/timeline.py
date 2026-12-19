@@ -9,7 +9,13 @@ import json
 from collections.abc import Sequence
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from causivern_contracts.models import DependencyEdge, Evidence, TimelineEvent
+from causivern_contracts.models import (
+    BlastRadius,
+    DependencyEdge,
+    Evidence,
+    TimelineEvent,
+    dependency_reachability,
+)
 from pydantic import ValidationError
 
 TIMELINE_NAMESPACE: UUID = uuid5(NAMESPACE_URL, "causivern:timeline:v1")
@@ -77,6 +83,48 @@ def build_dependencies(
                 continue
             edges.append(edge)
     return tuple(edges), find_cycles(edges)
+
+
+def build_blast_radius(
+    origin: str,
+    edges: Sequence[DependencyEdge],
+    cycles: Sequence[str] | None = None,
+    *,
+    complete_read: bool = True,
+) -> BlastRadius:
+    """Walk declared depends_on edges around the first affected component.
+
+    `upstream` are components the origin depends on; `downstream` are components
+    that depend on the origin. `evidence_ids` cites the records behind every
+    traversed edge. Cycles and an origin with no declared edges are limits.
+    The traversal is iterative, so deep chains cannot hit recursion limits.
+    """
+    upstream, downstream, cited = dependency_reachability(origin, edges)
+    reachable = {origin, *upstream, *downstream}
+    relevant_edges = tuple(
+        edge
+        for edge in edges
+        if edge.upstream in reachable and edge.downstream in reachable
+    )
+    limits = [
+        f"Cycles limit blast-radius traversal: {cycle}"[:16384]
+        for cycle in find_cycles(relevant_edges)
+    ]
+    if not upstream and not downstream:
+        limits.append(
+            f"No declared dependency edges connect to {origin}; additional dependencies may exist"
+        )
+    if not complete_read:
+        limits.append(
+            "Dependency evidence is incomplete; additional components may exist"
+        )
+    return BlastRadius(
+        origin=origin,
+        upstream=tuple(sorted(upstream)),
+        downstream=tuple(sorted(downstream)),
+        evidence_ids=tuple(sorted(cited, key=str)),
+        limits=tuple(limits),
+    )
 
 
 def find_cycles(edges: Sequence[DependencyEdge]) -> tuple[str, ...]:

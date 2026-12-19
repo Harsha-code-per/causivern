@@ -15,7 +15,11 @@ from causivern_agent.investigation import (
 )
 from causivern_agent.playbooks import PLAYBOOKS
 from causivern_agent.redaction import redact
-from causivern_agent.timeline import build_dependencies, find_cycles
+from causivern_agent.timeline import (
+    build_blast_radius,
+    build_dependencies,
+    find_cycles,
+)
 from causivern_connectors.bundles import BundleAdapter, RecordQuery
 from causivern_connectors.tools import ReadOnlyEvidenceTools
 from causivern_contracts.models import (
@@ -377,6 +381,15 @@ def test_deep_dependency_chain_does_not_crash_the_run() -> None:
     )
     assert len(edges) == 1500
     assert cycles == ()
+    upstream = build_blast_radius("svc-0", edges, cycles)
+    assert len(upstream.upstream) == 1500
+    assert upstream.downstream == ()
+    assert set(upstream.evidence_ids) == {
+        evidence_id for edge in edges for evidence_id in edge.evidence_ids
+    }
+    downstream = build_blast_radius("svc-1500", edges, cycles)
+    assert len(downstream.downstream) == 1500
+    assert downstream.upstream == ()
 
 
 def test_dependency_cycle_is_reported_once() -> None:
@@ -397,6 +410,61 @@ def test_dependency_cycle_is_reported_once() -> None:
     notes = find_cycles(edges)
     assert len(notes) == 1
     assert notes[0].startswith("dependency cycle: ")
+    radius = build_blast_radius("svc-a", edges, notes)
+    assert radius.upstream == ("svc-b",)
+    assert radius.downstream == ("svc-b",)
+    assert set(radius.evidence_ids) == {
+        evidence_id for edge in edges for evidence_id in edge.evidence_ids
+    }
+    assert len(radius.limits) == 1
+    assert "cycle" in radius.limits[0].lower()
+
+
+def test_blast_radius_reports_missing_edges_as_a_limit() -> None:
+    radius = build_blast_radius("lonely-api", ())
+    assert radius.origin == "lonely-api"
+    assert radius.upstream == ()
+    assert radius.downstream == ()
+    assert radius.evidence_ids == ()
+    assert any("No declared dependency edges" in limit for limit in radius.limits)
+
+
+def test_package_blast_radius_cites_dependency_edges() -> None:
+    records = [
+        _rec(
+            "d1",
+            "configuration",
+            "orders-api",
+            json.dumps({"depends_on": ["ledger-db"]}),
+        ),
+        _rec(
+            "d2",
+            "configuration",
+            "web-ui",
+            json.dumps({"depends_on": ["orders-api"]}),
+        ),
+        _rec(
+            "d3",
+            "configuration",
+            "batch-worker",
+            json.dumps({"depends_on": ["orders-api"]}),
+        ),
+    ]
+    package = _run_bytes(_bundle_bytes(records, signal_component="orders-api")).package
+    assert package.classification is not None
+    assert package.classification.first_affected_component == "orders-api"
+    radius = package.blast_radius
+    assert radius is not None
+    assert radius.origin == "orders-api"
+    assert radius.upstream == ("ledger-db",)
+    assert radius.downstream == ("batch-worker", "web-ui")
+    edge_evidence = {
+        evidence_id
+        for edge in package.dependencies
+        for evidence_id in edge.evidence_ids
+    }
+    assert set(radius.evidence_ids) == edge_evidence
+    assert radius.limits == ()
 
 
 def test_overlong_dependency_name_is_skipped_not_fatal() -> None:

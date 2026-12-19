@@ -22,6 +22,10 @@
 - Each search returns at most 50 records, and a class stops searching after its first confirmed refutation. Reaching the cap without a confirmed refutation marks the search incomplete.
 - Supporting signatures are still negation-blind, so a record such as "schema unchanged" can match a class as support. The refutation phrases avoid signature tokens and a record cannot both support and refute.
 
+## Dependency radius (#44)
+
+The radius uses declared edges only. It cites every traversed edge, excludes unrelated cycles, and reports incomplete reads or missing edges as limits.
+
 ## Confidence
 
 Diagnosed causes start at 0.5 plus 0.1 per matching record, capped at 0.9. A competing class or recovery markers subtract 0.1 each. Fallback locations are fixed at 0.35. Abstentions are 0.3 and always list missing evidence.
