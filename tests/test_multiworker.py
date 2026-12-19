@@ -1,0 +1,216 @@
+"""Tests for multi-worker WAL storage, workspace isolation and BYOK mounting (#47)."""
+
+from __future__ import annotations
+
+import json
+import os
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from causivern_agent.byok import ByokSettingsService, EncryptedCredentialVault
+from causivern_agent.model_config import Provider
+from causivern_api.multiworker import (
+    SqliteWorkspaceStore,
+    WorkspaceAuthenticator,
+    create_scoped_app,
+)
+from fastapi.testclient import TestClient
+
+_TOKEN_A = "workspace-alpha-token-00001"
+_TOKEN_B = "workspace-bravo-token-00002"
+_HEAD_A = {"Authorization": f"Bearer {_TOKEN_A}"}
+_HEAD_B = {"Authorization": f"Bearer {_TOKEN_B}"}
+
+_BUNDLE_PATH = (
+    Path(__file__).resolve().parents[1]
+    / "evaluations"
+    / "dataset"
+    / "scenarios"
+    / "pipeline-oom.json"
+)
+
+
+def _bundle(bundle_id: str | None = None) -> bytes:
+    data = json.loads(_BUNDLE_PATH.read_text(encoding="utf-8"))
+    if bundle_id is not None:
+        data["bundle_id"] = bundle_id
+    return json.dumps(data).encode("utf-8")
+
+
+def _auth() -> WorkspaceAuthenticator:
+    return WorkspaceAuthenticator({"ws-alpha": _TOKEN_A, "ws-bravo": _TOKEN_B})
+
+
+def test_authenticator_rejects_weak_and_duplicate_tokens() -> None:
+    with pytest.raises(ValueError, match="12 ASCII"):
+        WorkspaceAuthenticator({"ws-a": "short"})
+    with pytest.raises(ValueError, match="distinct"):
+        WorkspaceAuthenticator({"ws-a": _TOKEN_A, "ws-b": _TOKEN_A})
+    with pytest.raises(ValueError, match="invalid workspace"):
+        WorkspaceAuthenticator({"../bad": _TOKEN_A})
+
+
+def test_two_workers_share_consistent_state_and_serialize_concurrency(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "mw.sqlite3"
+    worker1 = SqliteWorkspaceStore(db_path)
+    worker2 = SqliteWorkspaceStore(db_path)
+    try:
+        app1 = create_scoped_app(worker1, _auth())
+        app2 = create_scoped_app(worker2, _auth())
+        c1 = TestClient(app1)
+        c2 = TestClient(app2)
+
+        # Ingest via worker 1, immediately visible on worker 2.
+        inc_res = c1.post("/incidents", content=_bundle("mw-inc-1"), headers=_HEAD_A)
+        assert inc_res.status_code == 201
+        inc_id = inc_res.json()["id"]
+        assert [r["id"] for r in c2.get("/incidents", headers=_HEAD_A).json()] == [
+            inc_id
+        ]
+
+        # Concurrent duplicate start requests with the same idempotency key yield one run.
+        idem_key = str(uuid4())
+
+        def start_on(client: TestClient) -> tuple[int, str]:
+            res = client.post(
+                f"/incidents/{inc_id}/runs",
+                json={"idempotency_key": idem_key},
+                headers=_HEAD_A,
+            )
+            return res.status_code, res.json()["id"]
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f1 = pool.submit(start_on, c1)
+            f2 = pool.submit(start_on, c2)
+            r1, r2 = f1.result(), f2.result()
+        assert sorted([r1[0], r2[0]]) in ([200, 202], [202, 202])
+        assert r1[1] == r2[1]
+        run_id = r1[1]
+
+        # Concurrent distinct review decisions: exactly one wins, the other gets 409.
+        def review_on(client: TestClient, decision: str) -> int:
+            res = client.post(
+                f"/runs/{run_id}/review",
+                json={
+                    "revision": 1,
+                    "idempotency_key": str(uuid4()),
+                    "decision": decision,
+                },
+                headers=_HEAD_A,
+            )
+            return res.status_code
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            rf1 = pool.submit(review_on, c1, "approve")
+            rf2 = pool.submit(review_on, c2, "reject")
+            statuses = sorted([rf1.result(), rf2.result()])
+        assert statuses == [201, 409]
+    finally:
+        worker1.close()
+        worker2.close()
+
+
+def test_cross_account_isolation_blocks_every_route(tmp_path: Path) -> None:
+    store = SqliteWorkspaceStore(tmp_path / "iso.sqlite3")
+    try:
+        client = TestClient(create_scoped_app(store, _auth()))
+        inc_res = client.post(
+            "/incidents", content=_bundle("ws-alpha-only"), headers=_HEAD_A
+        )
+        assert inc_res.status_code == 201
+        inc_id = inc_res.json()["id"]
+        run_res = client.post(
+            f"/incidents/{inc_id}/runs",
+            json={"idempotency_key": str(uuid4())},
+            headers=_HEAD_A,
+        )
+        assert run_res.status_code == 202
+        run_id = run_res.json()["id"]
+
+        # Workspace B cannot see, start, export, or review Workspace A's data.
+        assert client.get("/incidents", headers=_HEAD_B).json() == []
+        assert (
+            client.get(f"/incidents/{inc_id}/runs", headers=_HEAD_B).status_code == 404
+        )
+        assert (
+            client.post(
+                f"/incidents/{inc_id}/runs",
+                json={"idempotency_key": str(uuid4())},
+                headers=_HEAD_B,
+            ).status_code
+            == 404
+        )
+        assert client.get(f"/runs/{run_id}", headers=_HEAD_B).status_code == 404
+        assert client.get(f"/runs/{run_id}/package", headers=_HEAD_B).status_code == 404
+        assert (
+            client.get(f"/runs/{run_id}/package.md", headers=_HEAD_B).status_code == 404
+        )
+        assert (
+            client.post(
+                f"/runs/{run_id}/review",
+                json={
+                    "revision": 1,
+                    "idempotency_key": str(uuid4()),
+                    "decision": "reject",
+                },
+                headers=_HEAD_B,
+            ).status_code
+            == 404
+        )
+    finally:
+        store.close()
+
+
+def test_run_request_rejects_secrets_and_arbitrary_endpoints(tmp_path: Path) -> None:
+    store = SqliteWorkspaceStore(tmp_path / "strict.sqlite3")
+    try:
+        client = TestClient(create_scoped_app(store, _auth()))
+        inc_id = client.post(
+            "/incidents", content=_bundle("strict-inc"), headers=_HEAD_A
+        ).json()["id"]
+        secret_probe = "synthetic-run-secret-value-999"
+        for extra in (
+            {"api_key": secret_probe},
+            {"base_url": "https://attacker.example.invalid/v1"},
+            {"endpoint": "http://169.254.169.254/latest/meta-data"},
+            {"provider": "openai"},
+        ):
+            res = client.post(
+                f"/incidents/{inc_id}/runs",
+                json={"idempotency_key": str(uuid4()), **extra},
+                headers=_HEAD_A,
+            )
+            assert res.status_code == 422
+            assert secret_probe not in res.text
+            assert "attacker.example.invalid" not in res.text
+    finally:
+        store.close()
+
+
+def test_byok_settings_router_mounts_with_workspace_isolation(tmp_path: Path) -> None:
+    store = SqliteWorkspaceStore(tmp_path / "byok.sqlite3")
+    vault = EncryptedCredentialVault(os.urandom(32))
+    byok = ByokSettingsService(vault)
+    try:
+        client = TestClient(create_scoped_app(store, _auth(), byok_service=byok))
+        key_probe = "synthetic-byok-scoped-00001"
+        res = client.put(
+            "/settings/providers/groq/credential",
+            json={"api_key": key_probe},
+            headers=_HEAD_A,
+        )
+        assert res.status_code == 200
+        assert key_probe not in res.text
+
+        # Workspace B sees groq as unconfigured.
+        beta = client.get("/settings/providers", headers=_HEAD_B).json()
+        beta_groq = next(row for row in beta if row["provider"] == "groq")
+        assert beta_groq["credential"]["configured"] is False
+        assert byok.pool_for("ws-bravo") is None
+        assert vault.metadata("ws-alpha", Provider.GROQ).configured is True
+    finally:
+        store.close()
