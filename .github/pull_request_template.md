@@ -1,5 +1,7 @@
 ## Issue
-Closes #
+Refs #
+
+List completed and remaining acceptance criteria. The owner closes the issue after post-merge verification.
 
 ## Changes
 
