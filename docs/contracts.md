@@ -8,6 +8,8 @@ All incident, run, signal, claim, hypothesis, evidence and tool event IDs are UU
 
 Records are frozen and nested collections are tuples. Use `model_validate` on materialized data when creating revisions; never use unvalidated model construction or copy-with-update for untrusted inputs. Persist package revisions and review decisions as separate records; applying a review changes only internal run state. Package snapshots reference their original run ID and positive revision. A complete package requires diagnosed root cause; partial packages identify missing evidence; false alarms have matching classification. An undetermined root cause requires confidence at most 0.5 and missing evidence. Confidence calibration remains the RCA implementation's responsibility.
 
+`ApprovalPackage.blast_radius` is optional and additive (`BlastRadius`: `origin`, `upstream`, `downstream`, `evidence_ids`, `limits`). Its evidence IDs must belong to the declared dependency edges included in the same package.
+
 ## HTTP contract
 
 The API implementation is tracked by #13 and #19. The table defines agreed payloads without publishing unimplemented routes. Requests carrying an idempotency key must be replay-safe; authenticated server supplies actor identity and validates the current revision.

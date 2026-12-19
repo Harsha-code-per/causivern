@@ -84,12 +84,17 @@ export type Relation = string;
  * @minItems 1
  */
 export type EvidenceIds3 = [string, ...string[]];
+export type Origin = string;
+export type Upstream1 = string[];
+export type Downstream1 = string[];
+export type EvidenceIds4 = string[];
+export type Limits = string[];
 export type CauseClaimId = string;
 export type EffectClaimId = string;
 /**
  * @minItems 1
  */
-export type EvidenceIds4 = [string, ...string[]];
+export type EvidenceIds5 = [string, ...string[]];
 export type RootCauseLocation = string | null;
 export type CausalClaims = Claim[];
 export type CausalChain = CausalLink[];
@@ -117,13 +122,13 @@ export type Rollback = [string, ...string[]];
 /**
  * @minItems 1
  */
-export type EvidenceIds5 = [string, ...string[]];
+export type EvidenceIds6 = [string, ...string[]];
 export type Id5 = string;
 export type Tool = string;
 export type StartedAt = string;
 export type FinishedAt = string;
 export type Status2 = "success" | "failure" | "denied" | "timeout";
-export type EvidenceIds6 = string[];
+export type EvidenceIds7 = string[];
 export type ErrorCode = string | null;
 export type Provider = string;
 export type Model = string;
@@ -166,7 +171,7 @@ export type Sequence = number;
 export type OccurredAt1 = string;
 export type Kind = "state" | "hypothesis" | "tool" | "loop" | "budget" | "diagnosis" | "recommendation" | "review";
 export type Summary1 = string;
-export type EvidenceIds7 = string[];
+export type EvidenceIds8 = string[];
 export type ToolEventId1 = string | null;
 export type Events = RunEvent[];
 export type ToolEvents = ToolEvent[];
@@ -202,6 +207,7 @@ export interface ContractCatalog {
   Hypothesis?: Hypothesis;
   TimelineEvent?: TimelineEvent;
   DependencyEdge?: DependencyEdge;
+  BlastRadius?: BlastRadius;
   CausalLink?: CausalLink;
   Diagnosis?: Diagnosis;
   Recommendation?: Recommendation;
@@ -302,12 +308,23 @@ export interface DependencyEdge {
 }
 /**
  * This interface was referenced by `ContractCatalog`'s JSON-Schema
+ * via the `definition` "BlastRadius".
+ */
+export interface BlastRadius {
+  origin: Origin;
+  upstream?: Upstream1;
+  downstream?: Downstream1;
+  evidence_ids?: EvidenceIds4;
+  limits?: Limits;
+}
+/**
+ * This interface was referenced by `ContractCatalog`'s JSON-Schema
  * via the `definition` "CausalLink".
  */
 export interface CausalLink {
   cause_claim_id: CauseClaimId;
   effect_claim_id: EffectClaimId;
-  evidence_ids: EvidenceIds4;
+  evidence_ids: EvidenceIds5;
 }
 /**
  * This interface was referenced by `ContractCatalog`'s JSON-Schema
@@ -337,7 +354,7 @@ export interface Recommendation {
   impacted_components: ImpactedComponents;
   validation: Validation;
   rollback: Rollback;
-  evidence_ids: EvidenceIds5;
+  evidence_ids: EvidenceIds6;
 }
 /**
  * This interface was referenced by `ContractCatalog`'s JSON-Schema
@@ -349,7 +366,7 @@ export interface ToolEvent {
   started_at: StartedAt;
   finished_at: FinishedAt;
   status: Status2;
-  evidence_ids?: EvidenceIds6;
+  evidence_ids?: EvidenceIds7;
   error_code?: ErrorCode;
 }
 /**
@@ -417,7 +434,7 @@ export interface RunEvent {
   occurred_at: OccurredAt1;
   kind: Kind;
   summary: Summary1;
-  evidence_ids?: EvidenceIds7;
+  evidence_ids?: EvidenceIds8;
   tool_event_id?: ToolEventId1;
 }
 /**
@@ -465,6 +482,7 @@ export interface ApprovalPackage {
   hypotheses?: Hypotheses;
   timeline?: Timeline;
   dependencies?: Dependencies;
+  blast_radius?: BlastRadius | null;
   diagnosis?: Diagnosis | null;
   recommendations?: Recommendations;
   tool_events?: ToolEvents1;

@@ -101,6 +101,7 @@
       ],
       "timeline": [],
       "dependencies": [],
+      "blast_radius": null,
       "diagnosis": {
         "symptom": {
           "id": "a79d15a2-8caa-5ffa-a0fc-51a9fcefac82",
@@ -279,6 +280,7 @@
       "hypotheses": [],
       "timeline": [],
       "dependencies": [],
+      "blast_radius": null,
       "diagnosis": null,
       "recommendations": [],
       "tool_events": [
@@ -389,6 +391,7 @@
       "hypotheses": [],
       "timeline": [],
       "dependencies": [],
+      "blast_radius": null,
       "diagnosis": null,
       "recommendations": [],
       "tool_events": [

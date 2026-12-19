@@ -194,6 +194,28 @@ class DependencyEdge(Contract):
     evidence_ids: EvidenceRefs
 
 
+class BlastRadius(Contract):
+    origin: Identifier
+    upstream: tuple[Identifier, ...] = ()
+    downstream: tuple[Identifier, ...] = ()
+    evidence_ids: tuple[UUID, ...] = ()
+    limits: tuple[Text, ...] = ()
+
+    @model_validator(mode="after")
+    def validate_components(self) -> Self:
+        for label, values in (
+            ("upstream", self.upstream),
+            ("downstream", self.downstream),
+        ):
+            if len(set(values)) != len(values):
+                raise ValueError(f"duplicate {label} component")
+            if self.origin in values:
+                raise ValueError("blast radius cannot include its origin")
+        if len(set(self.evidence_ids)) != len(self.evidence_ids):
+            raise ValueError("duplicate blast radius evidence id")
+        return self
+
+
 class CausalLink(Contract):
     cause_claim_id: UUID
     effect_claim_id: UUID
@@ -405,6 +427,7 @@ class ApprovalPackage(Contract):
     hypotheses: tuple[Hypothesis, ...] = ()
     timeline: tuple[TimelineEvent, ...] = ()
     dependencies: tuple[DependencyEdge, ...] = ()
+    blast_radius: BlastRadius | None = None
     diagnosis: Diagnosis | None = None
     recommendations: tuple[Recommendation, ...] = ()
     tool_events: tuple[ToolEvent, ...] = ()
@@ -481,6 +504,17 @@ class ApprovalPackage(Contract):
         )
         for item in cited_items:
             require_refs(item.evidence_ids, evidence_ids, "evidence")
+        if self.blast_radius:
+            require_refs(
+                self.blast_radius.evidence_ids,
+                evidence_ids,
+                "blast radius evidence",
+            )
+            edge_evidence = {
+                item for edge in self.dependencies for item in edge.evidence_ids
+            }
+            if not set(self.blast_radius.evidence_ids) <= edge_evidence:
+                raise ValueError("blast radius must cite declared dependency edges")
         if self.diagnosis:
             diagnosis = self.diagnosis
             claims = (diagnosis.symptom, *diagnosis.causal_claims)
