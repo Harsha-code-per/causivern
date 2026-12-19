@@ -1,10 +1,14 @@
-"""HTTP API for ingestion, investigation runs, packages, traces and reviews (#13).
+"""HTTP API for ingestion, investigation runs, packages, traces and reviews (#13, #19).
 
-Single-tenant, in-process: one API token (CAUSIVERN_API_TOKEN) authorizes every
-call except /health. Interactive docs are disabled; the OpenAPI schema is served
-only to authorized callers at /openapi.json. Requests are read-only with respect to
-sources. Errors never include bundle contents. Durable storage and multi-user
-authorization are not implemented yet and are tracked in #13 and #19.
+Single-tenant: one API token (CAUSIVERN_API_TOKEN) authorizes every call except
+/health. Interactive docs are disabled; the OpenAPI schema is served only to
+authorized callers at /openapi.json. Requests are read-only with respect to sources.
+Errors never include bundle contents.
+
+State is durable in a local SQLite file (CAUSIVERN_DB_PATH, default
+data/causivern.sqlite3). Restarting the process reloads every incident, run,
+revision, review and idempotency key. Multi-user authorization is not implemented
+yet and is tracked in #13.
 """
 
 import hmac
@@ -13,11 +17,13 @@ import os
 import threading
 from datetime import UTC, datetime
 from hashlib import sha256
+from pathlib import Path
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 
 from causivern_agent.investigation import InvestigationResult, investigate
 from causivern_agent.redaction import redact
+from causivern_agent.render import render_markdown
 from causivern_agent.review import ReviewError, ReviewStore, RunRecord
 from causivern_connectors.bundles import MAX_BUNDLE_BYTES, BundleAdapter, BundleError
 from causivern_contracts.models import (
@@ -31,6 +37,12 @@ from causivern_contracts.models import (
     StartRunRequest,
 )
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi.responses import PlainTextResponse
+
+from .storage import Storage, encode_run
+
+DEFAULT_DB_PATH = Path("data/causivern.sqlite3")
+_ACTOR = "api-user"
 
 app = FastAPI(
     title="Causivern",
@@ -40,16 +52,34 @@ app = FastAPI(
     openapi_url=None,
 )
 
-_LOCK = threading.Lock()
-_STORE = ReviewStore()
-_INCIDENTS: dict[UUID, tuple[str, BundleAdapter, Incident]] = {}
-_START_KEYS: dict[tuple[UUID, UUID], UUID] = {}
-_ACTIVE: dict[UUID, UUID] = {}
-_ACTOR = "api-user"
-
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+class _Service:
+    """Process-wide state: the durable store, a review cache and one write lock."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.storage = Storage(path)
+        self.lock = threading.Lock()
+        self.store = ReviewStore()
+        self.incidents: dict[UUID, tuple[str, BundleAdapter, Incident]] = {}
+        for record in self.storage.all_runs():
+            self.store.add(record)
+
+
+_service: _Service | None = None
+
+
+def _svc() -> _Service:
+    """The service for the configured database. A changed path reloads from that file."""
+    global _service
+    path = Path(os.environ.get("CAUSIVERN_DB_PATH") or DEFAULT_DB_PATH)
+    if _service is None or _service.path != path:
+        _service = _Service(path)
+    return _service
 
 
 def require_token(authorization: Annotated[str | None, Header()] = None) -> str:
@@ -66,16 +96,36 @@ def require_token(authorization: Annotated[str | None, Header()] = None) -> str:
 
 
 Auth = Annotated[str, Depends(require_token)]
+RevisionQuery = Annotated[int | None, Query(ge=1)]
+
+
+def _incident(
+    svc: _Service, incident_id: UUID
+) -> tuple[str, BundleAdapter, Incident] | None:
+    cached = svc.incidents.get(incident_id)
+    if cached is not None:
+        return cached
+    row = svc.storage.get_incident(incident_id)
+    if row is None:
+        return None
+    digest, bundle, incident_json = row
+    entry = (
+        digest,
+        BundleAdapter.from_json(bundle),
+        Incident.model_validate_json(incident_json),
+    )
+    svc.incidents[incident_id] = entry
+    return entry
 
 
 def _run_or_404(run_id: UUID) -> RunRecord:
     try:
-        return _STORE.get(run_id)
+        return _svc().store.get(run_id)
     except ReviewError as exc:
         raise HTTPException(exc.status, exc.message) from None
 
 
-def _revision_or_404(record: RunRecord, revision: int | None):
+def _revision_or_404(record: RunRecord, revision: int | None) -> InvestigationResult:
     """The current investigation, or the immutable snapshot of a given revision."""
     if revision is None:
         return record.result
@@ -126,14 +176,16 @@ async def create_incident(request: Request, response: Response, _: Auth) -> Inci
         raise HTTPException(422, str(exc)) from None
     incident = adapter.project_incident(redact)
     digest = _canonical_digest(body)
-    with _LOCK:
-        stored = _INCIDENTS.get(incident.id)
+    svc = _svc()
+    with svc.lock:
+        stored = _incident(svc, incident.id)
         if stored is not None:
             if stored[0] != digest:
                 raise HTTPException(409, "bundle id was reused with different contents")
             response.status_code = 200
             return stored[2]
-        _INCIDENTS[incident.id] = (digest, adapter, incident)
+        svc.storage.put_incident(incident.id, digest, body, incident.model_dump_json())
+        svc.incidents[incident.id] = (digest, adapter, incident)
     return incident
 
 
@@ -144,16 +196,17 @@ def start_run(
     response: Response,
     _: Auth,
 ) -> Run:
-    with _LOCK:
-        stored = _INCIDENTS.get(incident_id)
+    svc = _svc()
+    with svc.lock:
+        stored = _incident(svc, incident_id)
         if stored is None:
             raise HTTPException(404, "incident not found")
-        prior = _START_KEYS.get((incident_id, body.idempotency_key))
+        prior = svc.storage.run_for_key(incident_id, body.idempotency_key)
         if prior is not None:
             response.status_code = 200
-            return _STORE.get(prior).run()
-        active = _ACTIVE.get(incident_id)
-        if active is not None and _STORE.get(active).state == "awaiting_review":
+            return svc.store.get(prior).run()
+        active = svc.storage.active_run(incident_id)
+        if active is not None and svc.store.get(active).state == "awaiting_review":
             raise HTTPException(
                 409, "an investigation for this incident is awaiting review"
             )
@@ -161,9 +214,10 @@ def start_run(
         record = RunRecord(
             result=investigate(stored[1], redact, run_id=run_id, clock=_now)
         )
-        _STORE.add(record)
-        _ACTIVE[incident_id] = run_id
-        _START_KEYS[(incident_id, body.idempotency_key)] = run_id
+        svc.store.add(record)
+        svc.storage.commit_run(
+            run_id, incident_id, encode_run(record), start_key=body.idempotency_key
+        )
     return record.run()
 
 
@@ -172,14 +226,21 @@ def get_run(run_id: UUID, _: Auth) -> Run:
     return _run_or_404(run_id).run()
 
 
-RevisionQuery = Annotated[int | None, Query(ge=1)]
-
-
 @app.get("/runs/{run_id}/package", response_model=ApprovalPackage)
 def get_package(
     run_id: UUID, _: Auth, revision: RevisionQuery = None
 ) -> ApprovalPackage:
     return _revision_or_404(_run_or_404(run_id), revision).package
+
+
+@app.get("/runs/{run_id}/package.md", response_class=PlainTextResponse)
+def get_package_markdown(
+    run_id: UUID, _: Auth, revision: RevisionQuery = None
+) -> PlainTextResponse:
+    result = _revision_or_404(_run_or_404(run_id), revision)
+    return PlainTextResponse(
+        render_markdown(result.package), media_type="text/markdown; charset=utf-8"
+    )
 
 
 @app.get("/runs/{run_id}/trace", response_model=RunTrace)
@@ -203,12 +264,16 @@ def get_events(
 
 @app.post("/runs/{run_id}/review", status_code=201, response_model=ReviewRecord)
 def review_run(run_id: UUID, body: ReviewRequest, actor: Auth) -> ReviewRecord:
+    svc = _svc()
+
     def rerun(
         revision: int, incident_id: UUID, sequence_start: int
     ) -> InvestigationResult:
-        adapter = _INCIDENTS[incident_id][1]
+        stored = _incident(svc, incident_id)
+        if stored is None:  # the run's incident was stored before the run existed
+            raise ReviewError(500, "incident for run is missing")
         return investigate(
-            adapter,
+            stored[1],
             redact,
             run_id=run_id,
             revision=revision,
@@ -217,9 +282,14 @@ def review_run(run_id: UUID, body: ReviewRequest, actor: Auth) -> ReviewRecord:
         )
 
     try:
-        # Shares _LOCK with start_run, so the active-run check and a re-investigation
-        # cannot interleave and leave two runs awaiting review for one incident.
-        with _LOCK:
-            return _STORE.decide(run_id, body, actor, _now(), rerun)
+        # Shares the write lock with start_run, so the active-run check and a
+        # re-investigation cannot interleave and leave two runs awaiting review.
+        with svc.lock:
+            incident_id = svc.store.get(run_id).result.package.run.incident_id
+            review = svc.store.decide(run_id, body, actor, _now(), rerun)
+            svc.storage.commit_run(
+                run_id, incident_id, encode_run(svc.store.get(run_id))
+            )
+            return review
     except ReviewError as exc:
         raise HTTPException(exc.status, exc.message) from None
