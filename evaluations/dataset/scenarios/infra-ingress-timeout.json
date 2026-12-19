@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "bundle_id": "eval-infra-ingress-timeout",
+  "created_at": "2026-12-18T06:00:00Z",
+  "signals": [
+    {
+      "source_id": "a1",
+      "source": "alert",
+      "component": "api-gateway",
+      "observed_at": "2026-12-18T06:11:00Z",
+      "summary": "api-gateway 502 rate rising"
+    }
+  ],
+  "records": [
+    {
+      "source_id": "c1",
+      "source": "configuration",
+      "component": "api-gateway-config",
+      "observed_at": "2026-12-18T06:04:00Z",
+      "content": "ingress timeout_seconds=1 (previously 30)"
+    },
+    {
+      "source_id": "l1",
+      "source": "log",
+      "component": "api-gateway",
+      "observed_at": "2026-12-18T06:10:00Z",
+      "content": "upstream timed out after 1s to checkout-core"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "bundle_id": "eval-false-alarm-cleanup",
+  "created_at": "2026-12-18T06:00:00Z",
+  "signals": [
+    {
+      "source_id": "a1",
+      "source": "alert",
+      "component": "storage-node-3",
+      "observed_at": "2026-12-18T06:03:00Z",
+      "summary": "disk usage warning"
+    }
+  ],
+  "records": [
+    {
+      "source_id": "l1",
+      "source": "log",
+      "component": "storage-node-3",
+      "observed_at": "2026-12-18T06:02:00Z",
+      "content": "cleanup job reclaimed 40GB, usage back to 61 percent"
+    },
+    {
+      "source_id": "m1",
+      "source": "metric",
+      "component": "storage-node-3",
+      "observed_at": "2026-12-18T06:04:00Z",
+      "content": {
+        "disk_used_percent": 61,
+        "threshold_percent": 85
+      }
+    }
+  ]
+}

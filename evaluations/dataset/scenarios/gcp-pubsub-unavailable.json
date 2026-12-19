@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "bundle_id": "eval-gcp-pubsub-unavailable",
+  "created_at": "2026-12-18T06:00:00Z",
+  "signals": [
+    {
+      "source_id": "a1",
+      "source": "alert",
+      "component": "ingest-stream",
+      "observed_at": "2026-12-18T06:07:00Z",
+      "summary": "ingest lag 40 minutes"
+    }
+  ],
+  "records": [
+    {
+      "source_id": "l1",
+      "source": "log",
+      "component": "gcp-pubsub",
+      "observed_at": "2026-12-18T06:06:00Z",
+      "content": "503 ServiceUnavailable publishing to topic events-raw"
+    },
+    {
+      "source_id": "m1",
+      "source": "metric",
+      "component": "gcp-pubsub",
+      "observed_at": "2026-12-18T06:06:00Z",
+      "content": {
+        "publish_errors_per_min": 310,
+        "baseline": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "bundle_id": "eval-pipeline-oom",
+  "created_at": "2026-12-18T06:00:00Z",
+  "signals": [
+    {
+      "source_id": "a1",
+      "source": "alert",
+      "component": "orders-load",
+      "observed_at": "2026-12-18T06:05:00Z",
+      "summary": "orders load failed"
+    }
+  ],
+  "records": [
+    {
+      "source_id": "e1",
+      "source": "execution",
+      "component": "orders-extract",
+      "observed_at": "2026-12-18T06:03:00Z",
+      "content": "run 88 status FAILED at task extract_orders"
+    },
+    {
+      "source_id": "l1",
+      "source": "log",
+      "component": "orders-extract",
+      "observed_at": "2026-12-18T06:03:00Z",
+      "content": "extract_orders exited 137 (OOMKilled, limit 2Gi)"
+    }
+  ]
+}

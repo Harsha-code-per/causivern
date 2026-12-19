@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "bundle_id": "eval-api-upstream-rate-limit",
+  "created_at": "2026-12-18T06:00:00Z",
+  "signals": [
+    {
+      "source_id": "a1",
+      "source": "alert",
+      "component": "enrichment-job",
+      "observed_at": "2026-12-18T06:12:00Z",
+      "summary": "enrichment failing"
+    }
+  ],
+  "records": [
+    {
+      "source_id": "l1",
+      "source": "log",
+      "component": "geo-api",
+      "observed_at": "2026-12-18T06:11:00Z",
+      "content": "429 Too Many Requests, retry budget exhausted for tenant acme"
+    },
+    {
+      "source_id": "m1",
+      "source": "metric",
+      "component": "geo-api",
+      "observed_at": "2026-12-18T06:11:00Z",
+      "content": {
+        "http_429_ratio": 0.6,
+        "baseline_ratio": 0.001
+      }
+    }
+  ]
+}
