@@ -17,6 +17,7 @@ from causivern_connectors.bundles import MAX_RECORDS, BundleAdapter, RecordQuery
 from causivern_connectors.tools import ReadOnlyEvidenceTools
 from causivern_contracts.models import (
     ApprovalPackage,
+    BlastRadius,
     CausalLink,
     Claim,
     Classification,
@@ -35,7 +36,13 @@ from causivern_contracts.models import (
 )
 from pydantic import ValidationError
 
-from .detect import CORRELATION_WINDOW, group_signals, severity_for
+from .detect import (
+    CORRELATION_WINDOW,
+    SeverityAssessment,
+    SeverityInputs,
+    assess_severity,
+    group_signals,
+)
 from .playbooks import (
     PLAYBOOKS,
     Playbook,
@@ -220,8 +227,43 @@ def investigate(
                 f"{len(flagged_ids) - FLAGGED_LISTING_LIMIT} more flagged records were not used as cause evidence"
             )
     all_items = tuple(evidence.values())
-    usable = tuple(item for item in all_items if item.id not in flagged)
+    impact = adapter.impact
+    impact_id = by_locator.get(impact.locator) if impact is not None else None
+    if impact_id in flagged:
+        impact_id = None
+    sla = adapter.sla
+    sla_id = by_locator.get(sla.locator) if sla is not None else None
+    if sla_id in flagged:
+        sla_id = None
+    context_ids = tuple(
+        dict.fromkeys(item for item in (impact_id, sla_id) if item is not None)
+    )
+    usable = tuple(
+        item
+        for item in all_items
+        if item.id not in flagged and item.id not in context_ids
+    )
     related, first_signal = group_signals(incident)
+    dependencies, cycles = build_dependencies(usable)
+    for cycle in cycles:
+        note("loop", cycle)
+    blast = build_blast_radius(first_signal.component, dependencies, cycles)
+    severity_inputs = SeverityInputs(
+        impact_level=impact.level if impact is not None and impact_id else None,
+        impact_summary=(
+            sanitize(impact.summary)
+            if impact is not None and impact_id and impact.summary
+            else None
+        ),
+        sla_name=(
+            sanitize(sla.name) if sla is not None and sla_id and sla.name else None
+        ),
+        sla_target_minutes=(sla.target_minutes if sla is not None and sla_id else None),
+        sla_elapsed_minutes=(
+            sla.elapsed_minutes if sla is not None and sla_id else None
+        ),
+        downstream_components=blast.downstream,
+    )
 
     decision = _decide(
         run_id=run_id,
@@ -230,6 +272,9 @@ def investigate(
         usable=usable,
         missing=missing,
         complete_read=complete_read,
+        blast_radius=blast,
+        severity_inputs=severity_inputs,
+        context_evidence_ids=context_ids,
     )
 
     timeline = build_timeline(usable)
@@ -239,10 +284,6 @@ def investigate(
             f"{len(conflicts)} records have observed times after retrieval; "
             "they are excluded from the timeline"
         )
-    dependencies, cycles = build_dependencies(usable)
-    for cycle in cycles:
-        note("loop", cycle)
-    blast = build_blast_radius(first_signal.component, dependencies, cycles)
     note("diagnosis", decision.completion)
     for recommendation in decision.recommendations:
         note("recommendation", recommendation.description)
@@ -326,6 +367,9 @@ def _decide(
     usable: tuple[Evidence, ...],
     missing: list[str],
     complete_read: bool,
+    blast_radius: BlastRadius,
+    severity_inputs: SeverityInputs,
+    context_evidence_ids: tuple[UUID, ...],
 ) -> _Decision:
     if not usable:
         return _Decision(
@@ -340,6 +384,9 @@ def _decide(
     if not complete_read:
         missing.append("Not every record was read, so absent evidence is unconfirmed")
     related_ids = tuple(signal.id for signal in related)
+    spread_ids = blast_radius.evidence_ids if blast_radius.downstream else ()
+    evidence_extra = tuple(dict.fromkeys((*context_evidence_ids, *spread_ids)))
+    assessment = assess_severity("incident", severity_inputs)
 
     hits = {pb: matches(pb, usable) for pb in PLAYBOOKS}
     hits = {pb: items for pb, items in hits.items() if items}
@@ -351,10 +398,11 @@ def _decide(
             # Unread records could contradict the recovery, so no false alarm is claimed.
             return _Decision(None, None, (), (), "partial", (UNREAD_RECOVERY,))
         recovery_items = tuple(item for item in usable if is_recovery(item))
+        false_alarm = assess_severity("false_alarm", severity_inputs)
         classification = Classification(
             outcome="false_alarm",
             failure_class=FailureClass.UNKNOWN,
-            severity=severity_for("false_alarm", related),
+            severity=false_alarm.severity,
             rationale="Recovery is recorded and no failure signature matched the retrieved records.",
             first_affected_component=first_signal.component,
             related_signal_ids=related_ids,
@@ -399,11 +447,16 @@ def _decide(
         classification = Classification(
             outcome="incident",
             failure_class=winner.failure_class,
-            severity=severity_for("incident", related),
-            rationale=f"{winner.summary}; retrieved evidence supports this class.",
+            severity=assessment.severity,
+            rationale=(
+                f"{winner.summary}; retrieved evidence supports this class. "
+                f"{assessment.rationale}."
+            ),
+            business_impact=assessment.business_impact,
+            sla_impact=assessment.sla_impact,
             first_affected_component=first_signal.component,
             related_signal_ids=related_ids,
-            evidence_ids=root_ids,
+            evidence_ids=tuple(dict.fromkeys((*root_ids, *evidence_extra))),
         )
         diagnosis = Diagnosis(
             symptom=symptom,
@@ -428,13 +481,17 @@ def _decide(
             evidence_ids=root_ids,
         )
         return _Decision(
-            classification, diagnosis, hypotheses, (recommendation,), completion, ()
+            classification,
+            diagnosis,
+            hypotheses,
+            (recommendation,),
+            completion,
+            assessment.missing,
         )
 
     if hits and tie:
         tied_items = tuple(item for _, items in ranked for item in items)
         return _abstain(
-            related,
             symptom,
             hypotheses=tuple(
                 _hypothesis(run_id, pb, items, supported=False) for pb, items in ranked
@@ -444,13 +501,14 @@ def _decide(
             failure_class=FailureClass.UNKNOWN,
             first_component=first_signal.component,
             related_ids=related_ids,
+            assessment=assessment,
+            evidence_extra=evidence_extra,
         )
 
     names = dependency_names(usable)
     location = location_of(usable)
     if len(names) >= 2 or location is None:
         return _abstain(
-            related,
             symptom,
             hypotheses=(),
             evidence_ids=_ids(usable),
@@ -463,6 +521,8 @@ def _decide(
             failure_class=FailureClass.UNKNOWN,
             first_component=first_signal.component,
             related_ids=related_ids,
+            assessment=assessment,
+            evidence_extra=evidence_extra,
         )
 
     location_items = tuple(item for item in usable if item.component == location)
@@ -474,11 +534,16 @@ def _decide(
     classification = Classification(
         outcome="incident",
         failure_class=FailureClass.UNKNOWN,
-        severity=severity_for("incident", related),
-        rationale="No failure signature matched; the classification is unknown.",
+        severity=assessment.severity,
+        rationale=(
+            "No failure signature matched; the classification is unknown. "
+            f"{assessment.rationale}."
+        ),
+        business_impact=assessment.business_impact,
+        sla_impact=assessment.sla_impact,
         first_affected_component=first_signal.component,
         related_signal_ids=related_ids,
-        evidence_ids=_ids(usable),
+        evidence_ids=tuple(dict.fromkeys((*_ids(usable), *evidence_extra))),
     )
     diagnosis = Diagnosis(
         symptom=symptom,
@@ -500,7 +565,12 @@ def _decide(
         evidence_ids=_ids(location_items),
     )
     return _Decision(
-        classification, diagnosis, (), (recommendation,), "partial", (MISSING_FALLBACK,)
+        classification,
+        diagnosis,
+        (),
+        (recommendation,),
+        "partial",
+        (MISSING_FALLBACK, *assessment.missing),
     )
 
 
@@ -540,7 +610,6 @@ def _hypothesis(
 
 
 def _abstain(
-    related: tuple[Signal, ...],
     symptom: Claim,
     *,
     hypotheses: tuple[Hypothesis, ...],
@@ -549,15 +618,22 @@ def _abstain(
     failure_class: FailureClass,
     first_component: str,
     related_ids: tuple[UUID, ...],
+    assessment: SeverityAssessment,
+    evidence_extra: tuple[UUID, ...],
 ) -> _Decision:
     classification = Classification(
         outcome="incident",
         failure_class=failure_class,
-        severity=severity_for("incident", related),
-        rationale="The root cause is not determined; see missing evidence.",
+        severity=assessment.severity,
+        rationale=(
+            "The root cause is not determined; see missing evidence. "
+            f"{assessment.rationale}."
+        ),
+        business_impact=assessment.business_impact,
+        sla_impact=assessment.sla_impact,
         first_affected_component=first_component,
         related_signal_ids=related_ids,
-        evidence_ids=evidence_ids,
+        evidence_ids=tuple(dict.fromkeys((*evidence_ids, *evidence_extra))),
     )
     diagnosis = Diagnosis(
         symptom=symptom,
@@ -575,5 +651,10 @@ def _abstain(
         evidence_ids=symptom.evidence_ids,
     )
     return _Decision(
-        classification, diagnosis, hypotheses, (recommendation,), "partial", ()
+        classification,
+        diagnosis,
+        hypotheses,
+        (recommendation,),
+        "partial",
+        assessment.missing,
     )
