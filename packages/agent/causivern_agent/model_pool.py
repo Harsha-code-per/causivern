@@ -123,6 +123,7 @@ class _AccountState:
     quota: AccountQuota
     cooldown_until: float = 0
     disabled: bool = False
+    disabled_reason: str | None = None
     in_flight: int = 0
 
 
@@ -324,6 +325,7 @@ class ModelPool:
                     "provider_http_403",
                 ):
                     account.disabled = True
+                    account.disabled_reason = str(exc)
                 elif str(exc) in (
                     "provider_http_404",
                     "provider_http_400",
@@ -348,6 +350,7 @@ class ModelPool:
                     # are terminal; do not resend evidence elsewhere.
                     if str(exc) == "provider_reported_nonzero_cost":
                         account.disabled = True
+                        account.disabled_reason = str(exc)
                     raise
             finally:
                 with self._selection_lock:

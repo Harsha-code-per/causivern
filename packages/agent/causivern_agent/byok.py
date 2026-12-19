@@ -812,16 +812,11 @@ class ByokSettingsService:
 
     def _recover_auth(self, workspace_id: str, provider: Provider) -> None:
         pool = self._state(workspace_id).pool
-        if (
-            pool
-            and provider in pool.accounts
-            and any(
-                route.gateway.profile.provider == provider
-                and route.last_error in ("provider_http_401", "provider_http_403")
-                for route in pool.routes
-            )
-        ):
-            pool.accounts[provider].disabled = False
+        if pool and provider in pool.accounts:
+            account = pool.accounts[provider]
+            if account.disabled_reason in ("provider_http_401", "provider_http_403"):
+                account.disabled = False
+                account.disabled_reason = None
 
     def delete_credential(self, workspace_id: str, provider: Provider) -> bool:
         return self._vault.delete(workspace_id, provider)
@@ -875,6 +870,7 @@ class ByokSettingsService:
                 new_account.cooldown_until, old_account.cooldown_until
             )
             new_account.disabled = new_account.disabled or old_account.disabled
+            new_account.disabled_reason = old_account.disabled_reason
         previous = {
             (
                 route.gateway.profile.provider,
