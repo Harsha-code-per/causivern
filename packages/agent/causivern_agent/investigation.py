@@ -15,7 +15,11 @@ from typing import Literal
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from causivern_connectors.bundles import MAX_RECORDS, BundleAdapter, RecordQuery
-from causivern_connectors.tools import ReadOnlyEvidenceTools, ToolOutcome
+from causivern_connectors.tools import (
+    MAX_SEARCH_RESULTS,
+    ReadOnlyEvidenceTools,
+    ToolOutcome,
+)
 from causivern_contracts.models import (
     ApprovalPackage,
     CausalLink,
@@ -81,6 +85,14 @@ CONTESTED_REASON = (
     "Retrieved records both support and contradict the leading failure class; "
     "they cannot confirm it"
 )
+LEADING_UNSEARCHED = (
+    "The refutation search for the leading failure class did not complete; "
+    "the root cause is not confirmed"
+)
+SEARCH_LIMIT = (
+    "A refutation search reached the {limit}-record result limit before all matches "
+    "could be checked"
+)
 # Records of observed state (metrics, logs, executions, source data) can support a symptom.
 _OBSERVED_EFFECT = frozenset(
     {SourceKind.METRIC, SourceKind.LOG, SourceKind.EXECUTION, SourceKind.SOURCE_DATA}
@@ -120,7 +132,8 @@ class _Challenge:
     """Outcome of the refutation search for one failure class.
 
     `refuting_ids` are canonical evidence IDs returned by read-only tool calls.
-    `complete` is False when budget, permitted sources or a failed call stopped the search.
+    `complete` is False when budget, permitted sources, a failed call or the search
+    result limit stopped the search before any contradiction was confirmed.
     """
 
     refuting_ids: tuple[UUID, ...] = ()
@@ -219,7 +232,8 @@ def investigate(
 
     def run_search(
         pb: Playbook, ref: Refutation, supporting: Sequence[Evidence]
-    ) -> tuple[UUID, ...] | None:
+    ) -> tuple[tuple[UUID, ...], bool]:
+        """Run one refutation search; return (confirmed IDs, search was complete)."""
         outcome = tools.search(
             ref.phrase
         )  # source=None: the tool enforces allowed_sources
@@ -234,7 +248,7 @@ def investigate(
             missing.append(
                 f"A refutation search for the {pb.failure_class.value} hypothesis failed"
             )
-            return None
+            return (), False
         flagged.update(outcome.flagged_record_ids)
         refuting: list[UUID] = []
         for item in outcome.evidence:
@@ -243,7 +257,12 @@ def investigate(
                 continue
             if ref.refutes(stored, supporting) and _concurrent(stored, supporting):
                 refuting.append(stored.id)
-        return tuple(dict.fromkeys(refuting))
+        if refuting:
+            return tuple(dict.fromkeys(refuting)), True
+        if len(outcome.evidence) >= MAX_SEARCH_RESULTS:
+            missing.append(SEARCH_LIMIT.format(limit=MAX_SEARCH_RESULTS))
+            return (), False
+        return (), True
 
     def search_refutations(complete_read: bool) -> dict[FailureClass, _Challenge]:
         results: dict[FailureClass, _Challenge] = {}
@@ -274,10 +293,9 @@ def investigate(
                     exhausted = True
                     complete = False
                     break
-                hits = run_search(pb, ref, supporting)
-                if hits is None:
+                hits, searched = run_search(pb, ref, supporting)
+                if not searched:
                     complete = False
-                    continue
                 found.extend(hits)
                 if found:
                     break
@@ -506,10 +524,9 @@ def _decide(
         location = location_of(winner_items)
         if location is None:  # only alerts matched; alerts are never cause evidence
             raise InvestigationError("cause match without a cause-capable component")
+        challenge = challenges.get(winner.failure_class)
         contest = _verified(
-            challenges[winner.failure_class].refuting_ids
-            if winner.failure_class in challenges
-            else (),
+            challenge.refuting_ids if challenge is not None else (),
             known,
         )
         if contest:
@@ -526,6 +543,24 @@ def _decide(
                 ),
                 evidence_ids=tuple(dict.fromkeys((*_ids(winner_items), *contest))),
                 reason=CONTESTED_REASON,
+                failure_class=FailureClass.UNKNOWN,
+                first_component=first_signal.component,
+                related_ids=related_ids,
+            )
+        if challenge is None or not challenge.complete:
+            # An unsearched leading class is not confirmed: missing evidence could refute it.
+            return _abstain(
+                related,
+                symptom,
+                hypotheses=_hypotheses(
+                    run_id,
+                    ranked,
+                    winner=None,
+                    challenges=challenges,
+                    known=known,
+                ),
+                evidence_ids=_ids(winner_items),
+                reason=LEADING_UNSEARCHED,
                 failure_class=FailureClass.UNKNOWN,
                 first_component=first_signal.component,
                 related_ids=related_ids,
@@ -690,15 +725,19 @@ def _is_tie(ranked: _Ranked) -> bool:
 
 
 def _concurrent(item: Evidence, supporting: Sequence[Evidence]) -> bool:
-    """A contradiction must be observed within the correlation window of the support.
+    """A contradiction must share one record's component and time window.
 
-    A later success is recovery, not a refutation; unordered records are not trusted.
+    It must be observed no later than that supporting record (a later success is
+    recovery, not a refutation), and neither record may have a conflicting clock.
     """
     seen = item.observed_at
-    if seen is None:
+    if seen is None or seen > item.retrieved_at:
         return False
     return any(
-        s.observed_at is not None and abs(seen - s.observed_at) <= CORRELATION_WINDOW
+        s.component == item.component
+        and s.observed_at is not None
+        and s.observed_at <= s.retrieved_at
+        and s.observed_at - CORRELATION_WINDOW <= seen <= s.observed_at
         for s in supporting
     )
 
@@ -746,13 +785,12 @@ def _hypothesis(
         status, notes = "open", (CONTESTED_NOTE,)
     elif refuting:
         status, notes = "rejected", (REJECTED_NOTE,)
+    elif unresolved:
+        status, notes = "open", (UNRESOLVED, NOT_RULED_OUT)
+    elif supported:
+        status, notes = "supported", ()
     else:
-        status = "supported" if supported else "open"
-        notes = () if supported else (UNRESOLVED,)
-        if unresolved:
-            notes = (*notes, NOT_RULED_OUT)
-        elif not supported:
-            notes = (*notes, NO_REFUTATION)
+        status, notes = "open", (UNRESOLVED, NO_REFUTATION)
     return Hypothesis(
         id=_id(run_id, f"hypothesis:{pb.failure_class.value}"),
         statement=pb.summary,

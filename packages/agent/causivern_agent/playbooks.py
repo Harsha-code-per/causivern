@@ -208,10 +208,12 @@ RECOVERY = re.compile(
     re.IGNORECASE,
 )
 # A recovery phrase preceded by one of these (e.g. "not back to baseline") is not recovery.
-NEGATION = re.compile(
-    r"\b(?:not|never|no|still|without|isn't|wasn't|aren't|hasn't|haven't)\b[^.;\n]{0,30}$",
-    re.IGNORECASE,
+NEGATION_WORDS = (
+    r"\b(?:not|never|no|still|without|isn't|wasn't|aren't|hasn't|haven't)\b"
 )
+NEGATION = re.compile(NEGATION_WORDS + r"[^.;\n]{0,30}$", re.IGNORECASE)
+_NEGATION_WORD = re.compile(NEGATION_WORDS, re.IGNORECASE)
+_CLAUSE_END = re.compile(r"[.;!?\n]")
 DEPENDENCY_NAME = re.compile(
     r"\b[a-z][a-z0-9]*-(?:db|api|cache|queue|service|gateway)\b"
 )
@@ -294,8 +296,19 @@ class Refutation:
             return False
         text = item.redacted_content.lower()
         return any(
-            not NEGATION.search(text[: m.start()]) for m in self.pattern.finditer(text)
+            not _negated_before(text, m.start()) for m in self.pattern.finditer(text)
         )
+
+
+def _negated_before(text: str, start: int) -> bool:
+    """True when a negation word appears earlier in the phrase's clause.
+
+    Clauses end at sentence punctuation or a newline. Negation scope is deliberately
+    conservative: an ambiguous earlier negation leaves a contradiction unconfirmed
+    instead of rejecting a hypothesis, while an unrelated prior sentence does not.
+    """
+    clause = _CLAUSE_END.split(text[:start])[-1]
+    return bool(_NEGATION_WORD.search(clause))
 
 
 def _ref(kinds: Sequence[SourceKind], phrase: str) -> Refutation:

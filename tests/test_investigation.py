@@ -483,8 +483,17 @@ def test_competing_hypothesis_without_refutation_stays_open() -> None:
         {
             "content": "it is not true that there is no throttling on orders-api"
         },  # negated
+        {
+            "content": (
+                "it is not true that after inspecting the gateway for an hour "
+                "there is no throttling on orders-api"
+            )
+        },  # negated farther back in the same clause
         {"component": "billing-api"},  # other component
         {"observed_at": "2026-12-18T05:00:00Z"},  # outside window
+        {
+            "observed_at": "2026-12-18T06:29:00Z"
+        },  # later success/recovery, not a refutation
         {"source": "configuration"},  # wrong source kind
     ],
 )
@@ -574,6 +583,10 @@ def test_budget_exhaustion_during_refutation_keeps_hypotheses_open(calls: int) -
     assert (
         package.diagnosis is not None
     )  # validated, not the failed-validation fallback
+    assert package.diagnosis.root_cause is None
+    pipeline = _by_class(package, FailureClass.PIPELINE)
+    assert pipeline.status == "open"
+    assert any("did not complete" in note for note in pipeline.missing_evidence)
 
 
 def test_refutation_search_never_reads_forbidden_sources() -> None:
@@ -609,3 +622,84 @@ def test_refuted_leading_hypothesis_abstains_and_keeps_both_sides() -> None:
     assert package.diagnosis.confidence <= 0.5
     assert all(rec.action == "escalate" for rec in package.recommendations)
     assert package.completion == "partial"
+
+
+def test_unrelated_prior_clause_negation_does_not_hide_refutation() -> None:
+    refuter = "no errors yesterday; no throttling now"
+    package = _run_bytes(
+        _bundle_bytes(_competing_records(with_refuter=True, refuter=refuter))
+    ).package
+    api = _by_class(package, FailureClass.API)
+    assert api.status == "rejected"
+    assert api.refuting_evidence_ids
+
+
+def test_cross_component_or_mismatched_time_support_does_not_refute() -> None:
+    records = [
+        {
+            **_rec("l1", "log", "orders-api", "HTTP 429 Too Many Requests"),
+            "observed_at": "2026-12-18T06:28:00Z",
+        },
+        {
+            **_rec("l2", "log", "billing-api", "HTTP 429 Too Many Requests"),
+            "observed_at": "2026-12-18T06:00:00Z",
+        },
+        {
+            **_rec("l3", "log", "orders-api", "gateway audit: no throttling observed"),
+            "observed_at": "2026-12-18T06:05:00Z",
+        },
+    ]
+    package = _run_bytes(_bundle_bytes(records)).package
+    api = _by_class(package, FailureClass.API)
+    # The refuter is on orders-api and near the billing-api support, but no single
+    # supporting record shares both its component and its correlation window.
+    assert api.status == "supported"
+    assert api.refuting_evidence_ids == ()
+    assert package.diagnosis is not None and package.diagnosis.root_cause is not None
+
+
+def test_clock_conflict_record_does_not_refute() -> None:
+    records = [
+        {
+            **_rec("o1", "execution", "pipeline-job", "status FAILED OOMKilled"),
+            "observed_at": "2026-12-18T06:59:00Z",
+        },
+        {
+            **_rec("o2", "execution", "pipeline-job", "status FAILED OOMKilled"),
+            "observed_at": "2026-12-18T06:59:00Z",
+        },
+        {
+            **_rec(
+                "o3", "execution", "pipeline-job", "scheduler view: status SUCCEEDED"
+            ),
+            "observed_at": "2026-12-18T07:05:00Z",  # after retrieval at 07:00
+        },
+    ]
+    package = _run_bytes(
+        _bundle_bytes(records, signal_component="pipeline-job")
+    ).package
+    pipeline = _by_class(package, FailureClass.PIPELINE)
+    assert pipeline.status == "supported"
+    assert pipeline.refuting_evidence_ids == ()
+    assert package.diagnosis is not None and package.diagnosis.root_cause is not None
+
+
+def test_truncated_refutation_search_is_not_treated_as_complete() -> None:
+    records = _competing_records(with_refuter=False)
+    # Fill the tool's 50-hit search cap with ineligible contradictions; the cap must
+    # leave the competitor open rather than claiming its refutation search finished.
+    for i in range(51):
+        records.append(
+            _rec(
+                f"x{i}",
+                "log",
+                "billing-api",
+                "gateway audit: no throttling observed",
+            )
+        )
+    package = _run_bytes(_bundle_bytes(records)).package
+    api = _by_class(package, FailureClass.API)
+    assert api.status == "open"
+    assert api.refuting_evidence_ids == ()
+    assert any("result limit" in note for note in package.missing_evidence)
+    assert any("did not complete" in note for note in api.missing_evidence)
