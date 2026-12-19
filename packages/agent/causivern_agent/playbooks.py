@@ -208,10 +208,12 @@ RECOVERY = re.compile(
     re.IGNORECASE,
 )
 # A recovery phrase preceded by one of these (e.g. "not back to baseline") is not recovery.
-NEGATION = re.compile(
-    r"\b(?:not|never|no|still|without|isn't|wasn't|aren't|hasn't|haven't)\b[^.;\n]{0,30}$",
-    re.IGNORECASE,
+NEGATION_WORDS = (
+    r"\b(?:not|never|no|still|without|isn't|wasn't|aren't|hasn't|haven't)\b"
 )
+NEGATION = re.compile(NEGATION_WORDS + r"[^.;\n]{0,30}$", re.IGNORECASE)
+_NEGATION_WORD = re.compile(NEGATION_WORDS, re.IGNORECASE)
+_CLAUSE_END = re.compile(r"[.;!?\n]")
 DEPENDENCY_NAME = re.compile(
     r"\b[a-z][a-z0-9]*-(?:db|api|cache|queue|service|gateway)\b"
 )
@@ -267,3 +269,97 @@ def is_recovery(item: Evidence) -> bool:
         not NEGATION.search(text[max(0, hit.start() - 40) : hit.start()])
         for hit in RECOVERY.finditer(text)
     )
+
+
+@dataclass(frozen=True)
+class Refutation:
+    """A literal phrase that contradicts one failure class.
+
+    `phrase` doubles as the read-only search needle. Hits are always re-verified
+    locally by `refutes`, so tool-side matching differences cannot cause a rejection.
+    """
+
+    kinds: frozenset[SourceKind]
+    phrase: str
+    pattern: re.Pattern[str]
+
+    def refutes(self, item: Evidence, supporting: Sequence[Evidence]) -> bool:
+        if item.source not in self.kinds:
+            return False
+        # A record that supports the hypothesis cannot also be its refutation.
+        if item.locator in {s.locator for s in supporting}:
+            return False
+        # A contradiction must concern a component the hypothesis is about.
+        if not item.component or item.component not in {
+            s.component for s in supporting
+        }:
+            return False
+        text = item.redacted_content.lower()
+        return any(
+            not _negated_before(text, m.start()) for m in self.pattern.finditer(text)
+        )
+
+
+def _negated_before(text: str, start: int) -> bool:
+    """True when a negation word appears earlier in the phrase's clause.
+
+    Clauses end at sentence punctuation or a newline. Negation scope is deliberately
+    conservative: an ambiguous earlier negation leaves a contradiction unconfirmed
+    instead of rejecting a hypothesis, while an unrelated prior sentence does not.
+    """
+    clause = _CLAUSE_END.split(text[:start])[-1]
+    return bool(_NEGATION_WORD.search(clause))
+
+
+def _ref(kinds: Sequence[SourceKind], phrase: str) -> Refutation:
+    phrase = phrase.lower()
+    pattern = re.compile(r"(?<![a-z0-9_])" + re.escape(phrase) + r"(?![a-z0-9_])")
+    return Refutation(frozenset(kinds), phrase, pattern)
+
+
+_LOG_EXEC = (SourceKind.LOG, SourceKind.EXECUTION)
+_LOG_METRIC = (SourceKind.LOG, SourceKind.METRIC)
+
+REFUTATIONS: dict[FailureClass, tuple[Refutation, ...]] = {
+    FailureClass.PIPELINE: (
+        _ref(_LOG_EXEC, "status succeeded"),
+        _ref(_LOG_EXEC, "exited 0"),
+        _ref(_LOG_EXEC, "completed successfully"),
+    ),
+    FailureClass.SCHEMA: (
+        _ref((SourceKind.CHANGE, SourceKind.LOG), "backward compatible"),
+        _ref((SourceKind.CHANGE, SourceKind.LOG), "no breaking change"),
+    ),
+    FailureClass.SQL: (
+        _ref((SourceKind.CODE, SourceKind.CHANGE), "query unchanged"),
+        _ref((SourceKind.CODE, SourceKind.CHANGE), "filter unchanged"),
+    ),
+    FailureClass.GCP: (
+        _ref(_LOG_METRIC, "service healthy"),
+        _ref(_LOG_METRIC, "health check passed"),
+    ),
+    FailureClass.IDENTITY: (
+        _ref((SourceKind.LOG, SourceKind.CONFIG), "token valid"),
+        _ref((SourceKind.LOG, SourceKind.CONFIG), "authentication succeeded"),
+    ),
+    FailureClass.INFRASTRUCTURE: (
+        _ref(_LOG_METRIC, "no timeouts"),
+        _ref(_LOG_METRIC, "latency normal"),
+    ),
+    FailureClass.API: (
+        _ref(_LOG_METRIC, "no rate limiting"),
+        _ref(_LOG_METRIC, "no throttling"),
+    ),
+    FailureClass.DATA_QUALITY: (
+        _ref((SourceKind.SOURCE_DATA, SourceKind.METRIC), "completeness 100%"),
+        _ref((SourceKind.SOURCE_DATA, SourceKind.METRIC), "no data gaps"),
+    ),
+    FailureClass.APPLICATION: (
+        _ref(_LOG_METRIC, "no exceptions"),
+        _ref(_LOG_METRIC, "no errors"),
+    ),
+}
+
+
+def refutations_for(playbook: Playbook) -> tuple[Refutation, ...]:
+    return REFUTATIONS.get(playbook.failure_class, ())
