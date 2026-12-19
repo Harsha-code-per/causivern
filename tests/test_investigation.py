@@ -9,9 +9,10 @@ import pytest
 from causivern_agent.investigation import InvestigationBudget, investigate
 from causivern_agent.playbooks import PLAYBOOKS
 from causivern_agent.redaction import redact
-from causivern_agent.timeline import find_cycles
-from causivern_connectors.bundles import BundleAdapter
-from causivern_contracts.models import DependencyEdge
+from causivern_agent.timeline import build_dependencies, find_cycles
+from causivern_connectors.bundles import BundleAdapter, RecordQuery
+from causivern_connectors.tools import ReadOnlyEvidenceTools
+from causivern_contracts.models import DependencyEdge, Evidence, SourceKind
 from generate import SCENARIO_DIR
 
 NOW = datetime(2026, 12, 18, 7, 0, tzinfo=UTC)
@@ -158,3 +159,238 @@ def test_investigation_reads_only_permitted_source_kinds() -> None:
     ).package
     assert all(record.source == SourceKind.METRIC for record in package.evidence)
     assert package.run.state == "awaiting_review"
+
+
+# Review findings (PR #38): each test pins one reported failure -----------------
+
+SIGNAL_TIME = "2026-12-18T06:29:00Z"
+
+
+def _bundle_bytes(
+    records: list[dict[str, object]], signal_component: str = "orders-load"
+) -> bytes:
+    payload = {
+        "schema_version": "1.0",
+        "bundle_id": "review-" + uuid4().hex,
+        "created_at": "2026-12-18T06:30:00Z",
+        "signals": [
+            {
+                "source_id": "alert-1",
+                "source": "alert",
+                "component": signal_component,
+                "observed_at": SIGNAL_TIME,
+                "summary": "orders load failed",
+            }
+        ],
+        "records": records,
+    }
+    return json.dumps(payload).encode()
+
+
+def _rec(
+    source_id: str, source: str, component: str, content: object
+) -> dict[str, object]:
+    return {
+        "source_id": source_id,
+        "source": source,
+        "component": component,
+        "observed_at": "2026-12-18T06:28:00Z",
+        "content": content,
+    }
+
+
+def _run_bytes(payload: bytes, **kwargs):
+    adapter = BundleAdapter.from_json(payload)
+    return investigate(adapter, redact, run_id=uuid4(), clock=CLOCK, **kwargs)
+
+
+def _all_evidence(adapter: BundleAdapter, allowed=tuple(SourceKind)) -> list[Evidence]:
+    """Every permitted record, paged the way the investigation pages them."""
+    tools = ReadOnlyEvidenceTools(adapter, redact, allowed_sources=allowed, clock=CLOCK)
+    evidence: list[Evidence] = []
+    offset = 0
+    while True:
+        outcome = tools.list_records(RecordQuery(offset=offset, limit=500))
+        evidence.extend(outcome.evidence)
+        if outcome.scanned < 500:
+            return evidence
+        offset += 500
+
+
+def test_ordinary_sql_query_is_not_diagnosed_as_a_sql_change() -> None:
+    payload = _bundle_bytes(
+        [_rec("q1", "code", "orders-load", "SELECT id FROM orders WHERE active = true")]
+    )
+    package = _run_bytes(payload).package
+    classification = package.classification
+    assert (
+        classification is None or classification.failure_class != "sql_transformation"
+    )
+
+
+def test_changed_sql_clause_is_still_diagnosed() -> None:
+    payload = _bundle_bytes(
+        [
+            _rec(
+                "q1",
+                "code",
+                "orders-load",
+                "WHERE status = 'SHIPPED' (was 'DELIVERED' in v11)",
+            )
+        ]
+    )
+    package = _run_bytes(payload).package
+    assert package.classification.failure_class == "sql_transformation"
+
+
+def test_ordinary_timeout_config_alone_is_not_a_root_cause() -> None:
+    payload = _bundle_bytes(
+        [_rec("c1", "configuration", "api-gateway-config", "timeout_seconds=30")],
+        signal_component="api-gateway",
+    )
+    classification = _run_bytes(payload).package.classification
+    assert classification is None or (
+        classification.failure_class != "infrastructure_configuration"
+    )
+
+
+def test_unexpired_key_alone_is_not_an_identity_root_cause() -> None:
+    payload = _bundle_bytes(
+        [_rec("c1", "configuration", "sync-account", {"key_expires": "2027-12-01"})]
+    )
+    classification = _run_bytes(payload).package.classification
+    assert classification is None or (
+        classification.failure_class != "identity_connectivity"
+    )
+
+
+def test_negated_recovery_is_not_a_false_alarm() -> None:
+    payload = _bundle_bytes(
+        [_rec("l1", "log", "orders-load", "Service is not back to normal")]
+    )
+    assert _run_bytes(payload).package.completion != "false_alarm"
+
+
+def test_recovery_phrase_still_closes_a_false_alarm() -> None:
+    payload = _bundle_bytes(
+        [_rec("l1", "log", "orders-load", "latency back to baseline")]
+    )
+    assert _run_bytes(payload).package.completion == "false_alarm"
+
+
+def test_incomplete_read_cannot_produce_an_approvable_result() -> None:
+    records = [
+        _rec(f"o{i}", "execution", "pipeline-job", f"status FAILED OOMKilled batch {i}")
+        for i in range(501)
+    ]
+    package = _run_bytes(
+        _bundle_bytes(records), budget=InvestigationBudget(max_tool_calls=1)
+    ).package
+    assert package.completion == "partial"
+    assert any("Not every record" in item for item in package.missing_evidence)
+
+
+def test_unread_records_block_a_false_alarm() -> None:
+    records = [
+        _rec(f"r{i}", "log", "orders-load", "routine heartbeat") for i in range(501)
+    ]
+    records.append(_rec("ok", "log", "orders-load", "Service is back to normal"))
+    package = _run_bytes(
+        _bundle_bytes(records), budget=InvestigationBudget(max_tool_calls=1)
+    ).package
+    assert package.completion == "partial"
+    assert package.classification is None
+
+
+def test_source_filtered_pages_keep_reading_until_the_source_ends() -> None:
+    # The first page holds only code, which this run is not permitted to read.
+    records = [_rec(f"c{i}", "code", "orders-load", f"code {i}") for i in range(500)]
+    records += [
+        _rec(f"l{i}", "log", "orders-load", "routine heartbeat") for i in range(500)
+    ]
+    package = _run_bytes(
+        _bundle_bytes(records), allowed_sources=(SourceKind.LOG,)
+    ).package
+    logs = [item for item in package.evidence if item.source == SourceKind.LOG]
+    assert len(logs) == 500
+    assert not any("Not every record" in item for item in package.missing_evidence)
+
+
+def test_full_capacity_bundle_is_not_marked_incomplete() -> None:
+    records = [
+        _rec(f"s{i}", "source_data", "orders-load", f"row {i} ok")
+        for i in range(10_000)
+    ]
+    package = _run_bytes(_bundle_bytes(records)).package
+    assert not any("Not every record" in item for item in package.missing_evidence)
+
+
+def test_flagged_record_ids_stay_visible_in_the_package() -> None:
+    package = _run(_scenario("injection-in-log")).package
+    flagged = [item for item in package.missing_evidence if "instruction-like" in item]
+    assert flagged
+    known = {str(item.id) for item in package.evidence}
+    assert any(known & set(line.split()) for line in flagged)
+
+
+def test_symptom_without_supporting_records_is_left_unsupported() -> None:
+    payload = _bundle_bytes(
+        [_rec("c1", "configuration", "unrelated-service", "retry=3")]
+    )
+    package = _run_bytes(payload).package
+    assert package.diagnosis is None
+    assert package.completion == "partial"
+    assert any("symptom is unsupported" in item for item in package.missing_evidence)
+
+
+def test_deep_dependency_chain_does_not_crash_the_run() -> None:
+    records = [
+        _rec(
+            f"d{i}",
+            "configuration",
+            f"svc-{i}",
+            json.dumps({"depends_on": [f"svc-{i + 1}"]}),
+        )
+        for i in range(1500)
+    ]
+    edges, cycles = build_dependencies(
+        _all_evidence(BundleAdapter.from_json(_bundle_bytes(records)))
+    )
+    assert len(edges) == 1500
+    assert cycles == ()
+
+
+def test_dependency_cycle_is_reported_once() -> None:
+    edges = [
+        DependencyEdge(
+            upstream="svc-b",
+            downstream="svc-a",
+            relation="depends_on",
+            evidence_ids=(uuid4(),),
+        ),
+        DependencyEdge(
+            upstream="svc-a",
+            downstream="svc-b",
+            relation="depends_on",
+            evidence_ids=(uuid4(),),
+        ),
+    ]
+    notes = find_cycles(edges)
+    assert len(notes) == 1
+    assert notes[0].startswith("dependency cycle: ")
+
+
+def test_overlong_dependency_name_is_skipped_not_fatal() -> None:
+    long_name = "x" * 600 + "-db"
+    records = [
+        _rec(
+            "d1",
+            "configuration",
+            "orders-load",
+            json.dumps({"depends_on": [long_name, "ledger-db"]}),
+        )
+    ]
+    edges, _ = build_dependencies(
+        _all_evidence(BundleAdapter.from_json(_bundle_bytes(records)))
+    )
+    assert [edge.upstream for edge in edges] == ["ledger-db"]

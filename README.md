@@ -31,7 +31,7 @@ Requires Docker with Compose. Launch the local API, web shell and PostgreSQL:
 docker compose up --build
 ```
 
-Web: http://localhost:3000 · API health: http://localhost:8000/health · API schema: http://localhost:8000/docs
+Web: http://localhost:3000 · API health: http://localhost:8000/health · API schema (bearer token required): http://localhost:8000/openapi.json · interactive docs are disabled
 
 When finished, run `docker compose down`. The local database volume is retained and the containers will not start automatically on boot.
 

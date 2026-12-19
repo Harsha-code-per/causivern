@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from causivern_contracts.models import DependencyEdge, Evidence, TimelineEvent
+from pydantic import ValidationError
 
 TIMELINE_NAMESPACE: UUID = uuid5(NAMESPACE_URL, "causivern:timeline:v1")
 
@@ -45,36 +46,47 @@ def build_dependencies(
         if not isinstance(depends_on, list):
             continue
         for upstream in depends_on:
-            if isinstance(upstream, str) and upstream.strip():
-                edges.append(
-                    DependencyEdge(
-                        upstream=upstream,
-                        downstream=item.component,
-                        relation="depends_on",
-                        evidence_ids=(item.id,),
-                    )
+            if not isinstance(upstream, str) or not upstream.strip():
+                continue
+            try:
+                edge = DependencyEdge(
+                    upstream=upstream,
+                    downstream=item.component,
+                    relation="depends_on",
+                    evidence_ids=(item.id,),
                 )
+            except ValidationError:
+                # An invalid declared name is skipped; it must not abort the investigation.
+                continue
+            edges.append(edge)
     return tuple(edges), find_cycles(edges)
 
 
 def find_cycles(edges: Sequence[DependencyEdge]) -> tuple[str, ...]:
+    """Report each cycle once. Iterative, so chain depth is not limited by recursion."""
     graph: dict[str, set[str]] = {}
     for edge in edges:
         graph.setdefault(edge.downstream, set()).add(edge.upstream)
     notes: list[str] = []
     done: set[str] = set()
-
-    def visit(node: str, path: list[str]) -> None:
-        if node in path:
-            cycle = path[path.index(node) :] + [node]
-            notes.append("dependency cycle: " + " -> ".join(cycle))
-            return
-        if node in done:
-            return
-        for nxt in sorted(graph.get(node, ())):
-            visit(nxt, [*path, node])
-        done.add(node)
-
     for start in sorted(graph):
-        visit(start, [])
+        if start in done:
+            continue
+        path = [start]
+        on_path = {start}
+        stack = [iter(sorted(graph.get(start, ())))]
+        while stack:
+            nxt = next(stack[-1], None)
+            if nxt is None:
+                stack.pop()
+                node = path.pop()
+                on_path.discard(node)
+                done.add(node)
+            elif nxt in on_path:
+                cycle = path[path.index(nxt) :] + [nxt]
+                notes.append("dependency cycle: " + " -> ".join(cycle))
+            elif nxt not in done:
+                path.append(nxt)
+                on_path.add(nxt)
+                stack.append(iter(sorted(graph.get(nxt, ()))))
     return tuple(dict.fromkeys(notes))

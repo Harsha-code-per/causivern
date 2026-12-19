@@ -41,6 +41,10 @@ _INSTRUCTION_LIKE = re.compile(
 )
 
 
+# Selected (record, focus) pairs and the number of records the source returned.
+_Selection = tuple[tuple[tuple[SourceRecord, str | None], ...], int]
+
+
 class _Denied(Exception):
     """The caller asked for a source kind it is not permitted to read."""
 
@@ -54,6 +58,9 @@ class ToolOutcome:
     event: ToolEvent
     evidence: tuple[Evidence, ...] = ()
     flagged_record_ids: tuple[UUID, ...] = ()
+    # Records the source returned before permission filtering. Paging must use this
+    # count: a page can lose records to the permitted-source filter and still have more.
+    scanned: int = 0
 
 
 class ReadOnlyEvidenceTools:
@@ -92,28 +99,27 @@ class ReadOnlyEvidenceTools:
         key = json.dumps([needle, source, limit], default=str)
         return self._run("search", key, lambda: self._search(needle, source, limit))
 
-    def _list(self, query: RecordQuery) -> tuple[tuple[SourceRecord, str | None], ...]:
+    def _list(self, query: RecordQuery) -> _Selection:
         if query.source is not None and query.source not in self._allowed:
             raise _Denied
         metas = self._adapter.list_records(query)
-        return tuple(
+        kept = tuple(
             (self._adapter.read_record(meta.id), None)
             for meta in metas
             if meta.source in self._allowed
         )
+        return kept, len(metas)
 
-    def _read(self, record_id: UUID) -> tuple[tuple[SourceRecord, str | None], ...]:
+    def _read(self, record_id: UUID) -> _Selection:
         if not isinstance(record_id, UUID):
             raise TypeError("record id must be a UUID")
         record = self._adapter.read_record(record_id)
         # Same error for missing and forbidden records, so callers cannot probe.
         if record.metadata.source not in self._allowed:
             raise ValueError("source record not available")
-        return ((record, None),)
+        return ((record, None),), 1
 
-    def _search(
-        self, needle: str, source: SourceKind | None, limit: int
-    ) -> tuple[tuple[SourceRecord, str | None], ...]:
+    def _search(self, needle: str, source: SourceKind | None, limit: int) -> _Selection:
         # Validate raw input before any normalization so oversized input is cheap to refuse.
         if not isinstance(needle, str) or len(needle) > MAX_NEEDLE_CHARS:
             raise ValueError("search text outside allowed length")
@@ -139,16 +145,16 @@ class ReadOnlyEvidenceTools:
                 if pattern.search(self._clean(record.content)):
                     found.append((record, text))
                     if len(found) == limit:
-                        return tuple(found)
+                        return tuple(found), len(found)
             if len(page) < _PAGE_SIZE:
-                return tuple(found)
+                return tuple(found), len(found)
             offset += len(page)
 
     def _run(
         self,
         tool: str,
         key: str,
-        select: Callable[[], tuple[tuple[SourceRecord, str | None], ...]],
+        select: Callable[[], _Selection],
     ) -> ToolOutcome:
         self._calls += 1
         event_id = uuid5(_TOOL_NAMESPACE, f"{self._calls}|{tool}|{key}")
@@ -157,8 +163,10 @@ class ReadOnlyEvidenceTools:
         error_code: str | None = None
         evidence: list[Evidence] = []
         flagged: list[UUID] = []
+        scanned = 0
         try:
-            for record, focus in select():
+            found, scanned = select()
+            for record, focus in found:
                 item, instruction_like = self._evidence(
                     record, event_id, started, focus
                 )
@@ -187,7 +195,7 @@ class ReadOnlyEvidenceTools:
             evidence_ids=tuple(item.id for item in evidence),
             error_code=error_code,
         )
-        return ToolOutcome(event, tuple(evidence), tuple(flagged))
+        return ToolOutcome(event, tuple(evidence), tuple(flagged), scanned)
 
     def _clean(self, text: str) -> str:
         try:

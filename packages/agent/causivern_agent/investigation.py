@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from causivern_connectors.bundles import BundleAdapter, RecordQuery
+from causivern_connectors.bundles import MAX_RECORDS, BundleAdapter, RecordQuery
 from causivern_connectors.tools import ReadOnlyEvidenceTools
 from causivern_contracts.models import (
     ApprovalPackage,
@@ -35,7 +35,7 @@ from causivern_contracts.models import (
 )
 from pydantic import ValidationError
 
-from .detect import group_signals, severity_for
+from .detect import CORRELATION_WINDOW, group_signals, severity_for
 from .playbooks import (
     PLAYBOOKS,
     Playbook,
@@ -54,6 +54,17 @@ MAX_CONFIDENCE = 0.9
 UNDETERMINED_CONFIDENCE = 0.3
 FALLBACK_CONFIDENCE = 0.35
 MISSING_FALLBACK = "No known failure signature matched; manual review is needed"
+UNSUPPORTED_SYMPTOM = (
+    "No retrieved record supports the earliest signal; the symptom is unsupported"
+)
+UNREAD_RECOVERY = (
+    "Not every record was read, so the recovery signal cannot close the incident"
+)
+FLAGGED_LISTING_LIMIT = 50
+# Records of observed state (metrics, logs, executions, source data) can support a symptom.
+_OBSERVED_EFFECT = frozenset(
+    {SourceKind.METRIC, SourceKind.LOG, SourceKind.EXECUTION, SourceKind.SOURCE_DATA}
+)
 
 
 class InvestigationError(RuntimeError):
@@ -102,7 +113,13 @@ def investigate(
     budget: InvestigationBudget = InvestigationBudget(),
     clock: Callable[[], datetime] = _utc_now,
     allowed_sources: Iterable[SourceKind] = tuple(SourceKind),
+    sequence_start: int = 0,
 ) -> InvestigationResult:
+    """Run one bounded investigation.
+
+    `sequence_start` continues the event numbering of an earlier revision of the same
+    run, so an event cursor from that revision still selects only newer events.
+    """
     started = clock()
     incident = adapter.project_incident(sanitize)
     tools = ReadOnlyEvidenceTools(
@@ -124,7 +141,7 @@ def investigate(
         events.append(
             RunEvent(
                 run_id=run_id,
-                sequence=len(events) + 1,
+                sequence=sequence_start + len(events) + 1,
                 occurred_at=clock(),
                 kind=kind,  # type: ignore[arg-type]
                 summary=summary,
@@ -173,16 +190,30 @@ def investigate(
         flagged.update(
             canonical.get(item_id, item_id) for item_id in outcome.flagged_record_ids
         )
-        if len(outcome.evidence) < PAGE_SIZE:
+        # A page shorter than PAGE_SIZE is the last one. A full page that reaches the
+        # maximum record count is also the last, since a bundle cannot hold more.
+        if outcome.scanned < PAGE_SIZE or offset + outcome.scanned >= MAX_RECORDS:
             complete_read = True
             break
         offset += PAGE_SIZE
 
     if flagged:
+        flagged_ids = sorted(flagged, key=str)
         note(
             "loop",
             f"{len(flagged)} records held instruction-like text; not used as cause evidence",
+            flagged_ids[:FLAGGED_LISTING_LIMIT],
         )
+        # The record IDs stay visible in the package so reviewers can see which
+        # retrieved content was treated as untrusted.
+        for flagged_id in flagged_ids[:FLAGGED_LISTING_LIMIT]:
+            missing.append(
+                f"Record {flagged_id} held instruction-like text and was not used as cause evidence"
+            )
+        if len(flagged_ids) > FLAGGED_LISTING_LIMIT:
+            missing.append(
+                f"{len(flagged_ids) - FLAGGED_LISTING_LIMIT} more flagged records were not used as cause evidence"
+            )
     all_items = tuple(evidence.values())
     usable = tuple(item for item in all_items if item.id not in flagged)
     related, first_signal = group_signals(incident)
@@ -296,14 +327,6 @@ def _decide(
     if not complete_read:
         missing.append("Not every record was read, so absent evidence is unconfirmed")
     related_ids = tuple(signal.id for signal in related)
-    symptom_evidence = next(
-        (item for item in usable if item.component == first_signal.component), usable[0]
-    )
-    symptom = Claim(
-        id=_id(run_id, "symptom"),
-        statement=first_signal.summary,
-        evidence_ids=(symptom_evidence.id,),
-    )
 
     hits = {pb: matches(pb, usable) for pb in PLAYBOOKS}
     hits = {pb: items for pb, items in hits.items() if items}
@@ -311,6 +334,9 @@ def _decide(
     recovered = any(is_recovery(item) for item in usable)
 
     if not hits and recovered:
+        if not complete_read:
+            # Unread records could contradict the recovery, so no false alarm is claimed.
+            return _Decision(None, None, (), (), "partial", (UNREAD_RECOVERY,))
         recovery_items = tuple(item for item in usable if is_recovery(item))
         classification = Classification(
             outcome="false_alarm",
@@ -322,6 +348,17 @@ def _decide(
             evidence_ids=_ids(recovery_items),
         )
         return _Decision(classification, None, (), (), "false_alarm", ())
+
+    symptom_items = _symptom_items(usable, first_signal)
+    if not symptom_items:
+        return _Decision(None, None, (), (), "partial", (UNSUPPORTED_SYMPTOM,))
+    symptom = Claim(
+        id=_id(run_id, "symptom"),
+        statement=first_signal.summary,
+        evidence_ids=_ids(symptom_items),
+    )
+    # Unread records can contradict a match, so only a complete read may be approved.
+    completion = "complete" if complete_read else "partial"
 
     tie = len(ranked) > 1 and len(ranked[0][1]) == len(ranked[1][1])
 
@@ -378,7 +415,7 @@ def _decide(
             evidence_ids=root_ids,
         )
         return _Decision(
-            classification, diagnosis, hypotheses, (recommendation,), "complete", ()
+            classification, diagnosis, hypotheses, (recommendation,), completion, ()
         )
 
     if hits and tie:
@@ -451,6 +488,20 @@ def _decide(
     )
     return _Decision(
         classification, diagnosis, (), (recommendation,), "partial", (MISSING_FALLBACK,)
+    )
+
+
+def _symptom_items(usable: Sequence[Evidence], signal: Signal) -> tuple[Evidence, ...]:
+    """Records that support the symptom: same component first, else observed effects nearby."""
+    same = tuple(item for item in usable if item.component == signal.component)
+    if same:
+        return same
+    return tuple(
+        item
+        for item in usable
+        if item.source in _OBSERVED_EFFECT
+        and item.observed_at is not None
+        and abs(item.observed_at - signal.observed_at) <= CORRELATION_WINDOW
     )
 
 

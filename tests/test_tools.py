@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -315,3 +316,10 @@ def test_path_and_url_shaped_input_is_plain_text_only(needle: str) -> None:
     outcome = _tools(adapter).search(needle)
     assert outcome.event.status == "success"
     assert outcome.evidence == ()
+
+
+def test_evidence_digest_matches_the_returned_content() -> None:
+    adapter = _bundle([_record("r1", "login ok password=hunter2secret")])
+    (item,) = _tools(adapter).list_records(RecordQuery()).evidence
+    expected = sha256(item.redacted_content.encode("utf-8")).hexdigest()
+    assert item.sha256 == expected

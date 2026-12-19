@@ -1,17 +1,19 @@
 """HTTP API for ingestion, investigation runs, packages, traces and reviews (#13).
 
 Single-tenant, in-process: one API token (CAUSIVERN_API_TOKEN) authorizes every
-call except /health. Requests are read-only with respect to sources. Errors never
-include bundle contents. Durable storage and multi-user authorization are not
-implemented yet and are tracked in #13 and #19.
+call except /health. Interactive docs are disabled; the OpenAPI schema is served
+only to authorized callers at /openapi.json. Requests are read-only with respect to
+sources. Errors never include bundle contents. Durable storage and multi-user
+authorization are not implemented yet and are tracked in #13 and #19.
 """
 
 import hmac
+import json
 import os
 import threading
 from datetime import UTC, datetime
 from hashlib import sha256
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID, uuid4
 
 from causivern_agent.investigation import InvestigationResult, investigate
@@ -30,7 +32,13 @@ from causivern_contracts.models import (
 )
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 
-app = FastAPI(title="Causivern", version="0.1.0")
+app = FastAPI(
+    title="Causivern",
+    version="0.1.0",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 
 _LOCK = threading.Lock()
 _STORE = ReviewStore()
@@ -48,8 +56,11 @@ def require_token(authorization: Annotated[str | None, Header()] = None) -> str:
     expected = os.environ.get("CAUSIVERN_API_TOKEN", "")
     if not expected:
         raise HTTPException(503, "API token is not configured")
-    scheme, _, token = (authorization or "").partition(" ")
-    if scheme != "Bearer" or not hmac.compare_digest(token.encode(), expected.encode()):
+    # RFC 7235: the scheme is case-insensitive and any run of whitespace may separate it.
+    parts = (authorization or "").split()
+    if len(parts) != 2 or parts[0].lower() != "bearer":
+        raise HTTPException(401, "missing or invalid token")
+    if not hmac.compare_digest(parts[1].encode(), expected.encode()):
         raise HTTPException(401, "missing or invalid token")
     return _ACTOR
 
@@ -57,16 +68,39 @@ def require_token(authorization: Annotated[str | None, Header()] = None) -> str:
 Auth = Annotated[str, Depends(require_token)]
 
 
-def _run_or_404(run_id: UUID):
+def _run_or_404(run_id: UUID) -> RunRecord:
     try:
         return _STORE.get(run_id)
     except ReviewError as exc:
         raise HTTPException(exc.status, exc.message) from None
 
 
+def _revision_or_404(record: RunRecord, revision: int | None):
+    """The current investigation, or the immutable snapshot of a given revision."""
+    if revision is None:
+        return record.result
+    found = record.result_for(revision)
+    if found is None:
+        raise HTTPException(404, "revision not found")
+    return found
+
+
+def _canonical_digest(body: bytes) -> str:
+    """Digest of the parsed bundle, so equivalent JSON (whitespace, key order) matches."""
+    canonical = json.dumps(
+        json.loads(body), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    return sha256(canonical.encode("utf-8")).hexdigest()
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/openapi.json", include_in_schema=False)
+def openapi_schema(_: Auth) -> dict[str, Any]:
+    return app.openapi()
 
 
 @app.post("/incidents", status_code=201, response_model=Incident)
@@ -91,7 +125,7 @@ async def create_incident(request: Request, response: Response, _: Auth) -> Inci
     except BundleError as exc:
         raise HTTPException(422, str(exc)) from None
     incident = adapter.project_incident(redact)
-    digest = sha256(body).hexdigest()
+    digest = _canonical_digest(body)
     with _LOCK:
         stored = _INCIDENTS.get(incident.id)
         if stored is not None:
@@ -138,15 +172,23 @@ def get_run(run_id: UUID, _: Auth) -> Run:
     return _run_or_404(run_id).run()
 
 
+RevisionQuery = Annotated[int | None, Query(ge=1)]
+
+
 @app.get("/runs/{run_id}/package", response_model=ApprovalPackage)
-def get_package(run_id: UUID, _: Auth) -> ApprovalPackage:
-    return _run_or_404(run_id).result.package
+def get_package(
+    run_id: UUID, _: Auth, revision: RevisionQuery = None
+) -> ApprovalPackage:
+    return _revision_or_404(_run_or_404(run_id), revision).package
 
 
 @app.get("/runs/{run_id}/trace", response_model=RunTrace)
-def get_trace(run_id: UUID, _: Auth) -> RunTrace:
+def get_trace(run_id: UUID, _: Auth, revision: RevisionQuery = None) -> RunTrace:
     record = _run_or_404(run_id)
-    return record.result.trace.model_copy(update={"run": record.run()})
+    result = _revision_or_404(record, revision)
+    if result is record.result:
+        return result.trace.model_copy(update={"run": record.run()})
+    return result.trace
 
 
 @app.get("/runs/{run_id}/events", response_model=list[RunEvent])
@@ -161,13 +203,23 @@ def get_events(
 
 @app.post("/runs/{run_id}/review", status_code=201, response_model=ReviewRecord)
 def review_run(run_id: UUID, body: ReviewRequest, actor: Auth) -> ReviewRecord:
-    def rerun(revision: int, incident_id: UUID) -> InvestigationResult:
+    def rerun(
+        revision: int, incident_id: UUID, sequence_start: int
+    ) -> InvestigationResult:
         adapter = _INCIDENTS[incident_id][1]
         return investigate(
-            adapter, redact, run_id=run_id, revision=revision, clock=_now
+            adapter,
+            redact,
+            run_id=run_id,
+            revision=revision,
+            clock=_now,
+            sequence_start=sequence_start,
         )
 
     try:
-        return _STORE.decide(run_id, body, actor, _now(), rerun)
+        # Shares _LOCK with start_run, so the active-run check and a re-investigation
+        # cannot interleave and leave two runs awaiting review for one incident.
+        with _LOCK:
+            return _STORE.decide(run_id, body, actor, _now(), rerun)
     except ReviewError as exc:
         raise HTTPException(exc.status, exc.message) from None

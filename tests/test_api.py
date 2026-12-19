@@ -1,10 +1,14 @@
 """Run API: auth, ingestion, run lifecycle, package/trace access and review rules."""
 
 import json
-from uuid import uuid4
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
 
 import pytest
+from causivern_agent.investigation import InvestigationResult, investigate
+from causivern_agent.redaction import redact
 from causivern_api.main import app
+from causivern_connectors.bundles import BundleAdapter
 from fastapi.testclient import TestClient
 from generate import SCENARIO_DIR
 
@@ -240,3 +244,129 @@ def test_non_numeric_content_length_is_rejected(client: TestClient) -> None:
         "/incidents", content=b"{}", headers={**AUTH, "Content-Length": "abc"}
     )
     assert response.status_code == 400
+
+
+# Review findings (PR #38) -----------------------------------------------------
+
+
+def test_bearer_scheme_is_case_insensitive_and_whitespace_tolerant(
+    client: TestClient,
+) -> None:
+    headers = {"Authorization": f"bearer    {TOKEN}"}
+    # Authenticated, so the empty body fails validation instead of returning 401.
+    assert client.post("/incidents", content=b"{}", headers=headers).status_code == 422
+
+
+def test_equivalent_bundle_json_returns_the_same_incident(client: TestClient) -> None:
+    data = json.loads(_bundle("pipeline-oom"))
+    first = client.post("/incidents", content=json.dumps(data).encode(), headers=AUTH)
+    reformatted = json.dumps(data, indent=3, sort_keys=True).encode()
+    second = client.post("/incidents", content=reformatted, headers=AUTH)
+    assert first.status_code == 201
+    assert second.status_code == 200
+    assert second.json()["id"] == first.json()["id"]
+
+
+def test_interactive_docs_are_closed_and_schema_needs_a_token(
+    client: TestClient,
+) -> None:
+    assert client.get("/docs").status_code == 404
+    assert client.get("/redoc").status_code == 404
+    assert client.get("/openapi.json").status_code == 401
+    schema = client.get("/openapi.json", headers=AUTH)
+    assert schema.status_code == 200 and "paths" in schema.json()
+
+
+def test_superseded_revisions_stay_retrievable(client: TestClient) -> None:
+    run_id = _start(client, _ingest(client, "pipeline-oom")).json()["id"]
+    review = client.post(
+        f"/runs/{run_id}/review",
+        json={
+            "revision": 1,
+            "idempotency_key": str(uuid4()),
+            "decision": "request_investigation",
+            "feedback": "check the upstream extract",
+        },
+        headers=AUTH,
+    )
+    assert review.status_code == 201, review.text
+    current = client.get(f"/runs/{run_id}", headers=AUTH).json()
+    assert current["revision"] == 2 and current["state"] == "awaiting_review"
+    past = client.get(f"/runs/{run_id}/package?revision=1", headers=AUTH)
+    assert past.status_code == 200 and past.json()["run"]["revision"] == 1
+    assert (
+        client.get(f"/runs/{run_id}/package?revision=9", headers=AUTH).status_code
+        == 404
+    )
+
+
+def test_event_numbers_continue_across_revisions(client: TestClient) -> None:
+    run_id = _start(client, _ingest(client, "pipeline-oom")).json()["id"]
+    first_trace = client.get(f"/runs/{run_id}/trace?revision=1", headers=AUTH).json()
+    last_first = max(event["sequence"] for event in first_trace["events"])
+    client.post(
+        f"/runs/{run_id}/review",
+        json={
+            "revision": 1,
+            "idempotency_key": str(uuid4()),
+            "decision": "request_investigation",
+            "feedback": "more context",
+        },
+        headers=AUTH,
+    )
+    events = client.get(f"/runs/{run_id}/events?after={last_first}", headers=AUTH)
+    assert events.status_code == 200
+    assert events.json(), "a cursor from revision 1 must still see revision 2 events"
+    assert min(event["sequence"] for event in events.json()) > last_first
+
+
+def test_failed_rerun_leaves_the_run_unchanged() -> None:
+    from causivern_agent.review import ReviewError, ReviewStore, RunRecord
+    from causivern_contracts.models import ReviewRequest
+
+    result = investigate(
+        BundleAdapter.from_json(_bundle("pipeline-oom")), redact, run_id=uuid4()
+    )
+    store = ReviewStore()
+    run_id = result.package.run.id
+    store.add(RunRecord(result=result))
+
+    def broken(revision: int, incident_id: UUID, sequence_start: int):
+        raise RuntimeError("internal detail")
+
+    request = ReviewRequest(
+        revision=1,
+        idempotency_key=uuid4(),
+        decision="request_investigation",
+        feedback="check again",
+    )
+    with pytest.raises(ReviewError) as caught:
+        store.decide(run_id, request, "api-user", datetime.now(UTC), broken)
+    assert caught.value.status == 500
+    assert "internal detail" not in caught.value.message
+    record = store.get(run_id)
+    assert record.state == "awaiting_review"
+    assert record.feedback == []
+
+
+def test_failed_assembly_is_final_and_not_reviewable() -> None:
+    from causivern_agent.review import ReviewError, ReviewStore, RunRecord
+    from causivern_contracts.models import ReviewRequest
+
+    result = investigate(
+        BundleAdapter.from_json(_bundle("pipeline-oom")), redact, run_id=uuid4()
+    )
+    failed_run = result.package.run.model_copy(update={"state": "failed"})
+    failed = InvestigationResult(
+        package=result.package.model_copy(update={"run": failed_run}),
+        trace=result.trace,
+    )
+    store = ReviewStore()
+    store.add(RunRecord(result=failed))
+    assert store.get(failed.package.run.id).run().state == "failed"
+    request = ReviewRequest(revision=1, idempotency_key=uuid4(), decision="approve")
+    with pytest.raises(ReviewError) as caught:
+        store.decide(
+            failed.package.run.id, request, "api-user", datetime.now(UTC), None
+        )
+    assert caught.value.status == 409

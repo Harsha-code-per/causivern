@@ -31,13 +31,26 @@ LOCATION_PRIORITY: tuple[SourceKind, ...] = (
 
 @dataclass(frozen=True)
 class Signature:
+    """A generic marker of a failure class.
+
+    `context` must also match the same record. A `corroborating` signature never
+    starts a match on its own: it is kept only when a non-corroborating signature
+    of the same playbook matched, so ordinary configuration or queries cannot
+    become a root cause by themselves.
+    """
+
     kinds: frozenset[SourceKind]
     pattern: re.Pattern[str]
+    context: re.Pattern[str] | None = None
+    corroborating: bool = False
 
     def matches(self, item: Evidence) -> bool:
-        return item.source in self.kinds and bool(
-            self.pattern.search(item.redacted_content)
-        )
+        if item.source not in self.kinds:
+            return False
+        text = item.redacted_content
+        if not self.pattern.search(text):
+            return False
+        return self.context is None or bool(self.context.search(text))
 
 
 @dataclass(frozen=True)
@@ -52,8 +65,21 @@ class Playbook:
     rollback: tuple[str, ...]
 
 
-def _sig(kinds: Sequence[SourceKind], pattern: str) -> Signature:
-    return Signature(frozenset(kinds), re.compile(pattern, re.IGNORECASE))
+def _sig(
+    kinds: Sequence[SourceKind],
+    pattern: str,
+    *,
+    context: str | None = None,
+    corroborating: bool = False,
+    case_sensitive: bool = False,
+) -> Signature:
+    flags = 0 if case_sensitive else re.IGNORECASE
+    return Signature(
+        frozenset(kinds),
+        re.compile(pattern, flags),
+        re.compile(context, re.IGNORECASE) if context else None,
+        corroborating,
+    )
 
 
 _LOG = SourceKind.LOG
@@ -92,7 +118,15 @@ PLAYBOOKS: tuple[Playbook, ...] = (
     Playbook(
         failure_class=FailureClass.SQL,
         summary="A transformation filter or join changed",
-        signatures=(_sig([_CODE], r"\b(?:WHERE|JOIN|GROUP BY|HAVING)\b"),),
+        # A clause alone is ordinary SQL. A change marker in the same record is required.
+        signatures=(
+            _sig(
+                [_CODE],
+                r"\b(?:WHERE|JOIN|GROUP BY|HAVING)\b",
+                context=r"\b(?:was|previously|formerly|changed from)\b",
+                case_sensitive=True,
+            ),
+        ),
         action="code",
         change="Revert the changed filter or join in the {component} transformation",
         risks=("Reverting may reintroduce the earlier data issue",),
@@ -116,7 +150,7 @@ PLAYBOOKS: tuple[Playbook, ...] = (
         summary="A credential is expired or denied",
         signatures=(
             _sig([_LOG], r"invalid_grant|PERMISSION_DENIED|token expired"),
-            _sig([_CONFIG], r"key_expires"),
+            _sig([_CONFIG], r"key_expires", corroborating=True),
         ),
         action="permission",
         change="Rotate the expired credential used by {component}",
@@ -127,7 +161,10 @@ PLAYBOOKS: tuple[Playbook, ...] = (
     Playbook(
         failure_class=FailureClass.INFRASTRUCTURE,
         summary="A timeout in gateway configuration is too strict",
-        signatures=(_sig([_CONFIG, _LOG], r"timeout_seconds=\d|timed out after"),),
+        signatures=(
+            _sig([_LOG], r"timed out after"),
+            _sig([_CONFIG], r"timeout_seconds=\d", corroborating=True),
+        ),
         action="configuration",
         change="Restore the previous timeout setting in {component}",
         risks=("Longer timeouts hold connections open",),
@@ -170,14 +207,31 @@ RECOVERY = re.compile(
     r"back to|reclaimed|maintenance window|within threshold|below threshold",
     re.IGNORECASE,
 )
+# A recovery phrase preceded by one of these (e.g. "not back to baseline") is not recovery.
+NEGATION = re.compile(
+    r"\b(?:not|never|no|still|without|isn't|wasn't|aren't|hasn't|haven't)\b[^.;\n]{0,30}$",
+    re.IGNORECASE,
+)
 DEPENDENCY_NAME = re.compile(
     r"\b[a-z][a-z0-9]*-(?:db|api|cache|queue|service|gateway)\b"
 )
 
 
 def matches(playbook: Playbook, items: Sequence[Evidence]) -> tuple[Evidence, ...]:
+    primary = {
+        item.id
+        for item in items
+        if any(
+            sig.matches(item) for sig in playbook.signatures if not sig.corroborating
+        )
+    }
+    if not primary:
+        return ()
     return tuple(
-        item for item in items if any(sig.matches(item) for sig in playbook.signatures)
+        item
+        for item in items
+        if item.id in primary
+        or any(sig.corroborating and sig.matches(item) for sig in playbook.signatures)
     )
 
 
@@ -206,6 +260,10 @@ def dependency_names(items: Sequence[Evidence]) -> set[str]:
 
 
 def is_recovery(item: Evidence) -> bool:
-    return item.source != SourceKind.ALERT and bool(
-        RECOVERY.search(item.redacted_content)
+    if item.source == SourceKind.ALERT:
+        return False
+    text = item.redacted_content
+    return any(
+        not NEGATION.search(text[max(0, hit.start() - 40) : hit.start()])
+        for hit in RECOVERY.finditer(text)
     )

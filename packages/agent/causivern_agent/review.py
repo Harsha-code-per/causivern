@@ -6,7 +6,9 @@ the decision state lives on the run record, not inside the package.
 
 Rejected: stale revisions, replayed idempotency keys with a different payload,
 decisions on finished runs, approval of partial results, and re-investigation
-beyond MAX_REVISIONS. Storage is in memory; durable storage is tracked in #13.
+beyond MAX_REVISIONS. A re-investigation runs before any state changes, so a failed
+re-run leaves the run awaiting review. Earlier revisions stay retrievable. Storage
+is in memory; durable storage is tracked in #13.
 """
 
 import threading
@@ -32,17 +34,25 @@ class ReviewError(Exception):
         self.message = message
 
 
-# Re-runs the investigation for a new revision. Must not call back into the store.
-Rerun = Callable[[int, UUID], InvestigationResult]
+# Re-runs the investigation for a new revision, continuing event numbering from
+# `sequence_start`. Must not call back into the store.
+Rerun = Callable[[int, UUID, int], InvestigationResult]
 
 
 @dataclass
 class RunRecord:
     result: InvestigationResult
-    state: str = "awaiting_review"
+    # Defaults to the investigation's own state, so a failed assembly is never reviewable.
+    state: str = ""
     feedback: list[str] = field(default_factory=list)
     reviews: list[ReviewRecord] = field(default_factory=list)
     keys: dict[UUID, ReviewRecord] = field(default_factory=dict)
+    # Superseded revisions, oldest first. Their packages stay immutable and retrievable.
+    history: list[InvestigationResult] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if not self.state:
+            self.state = self.result.package.run.state
 
     @property
     def run_id(self) -> UUID:
@@ -50,6 +60,15 @@ class RunRecord:
 
     def run(self) -> Run:
         return self.result.package.run.model_copy(update={"state": self.state})
+
+    def result_for(self, revision: int) -> InvestigationResult | None:
+        for past in (*self.history, self.result):
+            if past.package.run.revision == revision:
+                return past
+        return None
+
+    def last_sequence(self) -> int:
+        return max((event.sequence for event in self.result.trace.events), default=0)
 
 
 class ReviewStore:
@@ -108,16 +127,24 @@ class ReviewStore:
                 if run.revision >= MAX_REVISIONS:
                     raise ReviewError(409, "investigation revision limit reached")
                 assert request.feedback is not None  # enforced by ReviewRequest
+                # Run first: if the re-investigation fails, no state has changed.
+                try:
+                    rerun_result = rerun(
+                        run.revision + 1,
+                        record.result.package.incident.id,
+                        record.last_sequence(),
+                    )
+                except Exception:  # noqa: BLE001 - report failure without internals
+                    raise ReviewError(
+                        500, "re-investigation failed; the run is unchanged"
+                    ) from None
                 record.feedback.append(request.feedback)
-                record.state = "superseded"
-                rerun_result = rerun(
-                    run.revision + 1, record.result.package.incident.id
-                )
                 record = RunRecord(
                     result=rerun_result,
                     feedback=record.feedback,
                     reviews=record.reviews,
                     keys=record.keys,
+                    history=[*record.history, record.result],
                 )
                 self._runs[run_id] = record
 
