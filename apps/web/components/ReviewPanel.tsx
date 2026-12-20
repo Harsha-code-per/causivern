@@ -37,6 +37,7 @@ export function ReviewPanel({
   });
   const restoreFocusFor = useRef<Decision | null>(null);
   const shouldRestoreFocus = useRef(false);
+  const currentRun = useRef({ runId, revision });
   const confirmRef = useRef<HTMLButtonElement | null>(null);
 
   const { feedback, pendingDecision, submitting, error, statusMessage, attemptKey, recorded } =
@@ -57,7 +58,8 @@ export function ReviewPanel({
   }, [pendingDecision]);
 
   useEffect(() => {
-    dispatch({ type: "run_changed" });
+    dispatch({ type: "run_changed", sameRun: currentRun.current.runId === runId });
+    currentRun.current = { runId, revision };
   }, [runId, revision]);
 
   function beginDecision(decision: Decision) {
@@ -90,6 +92,7 @@ export function ReviewPanel({
       const data = (await response.json().catch(() => null)) as
         | { detail?: string; run_id?: string }
         | null;
+      if (currentRun.current.runId !== runId || currentRun.current.revision !== revision) return;
       if (!response.ok) {
         dispatch({
           type: "failed",
@@ -103,6 +106,7 @@ export function ReviewPanel({
       dispatch({ type: "recorded", decision });
       router.refresh();
     } catch {
+      if (currentRun.current.runId !== runId || currentRun.current.revision !== revision) return;
       dispatch({
         type: "failed",
         message:
@@ -112,7 +116,7 @@ export function ReviewPanel({
   }
 
   return (
-    <section aria-labelledby="review-title" aria-busy={submitting} className="review-panel">
+    <section aria-labelledby="review-title" aria-busy={submitting} className="review-panel" onKeyDown={(event) => { if (event.key === "Escape" && pendingDecision && !submitting) { event.preventDefault(); cancelDecision(); } }}>
       <div className="review-head">
         <h2 id="review-title" className="section-title">
           Human review
@@ -202,12 +206,7 @@ export function ReviewPanel({
               role="group"
               aria-labelledby="confirm-title"
               aria-describedby="confirm-consequence"
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && !submitting) {
-                  event.preventDefault();
-                  cancelDecision();
-                }
-              }}
+
             >
               <p id="confirm-title" className="confirm-title">
                 Confirm: {REVIEW_DECISION_COPY[pendingDecision].label}

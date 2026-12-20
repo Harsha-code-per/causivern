@@ -219,7 +219,7 @@ test("review form keeps the idempotency key for retry and blocks repeats after r
   });
   assert.equal(duplicate, recorded);
 
-  const nextRevision = reviewFormReducer(recorded, { type: "run_changed" });
+  const nextRevision = reviewFormReducer(recorded, { type: "run_changed", sameRun: true });
   assert.equal(nextRevision.recorded, false);
   assert.equal(nextRevision.pendingDecision, null);
   assert.equal(nextRevision.feedback, "");
@@ -227,7 +227,8 @@ test("review form keeps the idempotency key for retry and blocks repeats after r
 
   const unrelated = reviewFormReducer(
     { ...EMPTY_REVIEW_FORM, statusMessage: "stale" },
-    { type: "run_changed" },
+    { type: "run_changed", sameRun: false },
   );
   assert.equal(unrelated.statusMessage, null);
+  assert.equal(reviewFormReducer(recorded, { type: "run_changed", sameRun: false }).statusMessage, null);
 });

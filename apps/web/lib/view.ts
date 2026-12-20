@@ -199,7 +199,7 @@ export type ReviewFormAction =
   | { type: "submitting" }
   | { type: "failed"; message: string }
   | { type: "recorded"; decision: Decision }
-  | { type: "run_changed" };
+  | { type: "run_changed"; sameRun: boolean };
 
 /** Pure state changes for the human review confirmation and submission flow. */
 export function reviewFormReducer(
@@ -256,7 +256,7 @@ export function reviewFormReducer(
     case "run_changed":
       return {
         ...EMPTY_REVIEW_FORM,
-        statusMessage: state.recorded ? state.statusMessage : null,
+        statusMessage: action.sameRun && state.recorded ? state.statusMessage : null,
       };
   }
 }
