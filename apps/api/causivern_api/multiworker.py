@@ -8,6 +8,7 @@ without changing route handlers or domain logic.
 
 from __future__ import annotations
 
+import asyncio
 import fcntl
 import hmac
 import json
@@ -21,11 +22,23 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Any, Protocol
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import simplejson
-from causivern_agent.byok import ByokSettingsService
+from causivern_agent.byok import (
+    ByokSettingsService,
+    EncryptedCredentialVault,
+    FileCredentialStore,
+    load_master_key_from_env,
+)
 from causivern_agent.investigation import InvestigationResult, investigate
+from causivern_agent.model_pool import PoolAccount
+from causivern_agent.orchestrator import (
+    CheckpointStore,
+    FileCheckpointStore,
+    OrchestrationError,
+    run_resumable_investigation,
+)
 from causivern_agent.redaction import is_sensitive_field, redact
 from causivern_agent.render import render_markdown
 from causivern_agent.review import ReviewError, ReviewStore, RunRecord
@@ -606,6 +619,7 @@ def create_scoped_app(
     authenticator: WorkspaceAuthenticator,
     *,
     byok_service: ByokSettingsService | None = None,
+    checkpoints: CheckpointStore | None = None,
 ) -> FastAPI:
     """Build a workspace-scoped FastAPI application safe for multi-worker use."""
     app = FastAPI(
@@ -706,31 +720,63 @@ def create_scoped_app(
         ]
 
     @app.post("/incidents/{incident_id}/runs", status_code=202, response_model=Run)
-    def start_run(
+    async def start_run(
         incident_id: UUID,
         body: StartRunRequest,
         response: Response,
         workspace_id: str = Depends(require_workspace),
     ) -> Run:
         response.headers["Cache-Control"] = "no-store"
-        prior = store.run_for_key(workspace_id, incident_id, body.idempotency_key)
+        prior = await run_in_threadpool(
+            store.run_for_key, workspace_id, incident_id, body.idempotency_key
+        )
         if prior is not None:
             response.status_code = 200
             return prior.run()
-        stored = store.get_incident(workspace_id, incident_id)
+        stored = await run_in_threadpool(store.get_incident, workspace_id, incident_id)
         if stored is None:
             raise HTTPException(404, "incident not found")
-        if store.awaiting_review(workspace_id, incident_id):
+        if await run_in_threadpool(store.awaiting_review, workspace_id, incident_id):
             raise HTTPException(
                 409, "an investigation for this incident is awaiting review"
             )
         adapter = BundleAdapter.from_json(stored[1])
-        run_id = uuid4()
-        record = RunRecord(
-            result=investigate(adapter, redact, run_id=run_id, clock=_now)
+        # Stable, scoped identity survives a crash between checkpoint and Run commit.
+        run_id = UUID(
+            store.fingerprint(
+                f"{workspace_id}:{incident_id}:{body.idempotency_key}".encode()
+            )[:32]
         )
+        if checkpoints is not None:
+            try:
+                result, _ = await run_in_threadpool(
+                    lambda: asyncio.run(
+                        run_resumable_investigation(
+                            adapter,
+                            redact,
+                            run_id=run_id,
+                            checkpoints=checkpoints,
+                            # Durable account quotas must be wired before external inference.
+                            model_pool=None,
+                            data_kind="redacted",
+                            clock=_now,
+                        )
+                    )
+                )
+            except OrchestrationError:
+                raise HTTPException(
+                    503,
+                    "checkpoint storage unavailable",
+                    headers={"Cache-Control": "no-store"},
+                ) from None
+        else:
+            result = await run_in_threadpool(
+                investigate, adapter, redact, run_id=run_id, clock=_now
+            )
+        record = RunRecord(result=result)
         try:
-            created, saved = store.create_run_atomic(
+            created, saved = await run_in_threadpool(
+                store.create_run_atomic,
                 workspace_id,
                 incident_id,
                 body.idempotency_key,
@@ -865,6 +911,21 @@ def create_scoped_app(
             inc = store.get_incident(workspace_id, incident_id)
             if inc is None:
                 raise ReviewError(404, "incident not found")
+            if checkpoints is not None:
+                result, _ = asyncio.run(
+                    run_resumable_investigation(
+                        BundleAdapter.from_json(inc[1]),
+                        redact,
+                        run_id=run_id,
+                        revision=revision,
+                        checkpoints=checkpoints,
+                        model_pool=None,
+                        data_kind="redacted",
+                        clock=_now,
+                        sequence_start=sequence_start,
+                    )
+                )
+                return result
             return investigate(
                 BundleAdapter.from_json(inc[1]),
                 redact,
@@ -894,3 +955,47 @@ def create_scoped_app(
         return review
 
     return app
+
+
+def _load_approved_accounts(path: Path) -> dict[str, tuple[PoolAccount, ...]]:
+    """Load operator-owned workspace -> PoolAccount policy map from JSON."""
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise TypeError("pool policy file must map workspace_id to account lists")
+    approved: dict[str, tuple[PoolAccount, ...]] = {}
+    for workspace_id, rows in raw.items():
+        if not _WORKSPACE_RE.fullmatch(str(workspace_id)) or ".." in str(workspace_id):
+            raise ValueError("invalid workspace identifier in pool policy")
+        if not isinstance(rows, list):
+            raise TypeError("pool policy workspace entry must be a list")
+        approved[str(workspace_id)] = tuple(
+            PoolAccount.model_validate(item) for item in rows
+        )
+    return approved
+
+
+def create_scoped_app_from_env() -> FastAPI:
+    """Entrypoint factory for: uvicorn causivern_api.multiworker:create_scoped_app_from_env --factory."""
+    authenticator = WorkspaceAuthenticator.from_env("CAUSIVERN_WORKSPACE_TOKENS")
+    db_path = Path(os.environ.get("CAUSIVERN_DB_PATH") or "data/causivern.sqlite3")
+    store = SqliteWorkspaceStore(db_path)
+    byok_service: ByokSettingsService | None = None
+    if os.environ.get("CAUSIVERN_VAULT_KEY"):
+        master_key = load_master_key_from_env("CAUSIVERN_VAULT_KEY")
+        vault_path = Path(
+            os.environ.get("CAUSIVERN_VAULT_PATH") or "data/causivern-vault.json"
+        )
+        policy_path = os.environ.get("CAUSIVERN_POOL_POLICY_FILE")
+        approved_accounts = (
+            _load_approved_accounts(Path(policy_path)) if policy_path else {}
+        )
+        vault = EncryptedCredentialVault(master_key, FileCredentialStore(vault_path))
+        byok_service = ByokSettingsService(vault, approved_accounts=approved_accounts)
+    checkpoint_dir = os.environ.get("CAUSIVERN_CHECKPOINT_DIR")
+    checkpoints = FileCheckpointStore(checkpoint_dir) if checkpoint_dir else None
+    return create_scoped_app(
+        store,
+        authenticator,
+        byok_service=byok_service,
+        checkpoints=checkpoints,
+    )
