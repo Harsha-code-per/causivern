@@ -8,6 +8,7 @@ without changing route handlers or domain logic.
 
 from __future__ import annotations
 
+import asyncio
 import fcntl
 import hmac
 import json
@@ -21,7 +22,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Any, Protocol
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import simplejson
 from causivern_agent.byok import (
@@ -740,18 +741,27 @@ def create_scoped_app(
                 409, "an investigation for this incident is awaiting review"
             )
         adapter = BundleAdapter.from_json(stored[1])
-        run_id = uuid4()
+        # Stable, scoped identity survives a crash between checkpoint and Run commit.
+        run_id = UUID(
+            store.fingerprint(
+                f"{workspace_id}:{incident_id}:{body.idempotency_key}".encode()
+            )[:32]
+        )
         if checkpoints is not None:
-            pool = byok_service.pool_for(workspace_id) if byok_service else None
             try:
-                result, _ = await run_resumable_investigation(
-                    adapter,
-                    redact,
-                    run_id=run_id,
-                    checkpoints=checkpoints,
-                    model_pool=pool,
-                    data_kind="redacted",
-                    clock=_now,
+                result, _ = await run_in_threadpool(
+                    lambda: asyncio.run(
+                        run_resumable_investigation(
+                            adapter,
+                            redact,
+                            run_id=run_id,
+                            checkpoints=checkpoints,
+                            # Durable account quotas must be wired before external inference.
+                            model_pool=None,
+                            data_kind="redacted",
+                            clock=_now,
+                        )
+                    )
                 )
             except OrchestrationError:
                 raise HTTPException(
@@ -901,6 +911,21 @@ def create_scoped_app(
             inc = store.get_incident(workspace_id, incident_id)
             if inc is None:
                 raise ReviewError(404, "incident not found")
+            if checkpoints is not None:
+                result, _ = asyncio.run(
+                    run_resumable_investigation(
+                        BundleAdapter.from_json(inc[1]),
+                        redact,
+                        run_id=run_id,
+                        revision=revision,
+                        checkpoints=checkpoints,
+                        model_pool=None,
+                        data_kind="redacted",
+                        clock=_now,
+                        sequence_start=sequence_start,
+                    )
+                )
+                return result
             return investigate(
                 BundleAdapter.from_json(inc[1]),
                 redact,
