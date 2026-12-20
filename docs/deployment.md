@@ -46,3 +46,20 @@ Pass `--scenario <name>` (repeatable) to replay specific cases. Choose a new or 
 - **Compose backup:** Stop the stack with `docker compose down`. Copy the complete `api-data` named volume (including database, key and any sidecars) using a local backup container or Docker volume backup tools. Restore into the same project volume with owner-only permissions before starting the API. Native installations use the host path above.
 - **Reset local state:** Explicitly authorize deletion of the intended database and key after backing them up. For Compose, identify the actual volume using `docker volume ls --filter label=com.docker.compose.volume=api-data` and the project label. Remove only that volume after stopping its stack; do not remove other volumes.
 - **Optional free hosting:** Any hosted synthetic demo must use strictly synthetic bundles, free-tier quotas with paid upgrades disabled, HTTPS, and server-side secrets only. Do not deploy with real incident data unless explicitly approved by the data policy.
+
+## 5. Multi-Worker Scoped API Factory
+
+To launch the workspace-scoped multi-worker API with optional encrypted BYOK settings and resumable step checkpoints:
+
+```bash
+export CAUSIVERN_WORKSPACE_TOKENS='{"team-a":"REPLACE_WITH_32_CHAR_RANDOM_TOKEN"}'
+export CAUSIVERN_DB_PATH="data/causivern.sqlite3"
+export CAUSIVERN_CHECKPOINT_DIR="data/checkpoints"
+# Optional: enable encrypted BYOK vault + operator-approved free model policy
+export CAUSIVERN_VAULT_KEY="$(uv run python -c 'from causivern_agent.byok import generate_master_key; print(generate_master_key())')"
+export CAUSIVERN_VAULT_PATH="data/causivern-vault.json"
+export CAUSIVERN_POOL_POLICY_FILE="data/pool-policy.json"
+uv run uvicorn causivern_api.multiworker:create_scoped_app_from_env --factory --app-dir apps/api
+```
+
+`CAUSIVERN_POOL_POLICY_FILE` maps each workspace ID to a list of operator-approved `PoolAccount` objects (default empty, fail-closed). Keep `CAUSIVERN_WORKSPACE_TOKENS`, `CAUSIVERN_VAULT_KEY`, and policy files strictly server-side and outside Git.

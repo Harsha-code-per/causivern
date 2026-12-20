@@ -307,11 +307,57 @@ def test_create_scoped_app_from_env_fails_closed_and_wires_vault(
     monkeypatch.setenv("CAUSIVERN_VAULT_KEY", generate_master_key())
     monkeypatch.setenv("CAUSIVERN_VAULT_PATH", str(tmp_path / "vault.json"))
     monkeypatch.setenv("CAUSIVERN_CHECKPOINT_DIR", str(tmp_path / "ckpts"))
+    policy_file = tmp_path / "policy.json"
+    policy_file.write_text(
+        json.dumps(
+            {
+                "ws-alpha": [
+                    {
+                        "provider": "groq",
+                        "free_access_confirmed": True,
+                        "calls_per_minute": 5,
+                        "daily_calls": 20,
+                        "daily_tokens": 50000,
+                        "models": [
+                            {
+                                "model": "openai/gpt-oss-20b",
+                                "tier": "fast",
+                                "context_tokens": 8192,
+                                "max_output_tokens": 256,
+                            }
+                        ],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("CAUSIVERN_POOL_POLICY_FILE", str(policy_file))
 
     client = TestClient(create_scoped_app_from_env())
     assert client.get("/health").status_code == 200
     assert client.get("/incidents").status_code == 401
     assert client.get("/settings/providers", headers=_HEAD_A).status_code == 200
+    cfg_res = client.put(
+        "/settings/providers/groq/config",
+        headers=_HEAD_A,
+        json={
+            "free_access_confirmed": True,
+            "calls_per_minute": 5,
+            "daily_calls": 10,
+            "daily_tokens": 20000,
+            "models": [
+                {
+                    "model": "openai/gpt-oss-20b",
+                    "tier": "fast",
+                    "context_tokens": 8192,
+                    "max_output_tokens": 256,
+                }
+            ],
+        },
+    )
+    assert cfg_res.status_code == 200
+    assert cfg_res.json()["configured"] is True
     inc_id = client.post(
         "/incidents", content=_bundle("env-factory-inc"), headers=_HEAD_A
     ).json()["id"]
