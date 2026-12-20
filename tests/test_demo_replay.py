@@ -32,7 +32,6 @@ def test_replay_exports_labeled_valid_packages_and_markdown(tmp_path: Path) -> N
     assert len(loaded["scenarios"]) == 3
 
     for item in loaded["scenarios"]:
-        name = item["scenario"]
         pkg = ApprovalPackage.model_validate_json(
             (out_dir / item["files"]["package_json"]).read_text(encoding="utf-8")
         )
