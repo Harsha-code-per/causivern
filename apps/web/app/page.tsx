@@ -610,7 +610,14 @@ function Shell({
       <header className="masthead">
         <div className="masthead-brand">
           <p className="product">Causivern</p>
-          <p className="tagline">Evidence-driven incident review</p>
+          <nav aria-label="Workspace navigation" className="masthead-nav">
+            <a href="/" className="nav-link" aria-current="page">
+              Reviews
+            </a>
+            <a href="/settings" className="nav-link">
+              Providers
+            </a>
+          </nav>
         </div>
         <p className={`mode-pill mode-${mode}`}>
           {mode === "live" ? "Live API (read-only sources)" : "Offline synthetic fixtures"}
