@@ -8,6 +8,7 @@ access or modifying any repository files.
 from __future__ import annotations
 
 import json
+import os
 import sys
 
 # Keep the checker read-only: importing product code must not write .pyc caches.
@@ -43,22 +44,44 @@ REQUIRED_DOCS = (
 )
 # Any spelling of the label location is forbidden in product code, not just the filename.
 FORBIDDEN_TOKENS = ("held_out.json", "dataset/labels", "dataset\\labels")
+# Generated build, dependency and cache directories are not authored product code.
+GENERATED_ROOTS = {
+    Path("apps/web/.next"),
+    Path("apps/web/node_modules"),
+    Path("apps/web/.turbo"),
+}
+CACHE_NAMES = {"__pycache__", ".pytest_cache", ".mypy_cache"}
 
 
 def _check_no_label_reads(root: Path = ROOT) -> list[str]:
     issues: list[str] = []
+
+    def report_error(error: OSError) -> None:
+        issues.append(f"product directory could not be read: {error.filename}")
+
     for folder in ("apps", "packages"):
         base = root / folder
         if not base.exists():
             continue
-        for path in base.rglob("*"):
-            if not path.is_file() or "node_modules" in path.parts:
-                continue
-            text = path.read_text(encoding="utf-8", errors="ignore")
-            for token in FORBIDDEN_TOKENS:
-                if token in text:
-                    issues.append(f"product code references {token}: {path}")
-                    break
+        for directory, dirs, files in os.walk(base, onerror=report_error):
+            parent = Path(directory)
+            dirs[:] = [
+                name
+                for name in dirs
+                if name not in CACHE_NAMES
+                and (parent / name).relative_to(root) not in GENERATED_ROOTS
+            ]
+            for name in files:
+                path = parent / name
+                try:
+                    text = path.read_text(encoding="utf-8", errors="ignore")
+                except OSError:
+                    issues.append(f"product code could not be read: {path}")
+                    continue
+                for token in FORBIDDEN_TOKENS:
+                    if token in text:
+                        issues.append(f"product code references {token}: {path}")
+                        break
     return issues
 
 
