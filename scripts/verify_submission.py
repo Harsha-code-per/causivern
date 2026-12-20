@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import json
 import sys
+
+# Keep the checker read-only: importing product code must not write .pyc caches.
+sys.dont_write_bytecode = True
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
@@ -36,8 +39,10 @@ REQUIRED_DOCS = (
     "docs/zero-cost.md",
     "docs/investigation.md",
     "docs/model-pool.md",
+    "docs/level1-submission.md",
 )
-FORBIDDEN_TOKEN = "held_out.json"
+# Any spelling of the label location is forbidden in product code, not just the filename.
+FORBIDDEN_TOKENS = ("held_out.json", "dataset/labels", "dataset\\labels")
 
 
 def _check_no_label_reads(root: Path = ROOT) -> list[str]:
@@ -47,23 +52,30 @@ def _check_no_label_reads(root: Path = ROOT) -> list[str]:
         if not base.exists():
             continue
         for path in base.rglob("*"):
-            if (
-                not path.is_file()
-                or path.suffix not in (".py", ".ts", ".tsx", ".mjs", ".js")
-                or "node_modules" in path.parts
-            ):
+            if not path.is_file() or "node_modules" in path.parts:
                 continue
             text = path.read_text(encoding="utf-8", errors="ignore")
-            if FORBIDDEN_TOKEN in text:
-                issues.append(f"product code references {FORBIDDEN_TOKEN}: {path}")
+            for token in FORBIDDEN_TOKENS:
+                if token in text:
+                    issues.append(f"product code references {token}: {path}")
+                    break
     return issues
 
 
 def run_preflight(root: Path = ROOT) -> dict[str, object]:
-    missing = [name for name in REQUIRED_DOCS if not (root / name).is_file()]
+    # Labels and scenarios are resolved from this checkout's evaluations folder, so
+    # checking any other root would mix that root's docs with this root's labels.
+    if root.resolve() != ROOT.resolve():
+        raise ValueError("preflight evaluates the checkout it lives in only")
+    missing = [
+        name
+        for name in REQUIRED_DOCS
+        if not (root / name).is_file() or (root / name).stat().st_size == 0
+    ]
     label_issues = _check_no_label_reads(root)
 
     labels = json.loads(LABEL_FILE.read_text(encoding="utf-8"))
+    label_ids = {entry["id"] for entry in labels}
     predictions: dict[str, dict[str, object]] = {}
     valid_packages = 0
     total_claims = 0
@@ -104,9 +116,11 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
 
     metrics = score(labels, predictions)
     gates = metrics.gates()
+    coverage_ok = {path.stem for path in SCENARIO_DIR.glob("*.json")} == label_ids
     ok = (
         not missing
         and not label_issues
+        and coverage_ok
         and valid_packages == len(labels)
         and cited_claims == total_claims
         and all(gates.values())
@@ -116,6 +130,7 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
         "missing_docs": missing,
         "label_isolation_issues": label_issues,
         "scenarios": valid_packages,
+        "scenario_label_coverage": coverage_ok,
         "claims_cited": cited_claims,
         "claims_total": total_claims,
         "metrics": {**metrics.__dict__, "gates": gates},
