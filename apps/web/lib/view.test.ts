@@ -137,15 +137,9 @@ test("failureClassLabel formats snake_case cleanly", () => {
 });
 
 test("review decision copy never claims a change was applied", () => {
-  assert.match(REVIEW_DECISION_COPY.approve.consequence, /does not execute any change/);
-  assert.match(REVIEW_DECISION_COPY.reject.consequence, /without modifying any source system/);
-  assert.match(
-    REVIEW_DECISION_COPY.request_investigation.consequence,
-    /preserving this snapshot/,
-  );
-  for (const copy of Object.values(REVIEW_DECISION_COPY)) {
-    assert.doesNotMatch(copy.consequence, /\b(appl(?:y|ies|ied)|applied)\b/i);
-  }
+  assert.equal(REVIEW_DECISION_COPY.approve.consequence, "Records your human approval as a terminal decision. Causivern does not execute any change on investigated systems.");
+  assert.equal(REVIEW_DECISION_COPY.reject.consequence, "Records your rejection as a terminal decision and closes this run without modifying any source system.");
+  assert.equal(REVIEW_DECISION_COPY.request_investigation.consequence, "Records your feedback and opens a bounded new investigation revision while preserving this snapshot.");
 });
 
 test("review form requires feedback before requesting another revision", () => {
