@@ -32,7 +32,7 @@ Diagnosed causes start at 0.5 plus 0.1 per matching record, capped at 0.9. A com
 
 ## Review (#19)
 
-`ReviewStore` records human decisions. Approval requires a `complete` or `false_alarm` package. Stale revisions, reused keys with different payloads, decisions on final runs and more than three revisions are rejected. A failed investigation is `failed` and not reviewable. A re-investigation runs before any state changes, so a failed re-run leaves the run awaiting review. Each superseded revision stays retrievable with `GET /runs/{id}/package?revision=N` (and `/trace`). Event numbers continue across revisions, so an event cursor from an earlier revision selects only newer events. Re-investigation reruns the same deterministic pipeline, so feedback does not change the result yet.
+`ReviewStore` records human decisions. Approval requires a `complete` or `false_alarm` package. Stale revisions, reused keys with different payloads, decisions on final runs and more than three revisions are rejected. A failed investigation is `failed` and not reviewable. A re-investigation runs before any state changes, so a failed re-run leaves the run awaiting review. Each superseded revision stays retrievable with `GET /runs/{id}/package?revision=N` (and `/trace`). Event numbers continue across revisions, so an event cursor from an earlier revision selects only newer events. Re-investigation runs `causivern_agent.feedback.run_feedback_searches` with sanitized literal terms from the reviewer's feedback inside the remaining tool budget, attaching retrieved evidence, `ToolEvent`s, and trace events to the new revision.
 
 ## Durable state and export (#13, #18, #19)
 

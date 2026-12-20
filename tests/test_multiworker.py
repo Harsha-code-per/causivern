@@ -300,9 +300,14 @@ def test_start_run_persists_resumable_checkpoints_when_configured(
         )
         assert review.status_code == 201, review.text
         assert checkpoints.load(run_id, 2) is not None
-        trace = client.get(f"/runs/{run_id}/trace", headers=_HEAD_A)
+        trace = client.get(f"/runs/{run_id}/trace?revision=2", headers=_HEAD_A)
         assert trace.status_code == 200
         assert trace.json()["run"]["model_calls"] == 0
+        # Feedback must reach the checkpointed rerun, not be dropped on that branch.
+        assert any(
+            "Feedback-guided read-only search" in event["summary"]
+            for event in trace.json()["events"]
+        )
     finally:
         store.close()
 

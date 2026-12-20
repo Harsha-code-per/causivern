@@ -79,3 +79,38 @@ def test_zero_budget_runs_no_tool_calls() -> None:
     assert outcome.tool_events == ()
     assert tools._calls == 0
     assert outcome.budget_exhausted is True
+
+
+def test_budget_equal_to_term_count_is_not_reported_exhausted() -> None:
+    adapter = BundleAdapter.from_json(_BUNDLE.read_bytes())
+    tools = ReadOnlyEvidenceTools(
+        adapter, redact, allowed_sources=frozenset(SourceKind)
+    )
+    outcome = run_feedback_searches(
+        tools,
+        "Check 'extract_orders' and orders-extract",
+        run_id=uuid4(),
+        sequence_start=0,
+        remaining_budget=2,
+        occurred_at=datetime(2026, 12, 20, 12, 0, tzinfo=UTC),
+        max_queries=2,
+    )
+    assert len(outcome.queries) == 2
+    assert outcome.budget_exhausted is False
+
+
+def test_no_usable_terms_with_empty_budget_is_not_exhausted() -> None:
+    adapter = BundleAdapter.from_json(_BUNDLE.read_bytes())
+    tools = ReadOnlyEvidenceTools(
+        adapter, redact, allowed_sources=frozenset(SourceKind)
+    )
+    outcome = run_feedback_searches(
+        tools,
+        "please check it",
+        run_id=uuid4(),
+        sequence_start=0,
+        remaining_budget=0,
+        occurred_at=datetime(2026, 12, 20, 12, 0, tzinfo=UTC),
+    )
+    assert outcome.budget_exhausted is False
+    assert tools._calls == 0
