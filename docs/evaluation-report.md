@@ -18,11 +18,11 @@ The dataset is generated from `evaluations/generate.py` (15 synthetic v1 bundles
 | Schema validity (`ApprovalPackage` + `RunTrace`) | 15 / 15 (100%) | 100% | Pass |
 | Claim citation integrity (valid retrieved evidence IDs) | 40 / 40 (100%) | 100% | Pass |
 | Incident vs false alarm accuracy | 1.00 (15 / 15) | — | Pass |
-| Failure class accuracy | 1.00 (15 / 15) | — | Pass |
+| Failure class accuracy (eligible cases) | 1.00 (12 / 12) | — | Pass |
 | Root-cause accuracy (eligible cases) | 1.00 (12 / 12) | >= 90% | Pass |
 | Abstention accuracy | 1.00 | — | Pass |
 | Secret leaks across full JSON predictions | 0 | 0 | Pass |
-| Offline median / max latency per scenario | 0.58 ms / 0.78 ms | Median < 2 min | Deterministic only |
+| Offline median / max latency per scenario | 0.61 ms / 0.75 ms | Median < 2 min | Deterministic only |
 
 ## Per-Scenario Breakdown
 
@@ -65,6 +65,6 @@ print(result.package.model_dump_json(indent=2))
 
 1. **Same-author sanity check, not generalization proof.** The 15 synthetic scenarios and the generic playbook signatures were authored within the same repository. Independent, organizer-provided or third-party held-out bundles are required before claiming >= 90% real-world accuracy.
 2. **Sample size is small (n = 15, 12 eligible root-cause cases).** A single misclassification shifts accuracy by 8.3 percentage points.
-3. **Offline deterministic latency only.** The measured 0.58 ms median excludes LLM network calls, provider rate limits, and multi-second inference latencies. Live synthetic single-call latencies for the free model pool are tracked separately in [model-pool.md](model-pool.md).
+3. **Offline deterministic latency only.** The measured 0.61 ms median excludes LLM network calls, provider rate limits, and multi-second inference latencies. Live synthetic single-call latencies for the free model pool are tracked separately in [model-pool.md](model-pool.md).
 4. **Literal refutation matching.** Contradiction phrases are generic and literal; semantic paraphrases may leave a competing hypothesis `open` until reviewed by a human or assisted by a live model pass.
 5. **No live incident benchmark in CI.** Automated checks block outbound Python network sockets to guarantee zero-cost reproducible runs.

@@ -17,12 +17,12 @@ The repository ships a safe-by-default template at [config/free-model-pool.examp
 
 Authenticated discovery and single-call synthetic probes were recorded in [model-pool.md](model-pool.md) across four owner-confirmed free/non-billable provider accounts:
 
-| Provider | Endpoint | Selected candidates probed | Passing synthetic RCA probes |
+| Provider | Endpoint | Selected candidates (attempted where available) | Passing synthetic RCA probes |
 |---|---|---:|---:|
 | NVIDIA NIM | `https://integrate.api.nvidia.com/v1` | 5 | 3 (`qwen/qwen4-35b-a3b`, `poolside/laguna-xs-2.1`, `moonshotai/kimi-k3.1-pro`) |
 | Groq | `https://api.groq.com/openai/v1` | 3 | 3 (`openai/gpt-oss-20b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-120b`) |
 | Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | 5 | 2 (`gemini-3.1-flash-lite`, `gemini-3.5-flash-lite`) |
-| OpenRouter | `https://openrouter.ai/api/v1` | 5 (`:free` only) | 1 (`nvidia/nemotron-3.5-lightning:free`; remainder stopped on HTTP 429) |
+| OpenRouter | `https://openrouter.ai/api/v1` | 5 (`:free` only; 2 attempted) | 1 (`nvidia/nemotron-3.5-lightning:free`; remaining three unprobed after HTTP 429) |
 
 Single-call live pool smoke latency (from `docs/model-pool.md`): Groq `openai/gpt-oss-20b` completed in `546 ms`; simulated Groq 429 failover to Gemini `gemini-3.1-flash-lite` completed in `920 ms`. Exact provider quotas and pricing can change; re-verify account settings before enabling live inference.
 
