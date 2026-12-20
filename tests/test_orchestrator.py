@@ -98,6 +98,8 @@ def test_offline_default_completes_without_credentials() -> None:
         "model_synthesis",
         "finalize",
     )
+    assert result.package.completion == "complete"
+    assert result.package.run.tool_calls > 0
     assert result.package.run.model_calls == 0
     assert result.package.run.tool_calls == len(result.trace.tool_events)
     seqs = [event.sequence for event in result.trace.events]
