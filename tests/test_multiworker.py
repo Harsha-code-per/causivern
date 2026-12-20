@@ -87,7 +87,7 @@ def test_two_workers_share_consistent_state_and_serialize_concurrency(
             f1 = pool.submit(start_on, c1)
             f2 = pool.submit(start_on, c2)
             r1, r2 = f1.result(), f2.result()
-        assert sorted([r1[0], r2[0]]) in ([200, 202], [202, 202])
+        assert sorted([r1[0], r2[0]]) == [200, 202]
         assert r1[1] == r2[1]
         run_id = r1[1]
 

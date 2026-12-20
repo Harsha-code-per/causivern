@@ -14,6 +14,7 @@ import os
 import re
 import sqlite3
 import stat
+import threading
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -36,8 +37,9 @@ from causivern_contracts.models import (
     StartRunRequest,
 )
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import ValidationError
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from .settings_api import create_settings_router, install_safe_validation_handler
 from .storage import decode_run, encode_run
@@ -185,10 +187,71 @@ def _ensure_owner_only_path(path: Path) -> bytes:
         return key
 
 
+class _ScopedSizeLimit:
+    """Bound HTTP write bodies before decoding."""
+
+    def __init__(self, app: ASGIApp, limit_bytes: int = MAX_BUNDLE_BYTES) -> None:
+        self.app = app
+        self.limit_bytes = limit_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] not in ("POST", "PUT", "PATCH"):
+            await self.app(scope, receive, send)
+            return
+        declared = Request(scope).headers.get("content-length")
+        if declared is not None and (not declared.isdigit() or len(declared) > 10):
+            await JSONResponse(
+                {"detail": "invalid content-length"},
+                status_code=400,
+                headers={"Cache-Control": "no-store"},
+            )(scope, receive, send)
+            return
+        if declared is not None and int(declared) > self.limit_bytes:
+            await JSONResponse(
+                {"detail": "request exceeds the size limit"},
+                status_code=413,
+                headers={"Cache-Control": "no-store"},
+            )(scope, receive, send)
+            return
+        chunks: list[bytes] = []
+        received = 0
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            received += len(chunk)
+            if received > self.limit_bytes:
+                await JSONResponse(
+                    {"detail": "request exceeds the size limit"},
+                    status_code=413,
+                    headers={"Cache-Control": "no-store"},
+                )(scope, receive, send)
+                return
+            chunks.append(chunk)
+            if not message.get("more_body", False):
+                break
+        pending = True
+
+        async def replay() -> Any:
+            nonlocal pending
+            if pending:
+                pending = False
+                return {
+                    "type": "http.request",
+                    "body": b"".join(chunks),
+                    "more_body": False,
+                }
+            return await receive()
+
+        await self.app(scope, replay, send)
+
+
 class SqliteWorkspaceStore:
     """Multi-worker SQLite WAL store with workspace isolation and CAS updates."""
 
     def __init__(self, path: Path) -> None:
+        self._lock = threading.RLock()
         self._fingerprint_key = _ensure_owner_only_path(path)
         self._db = sqlite3.connect(
             path,
@@ -205,7 +268,8 @@ class SqliteWorkspaceStore:
         return hmac.digest(self._fingerprint_key, data, "sha256").hex()
 
     def close(self) -> None:
-        self._db.close()
+        with self._lock:
+            self._db.close()
 
     def _begin_immediate(self) -> None:
         self._db.execute("BEGIN IMMEDIATE")
@@ -218,47 +282,50 @@ class SqliteWorkspaceStore:
         bundle: bytes,
         incident_json: str,
     ) -> tuple[bool, str, bytes, str]:
-        self._begin_immediate()
-        try:
+        with self._lock:
+            self._begin_immediate()
+            try:
+                row = self._db.execute(
+                    "SELECT digest, bundle, incident FROM incidents "
+                    "WHERE workspace_id = ? AND id = ?",
+                    (workspace_id, str(incident_id)),
+                ).fetchone()
+                if row is not None:
+                    self._db.execute("COMMIT")
+                    return False, row[0], bytes(row[1]), row[2]
+                self._db.execute(
+                    "INSERT INTO incidents (workspace_id, id, digest, bundle, incident) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (workspace_id, str(incident_id), digest, bundle, incident_json),
+                )
+                self._db.execute("COMMIT")
+                return True, digest, bundle, incident_json
+            except Exception:
+                if self._db.in_transaction:
+                    self._db.execute("ROLLBACK")
+                raise
+
+    def get_incident(
+        self, workspace_id: str, incident_id: UUID
+    ) -> tuple[str, bytes, str] | None:
+        with self._lock:
             row = self._db.execute(
                 "SELECT digest, bundle, incident FROM incidents "
                 "WHERE workspace_id = ? AND id = ?",
                 (workspace_id, str(incident_id)),
             ).fetchone()
-            if row is not None:
-                self._db.execute("COMMIT")
-                return False, row[0], bytes(row[1]), row[2]
-            self._db.execute(
-                "INSERT INTO incidents (workspace_id, id, digest, bundle, incident) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (workspace_id, str(incident_id), digest, bundle, incident_json),
-            )
-            self._db.execute("COMMIT")
-            return True, digest, bundle, incident_json
-        except Exception:
-            if self._db.in_transaction:
-                self._db.execute("ROLLBACK")
-            raise
-
-    def get_incident(
-        self, workspace_id: str, incident_id: UUID
-    ) -> tuple[str, bytes, str] | None:
-        row = self._db.execute(
-            "SELECT digest, bundle, incident FROM incidents "
-            "WHERE workspace_id = ? AND id = ?",
-            (workspace_id, str(incident_id)),
-        ).fetchone()
-        return (row[0], bytes(row[1]), row[2]) if row else None
+            return (row[0], bytes(row[1]), row[2]) if row else None
 
     def list_incidents(
         self, workspace_id: str, *, limit: int = 100, offset: int = 0
     ) -> list[str]:
-        rows = self._db.execute(
-            "SELECT incident FROM incidents WHERE workspace_id = ? "
-            "ORDER BY rowid DESC LIMIT ? OFFSET ?",
-            (workspace_id, limit, offset),
-        ).fetchall()
-        return [row[0] for row in rows]
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT incident FROM incidents WHERE workspace_id = ? "
+                "ORDER BY rowid DESC LIMIT ? OFFSET ?",
+                (workspace_id, limit, offset),
+            ).fetchall()
+            return [row[0] for row in rows]
 
     def create_run_atomic(
         self,
@@ -269,72 +336,75 @@ class SqliteWorkspaceStore:
         document: str,
         state: str,
     ) -> tuple[bool, RunRecord]:
-        self._begin_immediate()
-        try:
-            exists = self._db.execute(
-                "SELECT 1 FROM incidents WHERE workspace_id = ? AND id = ?",
-                (workspace_id, str(incident_id)),
-            ).fetchone()
-            if exists is None:
-                raise StoreNotFoundError("incident not found")
-            prior = self._db.execute(
-                "SELECT r.document FROM start_keys k "
-                "JOIN runs r ON r.workspace_id = k.workspace_id AND r.id = k.run_id "
-                "WHERE k.workspace_id = ? AND k.incident_id = ? AND k.idempotency_key = ?",
-                (workspace_id, str(incident_id), str(idempotency_key)),
-            ).fetchone()
-            if prior is not None:
-                self._db.execute("COMMIT")
-                return False, decode_run(prior[0])
-            active = self._db.execute(
-                "SELECT r.state FROM active_runs a "
-                "JOIN runs r ON r.workspace_id = a.workspace_id AND r.id = a.run_id "
-                "WHERE a.workspace_id = ? AND a.incident_id = ?",
-                (workspace_id, str(incident_id)),
-            ).fetchone()
-            if active is not None and active[0] == "awaiting_review":
-                raise StoreConflictError(
-                    "an investigation for this incident is awaiting review"
+        with self._lock:
+            self._begin_immediate()
+            try:
+                exists = self._db.execute(
+                    "SELECT 1 FROM incidents WHERE workspace_id = ? AND id = ?",
+                    (workspace_id, str(incident_id)),
+                ).fetchone()
+                if exists is None:
+                    raise StoreNotFoundError("incident not found")
+                prior = self._db.execute(
+                    "SELECT r.document FROM start_keys k "
+                    "JOIN runs r ON r.workspace_id = k.workspace_id AND r.id = k.run_id "
+                    "WHERE k.workspace_id = ? AND k.incident_id = ? AND k.idempotency_key = ?",
+                    (workspace_id, str(incident_id), str(idempotency_key)),
+                ).fetchone()
+                if prior is not None:
+                    self._db.execute("COMMIT")
+                    return False, decode_run(prior[0])
+                active = self._db.execute(
+                    "SELECT r.state FROM active_runs a "
+                    "JOIN runs r ON r.workspace_id = a.workspace_id AND r.id = a.run_id "
+                    "WHERE a.workspace_id = ? AND a.incident_id = ?",
+                    (workspace_id, str(incident_id)),
+                ).fetchone()
+                if active is not None and active[0] == "awaiting_review":
+                    raise StoreConflictError(
+                        "an investigation for this incident is awaiting review"
+                    )
+                self._db.execute(
+                    "INSERT INTO runs (workspace_id, id, incident_id, version, state, document) "
+                    "VALUES (?, ?, ?, 1, ?, ?)",
+                    (workspace_id, str(run_id), str(incident_id), state, document),
                 )
-            self._db.execute(
-                "INSERT INTO runs (workspace_id, id, incident_id, version, state, document) "
-                "VALUES (?, ?, ?, 1, ?, ?)",
-                (workspace_id, str(run_id), str(incident_id), state, document),
-            )
-            self._db.execute(
-                "INSERT INTO start_keys (workspace_id, incident_id, idempotency_key, run_id) "
-                "VALUES (?, ?, ?, ?)",
-                (workspace_id, str(incident_id), str(idempotency_key), str(run_id)),
-            )
-            self._db.execute(
-                "INSERT INTO active_runs (workspace_id, incident_id, run_id) "
-                "VALUES (?, ?, ?) "
-                "ON CONFLICT(workspace_id, incident_id) DO UPDATE SET run_id = excluded.run_id",
-                (workspace_id, str(incident_id), str(run_id)),
-            )
-            self._db.execute("COMMIT")
-            return True, decode_run(document)
-        except Exception:
-            if self._db.in_transaction:
-                self._db.execute("ROLLBACK")
-            raise
+                self._db.execute(
+                    "INSERT INTO start_keys (workspace_id, incident_id, idempotency_key, run_id) "
+                    "VALUES (?, ?, ?, ?)",
+                    (workspace_id, str(incident_id), str(idempotency_key), str(run_id)),
+                )
+                self._db.execute(
+                    "INSERT INTO active_runs (workspace_id, incident_id, run_id) "
+                    "VALUES (?, ?, ?) "
+                    "ON CONFLICT(workspace_id, incident_id) DO UPDATE SET run_id = excluded.run_id",
+                    (workspace_id, str(incident_id), str(run_id)),
+                )
+                self._db.execute("COMMIT")
+                return True, decode_run(document)
+            except Exception:
+                if self._db.in_transaction:
+                    self._db.execute("ROLLBACK")
+                raise
 
     def get_run(self, workspace_id: str, run_id: UUID) -> tuple[int, RunRecord] | None:
-        row = self._db.execute(
-            "SELECT version, document FROM runs WHERE workspace_id = ? AND id = ?",
-            (workspace_id, str(run_id)),
-        ).fetchone()
-        return (int(row[0]), decode_run(row[1])) if row else None
+        with self._lock:
+            row = self._db.execute(
+                "SELECT version, document FROM runs WHERE workspace_id = ? AND id = ?",
+                (workspace_id, str(run_id)),
+            ).fetchone()
+            return (int(row[0]), decode_run(row[1])) if row else None
 
     def list_runs(
         self, workspace_id: str, incident_id: UUID, *, limit: int = 50
     ) -> list[RunRecord]:
-        rows = self._db.execute(
-            "SELECT document FROM runs WHERE workspace_id = ? AND incident_id = ? "
-            "ORDER BY rowid DESC LIMIT ?",
-            (workspace_id, str(incident_id), limit),
-        ).fetchall()
-        return [decode_run(row[0]) for row in rows]
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT document FROM runs WHERE workspace_id = ? AND incident_id = ? "
+                "ORDER BY rowid DESC LIMIT ?",
+                (workspace_id, str(incident_id), limit),
+            ).fetchall()
+            return [decode_run(row[0]) for row in rows]
 
     def update_run_cas(
         self,
@@ -344,20 +414,21 @@ class SqliteWorkspaceStore:
         new_state: str,
         document: str,
     ) -> bool:
-        self._begin_immediate()
-        try:
-            cursor = self._db.execute(
-                "UPDATE runs SET version = version + 1, state = ?, document = ? "
-                "WHERE workspace_id = ? AND id = ? AND version = ?",
-                (new_state, document, workspace_id, str(run_id), expected_version),
-            )
-            updated = cursor.rowcount == 1
-            self._db.execute("COMMIT")
-            return updated
-        except Exception:
-            if self._db.in_transaction:
-                self._db.execute("ROLLBACK")
-            raise
+        with self._lock:
+            self._begin_immediate()
+            try:
+                cursor = self._db.execute(
+                    "UPDATE runs SET version = version + 1, state = ?, document = ? "
+                    "WHERE workspace_id = ? AND id = ? AND version = ?",
+                    (new_state, document, workspace_id, str(run_id), expected_version),
+                )
+                updated = cursor.rowcount == 1
+                self._db.execute("COMMIT")
+                return updated
+            except Exception:
+                if self._db.in_transaction:
+                    self._db.execute("ROLLBACK")
+                raise
 
 
 class WorkspaceAuthenticator:
@@ -475,7 +546,24 @@ def create_scoped_app(
         redoc_url=None,
         openapi_url=None,
     )
+    app.add_middleware(_ScopedSizeLimit)
     install_safe_validation_handler(app)
+
+    @app.middleware("http")
+    async def _no_store_headers(request: Request, call_next: Any) -> Response:
+        response: Response = await call_next(request)
+        if request.url.path != "/health":
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
+    @app.exception_handler(sqlite3.Error)
+    @app.exception_handler(OSError)
+    async def _storage_error(_: Request, _exc: Exception) -> JSONResponse:
+        return JSONResponse(
+            {"detail": "local storage unavailable"},
+            status_code=503,
+            headers={"Cache-Control": "no-store"},
+        )
 
     def require_workspace(
         authorization: Annotated[str | None, Header()] = None,
@@ -491,6 +579,12 @@ def create_scoped_app(
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/openapi.json", include_in_schema=False)
+    def openapi_schema(
+        _workspace_id: str = Depends(require_workspace),
+    ) -> dict[str, Any]:
+        return app.openapi()
 
     @app.post("/incidents", status_code=201, response_model=Incident)
     async def create_incident(
