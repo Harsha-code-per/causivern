@@ -50,3 +50,11 @@ def test_preflight_refuses_a_foreign_checkout(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError):
         verify_submission.run_preflight(tmp_path)
+
+
+def test_preflight_rejects_failed_gate(monkeypatch):
+    from types import SimpleNamespace
+
+    metrics = SimpleNamespace(gates=lambda: {"root_cause": False})
+    monkeypatch.setattr(verify_submission, "score", lambda *_: metrics)
+    assert verify_submission.run_preflight()["ok"] is False

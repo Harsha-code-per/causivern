@@ -70,7 +70,8 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
     missing = [
         name
         for name in REQUIRED_DOCS
-        if not (root / name).is_file() or (root / name).stat().st_size == 0
+        if not (root / name).is_file()
+        or not (root / name).read_text(encoding="utf-8").strip()
     ]
     label_issues = _check_no_label_reads(root)
 
@@ -111,7 +112,7 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
             "failure_class": cls.failure_class.value if cls else None,
             "root_cause_component": root_loc,
             "abstain": bool(is_incident) and root_loc is None,
-            "text": pkg.model_dump_json(),
+            "text": pkg.model_dump_json() + result.trace.model_dump_json(),
         }
 
     metrics = score(labels, predictions)
@@ -122,6 +123,7 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
         and not label_issues
         and coverage_ok
         and valid_packages == len(labels)
+        and total_claims > 0
         and cited_claims == total_claims
         and all(gates.values())
     )
