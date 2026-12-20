@@ -46,14 +46,14 @@ def test_run_feedback_searches_retrieves_evidence_and_respects_budget() -> None:
     now = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
     outcome = run_feedback_searches(
         tools,
-        "Please check 'OOMKilled' and orders-extract and memory",
+        "Please check 'extract_orders' and orders-extract and memory",
         run_id=uuid4(),
         sequence_start=10,
         remaining_budget=1,
         occurred_at=now,
         max_queries=3,
     )
-    assert outcome.queries == ("OOMKilled",)
+    assert outcome.queries == ("extract_orders",)
     assert outcome.budget_exhausted is True
     assert len(outcome.tool_events) == 1
     assert tools._calls == 1
