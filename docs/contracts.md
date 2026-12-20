@@ -17,10 +17,13 @@ The API implementation is tracked by #13 and #19. The table defines agreed paylo
 | Method and path | Request | Response | Success |
 |---|---|---|---|
 | POST /incidents | CreateIncidentRequest | Incident | 201 |
+| GET /incidents | limit, offset | list[Incident] | 200 |
+| GET /incidents/{id}/runs | limit | list[Run] | 200 |
 | POST /incidents/{id}/runs | StartRunRequest | Run | 202 |
 | GET /runs/{id} | — | Run | 200 |
 | GET /runs/{id}/events | after sequence cursor | RunEvent stream | 200 |
 | GET /runs/{id}/package | — | ApprovalPackage | 200 |
+| GET /runs/{id}/package.md | optional revision | Markdown export | 200 |
 | GET /runs/{id}/trace | — | RunTrace | 200 |
 | POST /runs/{id}/review | ReviewRequest | ReviewRecord | 201 |
 
