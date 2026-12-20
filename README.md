@@ -29,7 +29,7 @@ Licensed under [Apache 2.0](LICENSE).
 
 ## Local development (foundation)
 
-Requires Docker with Compose. Launch the local API, web shell and PostgreSQL:
+Requires Docker with Compose. Launch the local API, web shell with persistent SQLite storage:
 
 ```bash
 export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"

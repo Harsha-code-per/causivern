@@ -45,7 +45,7 @@ def _validate_out_dir(path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists() and (not path.is_dir() or any(path.iterdir())):
         raise ValueError("output directory must be new or empty")
-    return path
+    return path.absolute()
 
 
 def replay(
@@ -64,6 +64,8 @@ def replay(
         manifest = _generate(Path(scratch), scenarios)
         # Publish the whole generation atomically. A concurrent nonempty target
         # fails instead of overwriting any files or following artifact symlinks.
+        if target.exists():
+            target.rmdir()
         os.replace(scratch, target)
         return manifest
 
