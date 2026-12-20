@@ -287,13 +287,11 @@ class ModelPool:
                 account = self.accounts[route.gateway.profile.provider]
                 route.in_flight += 1
                 account.in_flight += 1
-            generation = (
-                account.quota.auth_generation()
-                if isinstance(account.quota, DurableAccountQuota)
-                else None
-            )
+            generation = None
             started = monotonic()
             try:
+                if isinstance(account.quota, DurableAccountQuota):
+                    generation = account.quota.auth_generation()
                 result = await route.gateway.complete(
                     messages,
                     output,

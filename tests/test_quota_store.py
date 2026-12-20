@@ -300,3 +300,27 @@ def test_rotated_credentials_ignore_stale_auth_failures(tmp_path):
     finally:
         first.close()
         second.close()
+
+
+def test_policy_migration_preserves_usage_and_rejects_stale_workers(tmp_path):
+    store = SqliteQuotaStore(tmp_path / "quota.db")
+    try:
+        store.reserve(
+            "team:groq", 10, calls_per_minute=5, max_daily_calls=5, max_daily_tokens=100
+        )
+        store.replace_policy("team:groq", (5, 5, 100), (4, 3, 80))
+        assert store.snapshot("team:groq").daily_calls == 1
+        with pytest.raises(QuotaExceeded, match="policy mismatch"):
+            store.reserve(
+                "team:groq",
+                10,
+                calls_per_minute=5,
+                max_daily_calls=5,
+                max_daily_tokens=100,
+            )
+        store.reserve(
+            "team:groq", 10, calls_per_minute=4, max_daily_calls=3, max_daily_tokens=80
+        )
+        assert store.snapshot("team:groq").daily_calls == 2
+    finally:
+        store.close()
