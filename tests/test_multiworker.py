@@ -391,3 +391,101 @@ def test_create_scoped_app_from_env_fails_closed_and_wires_vault(
     )
     assert run_res.status_code == 202
     assert list((tmp_path / "ckpts").glob("*.json"))
+
+
+def test_scoped_api_uses_shared_durable_pool(tmp_path):
+    import httpx
+    from causivern_agent.byok import ProviderSettings
+    from causivern_agent.model_pool import PoolAccount, PoolModel
+    from causivern_agent.orchestrator import MemoryCheckpointStore
+    from causivern_agent.quota_store import SqliteQuotaStore
+
+    quota = SqliteQuotaStore(tmp_path / "quotas.db")
+    store = SqliteWorkspaceStore(tmp_path / "runs.db")
+    model = PoolModel(
+        model="openai/gpt-oss-20b",
+        tier="fast",
+        context_tokens=32768,
+        max_output_tokens=512,
+    )
+    policy = PoolAccount(
+        provider=Provider.GROQ,
+        free_access_confirmed=True,
+        external_redacted_data_approved=True,
+        calls_per_minute=10,
+        daily_calls=1,
+        daily_tokens=50000,
+        models=(model,),
+    )
+    calls = []
+
+    def provider(request):
+        calls.append(request.url.host)
+        return httpx.Response(
+            200,
+            json={
+                "model": model.model,
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {
+                            "content": json.dumps(
+                                {"summary": "synthetic", "cited_evidence_ids": []}
+                            )
+                        },
+                    }
+                ],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+            },
+        )
+
+    service = ByokSettingsService(
+        EncryptedCredentialVault(os.urandom(32)),
+        approved_accounts={"ws-alpha": (policy,)},
+        quota_store=quota,
+        transport_factory=lambda _: httpx.MockTransport(provider),
+    )
+    try:
+        service.put_credential(
+            "ws-alpha", Provider.GROQ, "synthetic-test-key-1234567890"
+        )
+        service.configure_provider(
+            "ws-alpha",
+            ProviderSettings(
+                provider=Provider.GROQ,
+                free_access_confirmed=True,
+                external_redacted_data_approved=True,
+                calls_per_minute=10,
+                daily_calls=1,
+                daily_tokens=50000,
+                models=(model,),
+            ),
+        )
+        client = TestClient(
+            create_scoped_app(
+                store,
+                _auth(),
+                byok_service=service,
+                checkpoints=MemoryCheckpointStore(),
+            )
+        )
+        for n in range(2):
+            inc = client.post(
+                "/incidents", content=_bundle(f"shared-quota-{n}"), headers=_HEAD_A
+            ).json()["id"]
+            response = client.post(
+                f"/incidents/{inc}/runs",
+                json={"idempotency_key": str(uuid4())},
+                headers=_HEAD_A,
+            )
+            assert response.status_code == 202, response.text
+            package = client.get(
+                f"/runs/{response.json()['id']}/package", headers=_HEAD_A
+            ).json()
+            if n == 1:
+                assert package["completion"] == "partial"
+        assert len(calls) == 1
+        assert quota.snapshot("ws-alpha:groq").daily_calls == 1
+    finally:
+        store.close()
+        quota.close()

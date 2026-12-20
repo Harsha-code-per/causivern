@@ -966,7 +966,8 @@ class ByokSettingsService:
         """Only return a pool when cross-worker quota enforcement is configured."""
         if self._quota_store is None:
             return None
-        return self.pool_for(workspace_id)
+        pool = self.pool_for(workspace_id)
+        return pool if pool is not None and pool.routes else None
 
     def pool_for(self, workspace_id: str) -> ModelPool | None:
         ws = _validate_workspace_id(workspace_id)
