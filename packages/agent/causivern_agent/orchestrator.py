@@ -22,6 +22,7 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from pathlib import Path
 from typing import Literal, Protocol
 from uuid import UUID
@@ -101,6 +102,7 @@ class WorkflowCheckpoint(BaseModel):
     model_cited_evidence_ids: tuple[UUID, ...] = ()
     missing_evidence: tuple[str, ...] = ()
     stopped_reason: str | None = None
+    feedback_digest: str | None = None
 
 
 class CheckpointStore(Protocol):
@@ -422,6 +424,7 @@ async def run_resumable_investigation(
     clock: Callable[[], datetime] = _utc_now,
     sequence_start: int = 0,
     stop_after_step: StepName | None = None,
+    feedback: str | None = None,
     on_step_committed: Callable[[StepName, WorkflowCheckpoint], None] | None = None,
 ) -> tuple[InvestigationResult, WorkflowCheckpoint]:
     """Run or resume a bounded investigation with optional free ModelPool routing."""
@@ -429,6 +432,9 @@ async def run_resumable_investigation(
         checkpoints if checkpoints is not None else MemoryCheckpointStore()
     )
     sources = tuple(sorted(set(allowed_sources), key=str))
+    feedback_digest = (
+        sha256(sanitize(feedback).encode()).hexdigest() if feedback else None
+    )
     with store.claim(run_id, revision):
         existing = store.load(run_id, revision)
         if existing is not None and (
@@ -437,6 +443,7 @@ async def run_resumable_investigation(
             or existing.incident_id != adapter.incident_id
             or existing.data_kind != data_kind
             or existing.allowed_sources != sources
+            or existing.feedback_digest != feedback_digest
         ):
             raise OrchestrationError("checkpoint scope mismatch")
         started_at = clock()
@@ -498,6 +505,7 @@ async def run_resumable_investigation(
                 model_cited_evidence_ids=model_cited,
                 missing_evidence=tuple(missing),
                 stopped_reason=stopped_reason,
+                feedback_digest=feedback_digest,
             )
             try:
                 store.save(ckpt)
@@ -597,6 +605,7 @@ async def run_resumable_investigation(
                 clock=clock,
                 allowed_sources=sources,
                 sequence_start=next_seq,
+                feedback=feedback,
             )
             events.extend(inv.trace.events)
             package_json = inv.package.model_dump_json()
