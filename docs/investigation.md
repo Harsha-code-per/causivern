@@ -62,3 +62,7 @@ The API stores incidents, runs, revisions, reviews and idempotency keys in a loc
 - Re-ranking after a rejection (a tie with one rejected candidate still abstains), semantic or model-assisted contradiction detection, and per-playbook tunable refutation phrases or windows.
 
 All HTTP write bodies are capped before JSON parsing. Review feedback containing detectable secrets is rejected, and event polling includes retained revisions. Bundle conflict fingerprints preserve decimal precision.
+
+## Scoped multi-worker API foundation (#47)
+
+The explicit `create_scoped_app` factory uses a workspace-scoped SQLite WAL store, protected by per-connection locks and atomic start/idempotency/CAS transactions. Its scoped tables coexist with the older single-tenant tables without importing them into any workspace. An operator must decide authorized ownership before migrating prior data. The factory provides the same package, revision, trace and cursor routes and can mount a BYOK service backed by the shared encrypted file store. Durable non-secret settings use compare-and-swap writes and are refreshed from the store. Cross-worker inference quotas, the production entry-point switch and queued orchestrator routing remain follow-up work; this factory uses deterministic investigation.
