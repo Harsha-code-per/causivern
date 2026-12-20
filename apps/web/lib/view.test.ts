@@ -10,9 +10,12 @@ import {
   callTotals,
   causalEndpoints,
   citationAnchor,
+  confidenceBand,
   evidenceCoverage,
   evidencePositions,
+  failureClassLabel,
   firstParam,
+  reviewEligibility,
 } from "./view.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -82,4 +85,50 @@ test("every fixture package has the states the workspace presents", () => {
   assert.equal(falseAlarm.completion, "false_alarm");
   assert.equal(partial.completion, "partial");
   assert.ok((partial.missing_evidence ?? []).length > 0);
+});
+
+test("confidenceBand classifies scores consistently", () => {
+  assert.equal(confidenceBand(0.9), "high");
+  assert.equal(confidenceBand(0.8), "high");
+  assert.equal(confidenceBand(0.65), "moderate");
+  assert.equal(confidenceBand(0.5), "moderate");
+  assert.equal(confidenceBand(0.49), "low");
+});
+
+test("reviewEligibility enforces fixture read-only, terminal state and partial gates", () => {
+  const fixture = reviewEligibility("fixture", "awaiting_review", "complete");
+  assert.equal(fixture.canApprove, false);
+  assert.equal(fixture.canReject, false);
+  assert.equal(fixture.canRequestMore, false);
+  assert.ok(fixture.reason?.includes("read-only"));
+
+  const complete = reviewEligibility("live", "awaiting_review", "complete");
+  assert.equal(complete.canApprove, true);
+  assert.equal(complete.canReject, true);
+  assert.equal(complete.canRequestMore, true);
+  assert.equal(complete.reason, null);
+
+  const partialLive = reviewEligibility("live", "awaiting_review", "partial");
+  assert.equal(partialLive.canApprove, false);
+  assert.equal(partialLive.canReject, true);
+  assert.equal(partialLive.canRequestMore, true);
+
+  const falseAlarmLive = reviewEligibility("live", "awaiting_review", "false_alarm");
+  assert.equal(falseAlarmLive.canApprove, true);
+
+  const approved = reviewEligibility("live", "approved", "complete");
+  assert.equal(approved.canApprove, false);
+  assert.equal(approved.canReject, false);
+  assert.equal(approved.canRequestMore, false);
+
+  const maxRev = reviewEligibility("live", "awaiting_review", "complete", 3);
+  assert.equal(maxRev.canApprove, true);
+  assert.equal(maxRev.canReject, true);
+  assert.equal(maxRev.canRequestMore, false);
+  assert.ok(maxRev.reason?.includes("Maximum revision limit"));
+});
+
+test("failureClassLabel formats snake_case cleanly", () => {
+  assert.equal(failureClassLabel("schema_contract"), "Schema Contract");
+  assert.equal(failureClassLabel("sql_transformation"), "Sql Transformation");
 });

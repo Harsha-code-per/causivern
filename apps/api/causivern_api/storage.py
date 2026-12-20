@@ -11,6 +11,7 @@ around each decision. Multi-worker operation needs a shared store (tracked in #1
 
 from __future__ import annotations
 
+import fcntl
 import hmac
 import json
 import os
@@ -47,6 +48,7 @@ CREATE TABLE IF NOT EXISTS runs (
     incident_id TEXT NOT NULL,
     document TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_runs_incident_id ON runs (incident_id);
 """
 
 
@@ -117,6 +119,17 @@ class Storage:
                 raise OSError("database path must be owner-only")
         finally:
             os.close(fd)
+        # The legacy service caches run state in memory. Hold an exclusive lease
+        # for the entire lifetime of that cache, including initialization.
+        self._lease: int | None = os.open(path, os.O_RDWR | os.O_NOFOLLOW)
+        try:
+            fcntl.flock(self._lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self._initialize(path)
+        except BaseException:
+            os.close(self._lease)
+            raise
+
+    def _initialize(self, path: Path) -> None:
         key_path = path.with_name(path.name + ".key")
         try:
             key_fd = os.open(
@@ -151,6 +164,9 @@ class Storage:
     def close(self) -> None:
         with self._lock:
             self._db.close()
+            if self._lease is not None:
+                os.close(self._lease)
+                self._lease = None
 
     def _read(self, sql: str, params: tuple[object, ...] = ()) -> list[tuple[Any, ...]]:
         with self._lock:
@@ -231,3 +247,24 @@ class Storage:
 
     def all_runs(self) -> list[RunRecord]:
         return [decode_run(row[0]) for row in self._read("SELECT document FROM runs")]
+
+    def incident_exists(self, incident_id: UUID) -> bool:
+        return bool(
+            self._read("SELECT 1 FROM incidents WHERE id = ?", (str(incident_id),))
+        )
+
+    def list_incidents(self, *, limit: int = 100, offset: int = 0) -> list[str]:
+        rows = self._read(
+            "SELECT incident FROM incidents ORDER BY rowid DESC LIMIT ? OFFSET ?",
+            (limit, offset),
+        )
+        return [row[0] for row in rows]
+
+    def runs_for_incident(
+        self, incident_id: UUID, *, limit: int = 50
+    ) -> list[RunRecord]:
+        rows = self._read(
+            "SELECT document FROM runs WHERE incident_id = ? ORDER BY rowid DESC LIMIT ?",
+            (str(incident_id), limit),
+        )
+        return [decode_run(row[0]) for row in rows]
