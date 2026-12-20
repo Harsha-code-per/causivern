@@ -10,7 +10,7 @@ Run the credential-free offline preflight checker from the repository root:
 uv run python scripts/verify_submission.py
 ```
 
-This verifies required documentation, zero evaluator-label references inside `apps/` or `packages/`, contract validity across all 15 synthetic scenarios, 100% claim citation integrity, zero secret leaks, and the offline `>= 90%` root-cause gate.
+This verifies required documentation, zero evaluator-label references inside `apps/` or `packages/`, contract validity across all 15 synthetic scenarios, 100% claim citation integrity, zero secret leaks, and the offline `>= 90%` root-cause gate. The label-isolation scan covers authored product source and skips generated dependency, build and cache directories such as `node_modules`, `.next` and `__pycache__`.
 
 ## Checklist
 

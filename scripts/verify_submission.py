@@ -43,6 +43,19 @@ REQUIRED_DOCS = (
 )
 # Any spelling of the label location is forbidden in product code, not just the filename.
 FORBIDDEN_TOKENS = ("held_out.json", "dataset/labels", "dataset\\labels")
+# Generated build, dependency and cache directories are not authored product code.
+IGNORED_PARTS = frozenset(
+    {
+        ".next",
+        ".turbo",
+        "node_modules",
+        "__pycache__",
+        ".venv",
+        "dist",
+        "build",
+        "coverage",
+    }
+)
 
 
 def _check_no_label_reads(root: Path = ROOT) -> list[str]:
@@ -52,9 +65,16 @@ def _check_no_label_reads(root: Path = ROOT) -> list[str]:
         if not base.exists():
             continue
         for path in base.rglob("*"):
-            if not path.is_file() or "node_modules" in path.parts:
+            relative = path.relative_to(base)
+            if any(part in IGNORED_PARTS for part in relative.parts):
                 continue
-            text = path.read_text(encoding="utf-8", errors="ignore")
+            if not path.is_file():
+                continue
+            try:
+                text = path.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                issues.append(f"product code could not be read: {path}")
+                continue
             for token in FORBIDDEN_TOKENS:
                 if token in text:
                     issues.append(f"product code references {token}: {path}")
