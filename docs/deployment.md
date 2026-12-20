@@ -36,7 +36,7 @@ Pass `--scenario <name>` (repeatable) to replay specific cases. Choose a new or 
 ## 3. Free Quotas, Failover and Fallback Policy
 
 - **Offline fallback:** When no model keys are configured (default in CI and local demos), the deterministic `playbook-v1` investigator runs cleanly with zero model calls and zero network sockets.
-- **Optional free model pool:** For the standalone pool smoke scripts, configure verified free/non-billable accounts in an ignored `.env.model-pool.json` copied from [config/free-model-pool.example.json](../config/free-model-pool.example.json). See [model-pool.md](model-pool.md) for discovery and failover rules. The scoped Run API can use durable checkpoints, but external model inference remains disabled until shared quota enforcement is wired (#47).
+- **Optional free model pool:** For the standalone pool smoke scripts, configure verified free/non-billable accounts in an ignored `.env.model-pool.json` copied from [config/free-model-pool.example.json](../config/free-model-pool.example.json). See [model-pool.md](model-pool.md) for discovery and failover rules. The scoped Run API can use durable checkpoints, but external model inference requires the durable quota store and an approved BYOK policy.
 - **No paid fallback:** On HTTP `429`, timeout, or exhausted quota, the pool rotates strictly to another approved free account or emits an honest `partial` package with missing evidence. Never enable paid overage on upstream provider accounts.
 
 ## 4. Backup, Restart and Recovery
@@ -63,5 +63,7 @@ uv run uvicorn causivern_api.multiworker:create_scoped_app_from_env --factory --
 ```
 
 `CAUSIVERN_POOL_POLICY_FILE` maps each workspace ID to a list of operator-approved `PoolAccount` objects (default empty, fail-closed). Keep `CAUSIVERN_WORKSPACE_TOKENS`, `CAUSIVERN_VAULT_KEY`, and policy files strictly server-side and outside Git.
+
+Set CAUSIVERN_QUOTA_DB_PATH to a protected SQLite path shared by all API workers (defaults to causivern-quotas.sqlite3 alongside the run database). Keep the same per-account policy on all workers.
 
 For live reviewer access also set CAUSIVERN_WEB_ACCESS_TOKEN to a separate strong token and CAUSIVERN_WEB_ORIGIN to the exact browser origin. Authenticate using Basic auth username reviewer and that web token.

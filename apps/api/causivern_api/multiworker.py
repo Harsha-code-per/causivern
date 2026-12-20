@@ -39,6 +39,7 @@ from causivern_agent.orchestrator import (
     OrchestrationError,
     run_resumable_investigation,
 )
+from causivern_agent.quota_store import SqliteQuotaStore
 from causivern_agent.redaction import is_sensitive_field, redact
 from causivern_agent.render import render_markdown
 from causivern_agent.review import ReviewError, ReviewStore, RunRecord
@@ -756,8 +757,9 @@ def create_scoped_app(
                             redact,
                             run_id=run_id,
                             checkpoints=checkpoints,
-                            # Durable account quotas must be wired before external inference.
-                            model_pool=None,
+                            model_pool=byok_service.durable_pool_for(workspace_id)
+                            if byok_service
+                            else None,
                             data_kind="redacted",
                             clock=_now,
                         )
@@ -919,7 +921,9 @@ def create_scoped_app(
                         run_id=run_id,
                         revision=revision,
                         checkpoints=checkpoints,
-                        model_pool=None,
+                        model_pool=byok_service.durable_pool_for(workspace_id)
+                        if byok_service
+                        else None,
                         data_kind="redacted",
                         clock=_now,
                         sequence_start=sequence_start,
@@ -992,7 +996,16 @@ def create_scoped_app_from_env() -> FastAPI:
             _load_approved_accounts(Path(policy_path)) if policy_path else {}
         )
         vault = EncryptedCredentialVault(master_key, FileCredentialStore(vault_path))
-        byok_service = ByokSettingsService(vault, approved_accounts=approved_accounts)
+        quota_path = Path(
+            os.environ.get("CAUSIVERN_QUOTA_DB_PATH")
+            or db_path.with_name("causivern-quotas.sqlite3")
+        )
+        quota_store = SqliteQuotaStore(quota_path)
+        byok_service = ByokSettingsService(
+            vault,
+            approved_accounts=approved_accounts,
+            quota_store=quota_store,
+        )
     checkpoint_dir = os.environ.get("CAUSIVERN_CHECKPOINT_DIR")
     checkpoints = FileCheckpointStore(checkpoint_dir) if checkpoint_dir else None
     return create_scoped_app(
