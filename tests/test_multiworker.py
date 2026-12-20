@@ -6,7 +6,7 @@ import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from causivern_agent.byok import ByokSettingsService, EncryptedCredentialVault
@@ -253,3 +253,136 @@ def test_legacy_database_and_scoped_revision_endpoints(tmp_path):
         )
     finally:
         store.close()
+
+
+def test_start_run_persists_resumable_checkpoints_when_configured(
+    tmp_path: Path,
+) -> None:
+    from causivern_agent.orchestrator import MemoryCheckpointStore
+
+    store = SqliteWorkspaceStore(tmp_path / "ckpt.sqlite3")
+    checkpoints = MemoryCheckpointStore()
+    try:
+        client = TestClient(create_scoped_app(store, _auth(), checkpoints=checkpoints))
+        inc_id = client.post(
+            "/incidents", content=_bundle("ckpt-inc"), headers=_HEAD_A
+        ).json()["id"]
+        key = str(uuid4())
+        run_res = client.post(
+            f"/incidents/{inc_id}/runs",
+            json={"idempotency_key": key},
+            headers=_HEAD_A,
+        )
+        assert run_res.status_code == 202
+        run_id = UUID(run_res.json()["id"])
+        ckpt = checkpoints.load(run_id, 1)
+        assert ckpt is not None
+        assert ckpt.completed_steps == (
+            "observe",
+            "investigate",
+            "model_synthesis",
+            "finalize",
+        )
+        replay = client.post(
+            f"/incidents/{inc_id}/runs", json={"idempotency_key": key}, headers=_HEAD_A
+        )
+        assert replay.status_code == 200
+        assert replay.json()["id"] == str(run_id)
+        review = client.post(
+            f"/runs/{run_id}/review",
+            json={
+                "revision": 1,
+                "idempotency_key": str(uuid4()),
+                "decision": "request_investigation",
+                "feedback": "Check execution evidence",
+            },
+            headers=_HEAD_A,
+        )
+        assert review.status_code == 201, review.text
+        assert checkpoints.load(run_id, 2) is not None
+        trace = client.get(f"/runs/{run_id}/trace", headers=_HEAD_A)
+        assert trace.status_code == 200
+        assert trace.json()["run"]["model_calls"] == 0
+    finally:
+        store.close()
+
+
+def test_create_scoped_app_from_env_fails_closed_and_wires_vault(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from causivern_agent.byok import generate_master_key
+    from causivern_api.multiworker import create_scoped_app_from_env
+
+    monkeypatch.delenv("CAUSIVERN_WORKSPACE_TOKENS", raising=False)
+    with pytest.raises(ValueError, match="CAUSIVERN_WORKSPACE_TOKENS"):
+        create_scoped_app_from_env()
+
+    monkeypatch.setenv(
+        "CAUSIVERN_WORKSPACE_TOKENS",
+        json.dumps({"ws-alpha": _TOKEN_A, "ws-bravo": _TOKEN_B}),
+    )
+    monkeypatch.setenv("CAUSIVERN_DB_PATH", str(tmp_path / "env.sqlite3"))
+    monkeypatch.setenv("CAUSIVERN_VAULT_KEY", generate_master_key())
+    monkeypatch.setenv("CAUSIVERN_VAULT_PATH", str(tmp_path / "vault.json"))
+    monkeypatch.setenv("CAUSIVERN_CHECKPOINT_DIR", str(tmp_path / "ckpts"))
+    policy_file = tmp_path / "policy.json"
+    policy_file.write_text(
+        json.dumps(
+            {
+                "ws-alpha": [
+                    {
+                        "provider": "groq",
+                        "free_access_confirmed": True,
+                        "calls_per_minute": 5,
+                        "daily_calls": 20,
+                        "daily_tokens": 50000,
+                        "models": [
+                            {
+                                "model": "openai/gpt-oss-20b",
+                                "tier": "fast",
+                                "context_tokens": 8192,
+                                "max_output_tokens": 256,
+                            }
+                        ],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("CAUSIVERN_POOL_POLICY_FILE", str(policy_file))
+
+    client = TestClient(create_scoped_app_from_env())
+    assert client.get("/health").status_code == 200
+    assert client.get("/incidents").status_code == 401
+    assert client.get("/settings/providers", headers=_HEAD_A).status_code == 200
+    cfg_res = client.put(
+        "/settings/providers/groq/config",
+        headers=_HEAD_A,
+        json={
+            "free_access_confirmed": True,
+            "calls_per_minute": 5,
+            "daily_calls": 10,
+            "daily_tokens": 20000,
+            "models": [
+                {
+                    "model": "openai/gpt-oss-20b",
+                    "tier": "fast",
+                    "context_tokens": 8192,
+                    "max_output_tokens": 256,
+                }
+            ],
+        },
+    )
+    assert cfg_res.status_code == 200
+    assert cfg_res.json()["configured"] is True
+    inc_id = client.post(
+        "/incidents", content=_bundle("env-factory-inc"), headers=_HEAD_A
+    ).json()["id"]
+    run_res = client.post(
+        f"/incidents/{inc_id}/runs",
+        json={"idempotency_key": str(uuid4())},
+        headers=_HEAD_A,
+    )
+    assert run_res.status_code == 202
+    assert list((tmp_path / "ckpts").glob("*.json"))
