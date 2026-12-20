@@ -6,6 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from causivern_agent.detect import group_signals
 from causivern_agent.investigation import (
     InvestigationBudget,
     _Challenge,
@@ -812,6 +813,52 @@ def test_unrelated_recovery_does_not_close_incident():
 
 
 # Severity from impact, SLA and downstream spread (#43) -------------------------
+
+
+def _alert(
+    source_id: str, component: str, observed_at: str, summary: str
+) -> dict[str, object]:
+    return {
+        "source_id": source_id,
+        "source": "alert",
+        "component": component,
+        "observed_at": observed_at,
+        "summary": summary,
+    }
+
+
+def test_correlated_alerts_within_window_are_grouped_and_cited() -> None:
+    payload = _bundle_bytes(
+        [
+            {
+                **_rec("l1", "log", "orders-load", "status FAILED OOMKilled"),
+                "observed_at": "2026-12-18T06:19:00Z",
+            }
+        ]
+    )
+    data = json.loads(payload)
+    # The window is measured from the earliest signal regardless of input order.
+    # Exactly 15 minutes is included; one second beyond is not.
+    data["signals"] = [
+        _alert("a-late", "billing-api", "2026-12-18T06:35:01Z", "billing errors"),
+        _alert("a-first", "orders-load", "2026-12-18T06:20:00Z", "orders load failed"),
+        _alert("a-related", "orders-worker", "2026-12-18T06:35:00Z", "retry surge"),
+    ]
+    package = _run_bytes(json.dumps(data).encode()).package
+    related, first = group_signals(package.incident)
+    assert first.component == "orders-load"
+    assert first.id == related[0].id
+    assert [signal.summary for signal in related] == [
+        "orders load failed",
+        "retry surge",
+    ]
+    classification = package.classification
+    assert classification is not None
+    assert classification.first_affected_component == "orders-load"
+    assert classification.related_signal_ids == tuple(signal.id for signal in related)
+    assert len(classification.related_signal_ids) == 2
+    assert classification.evidence_ids
+    assert set(classification.evidence_ids) <= {item.id for item in package.evidence}
 
 
 def _oom_record() -> dict[str, object]:
