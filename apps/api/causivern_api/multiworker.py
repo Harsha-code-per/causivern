@@ -15,6 +15,7 @@ import os
 import re
 import sqlite3
 import stat
+import tempfile
 import threading
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -119,6 +120,8 @@ class StoreBackend(Protocol):
         self, workspace_id: str, incident_id: UUID, key: UUID
     ) -> RunRecord | None: ...
 
+    def awaiting_review(self, workspace_id: str, incident_id: UUID) -> bool: ...
+
     def create_run_atomic(
         self,
         workspace_id: str,
@@ -174,17 +177,19 @@ def _ensure_owner_only_path(path: Path) -> bytes:
     finally:
         os.close(fd)
     key_path = path.with_name(path.name + ".key")
-    try:
-        key_fd = os.open(
-            key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600
-        )
-    except FileExistsError:
-        pass
-    else:
-        with os.fdopen(key_fd, "wb") as key_file:
-            key_file.write(os.urandom(32))
-            key_file.flush()
-            os.fsync(key_file.fileno())
+    if not key_path.exists():
+        fd, temporary = tempfile.mkstemp(prefix=".fingerprint-", dir=path.parent)
+        try:
+            with os.fdopen(fd, "wb") as key_file:
+                key_file.write(os.urandom(32))
+                key_file.flush()
+                os.fsync(key_file.fileno())
+            try:
+                os.link(temporary, key_path)
+            except FileExistsError:
+                pass
+        finally:
+            os.unlink(temporary)
     key_fd = os.open(key_path, os.O_RDONLY | os.O_NOFOLLOW)
     with os.fdopen(key_fd, "rb") as key_file:
         mode = os.fstat(key_file.fileno())
@@ -380,6 +385,16 @@ class SqliteWorkspaceStore:
                 (workspace_id, str(incident_id), str(key)),
             ).fetchone()
             return decode_run(row[0]) if row else None
+
+    def awaiting_review(self, workspace_id: str, incident_id: UUID) -> bool:
+        with self._lock:
+            row = self._db.execute(
+                "SELECT r.state FROM mw_active_runs a "
+                "JOIN mw_runs r ON r.workspace_id = a.workspace_id AND r.id = a.run_id "
+                "WHERE a.workspace_id = ? AND a.incident_id = ?",
+                (workspace_id, str(incident_id)),
+            ).fetchone()
+            return row is not None and row[0] == "awaiting_review"
 
     def create_run_atomic(
         self,
@@ -705,6 +720,10 @@ def create_scoped_app(
         stored = store.get_incident(workspace_id, incident_id)
         if stored is None:
             raise HTTPException(404, "incident not found")
+        if store.awaiting_review(workspace_id, incident_id):
+            raise HTTPException(
+                409, "an investigation for this incident is awaiting review"
+            )
         adapter = BundleAdapter.from_json(stored[1])
         run_id = uuid4()
         record = RunRecord(
