@@ -126,11 +126,12 @@ def run_feedback_searches(
     max_queries: int = 3,
 ) -> FeedbackSearchOutcome:
     """Run bounded read-only searches guided by sanitized reviewer feedback."""
+    all_queries = extract_feedback_queries(feedback, max_queries=max_queries)
     if remaining_budget <= 0:
-        return FeedbackSearchOutcome((), (), (), (), budget_exhausted=True)
+        return FeedbackSearchOutcome((), (), (), (), budget_exhausted=bool(all_queries))
     limit = min(max_queries, remaining_budget)
     queries = extract_feedback_queries(feedback, max_queries=limit)
-    evidence: dict[tuple[str, str], Evidence] = {}
+    evidence: dict[UUID, Evidence] = {}
     flagged: set[UUID] = set()
     incomplete: list[str] = []
     tool_events: list[ToolEvent] = []
@@ -147,11 +148,10 @@ def run_feedback_searches(
         ):
             incomplete.append(needle)
         for item in outcome.evidence:
-            canonical = evidence.setdefault((item.source, str(item.locator)), item)
-            if canonical.id == item.id:
-                ids.append(item.id)
+            evidence[item.id] = item
+            ids.append(item.id)
             if item.id in outcome.flagged_record_ids:
-                flagged.add(canonical.id)
+                flagged.add(item.id)
         tool_events.append(
             outcome.event.model_copy(update={"evidence_ids": tuple(ids)})
         )
@@ -167,9 +167,9 @@ def run_feedback_searches(
             )
         )
 
-    exhausted = remaining_budget <= len(
-        extract_feedback_queries(feedback, max_queries=max_queries)
-    )
+    # Exhausted only when terms were dropped because of the budget, not when the budget
+    # merely equals the number of terms.
+    exhausted = len(all_queries) > len(queries)
     return FeedbackSearchOutcome(
         queries=tuple(executed),
         evidence=tuple(evidence.values()),

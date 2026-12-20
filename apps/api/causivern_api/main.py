@@ -466,6 +466,7 @@ def review_run(run_id: UUID, body: ReviewRequest, actor: Auth) -> ReviewRecord:
             revision=revision,
             clock=_now,
             sequence_start=sequence_start,
+            feedback=body.feedback,
         )
 
     try:
