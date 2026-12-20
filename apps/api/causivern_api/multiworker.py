@@ -923,6 +923,7 @@ def create_scoped_app(
                         data_kind="redacted",
                         clock=_now,
                         sequence_start=sequence_start,
+                        feedback=body.feedback,
                     )
                 )
                 return result
@@ -933,6 +934,7 @@ def create_scoped_app(
                 revision=revision,
                 clock=_now,
                 sequence_start=sequence_start,
+                feedback=body.feedback,
             )
 
         staged = ReviewStore()

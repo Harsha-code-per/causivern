@@ -273,6 +273,96 @@ def test_pool_unavailable_returns_partial_package_and_preserves_attempt_usage() 
     assert result.trace.usage[-1].model_calls == 1
 
 
+def test_exhausted_model_budget_returns_partial_package_with_citations() -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            429,
+            headers={"Retry-After": "60"},
+            json={"error": "rate_limited"},
+        )
+
+    pool = _pool(httpx.MockTransport(handler))
+    result, ckpt = asyncio.run(
+        run_resumable_investigation(
+            _adapter(),
+            redact,
+            run_id=uuid4(),
+            budget=OrchestrationBudget(max_model_calls=1),
+            model_pool=pool,
+            task="fast",
+            data_kind="synthetic",
+        )
+    )
+    assert ckpt.stopped_reason == "budget_exhausted"
+    assert result.package.completion == "partial"
+    assert any(
+        "budget exhausted" in item and "paid fallback" in item
+        for item in result.package.missing_evidence
+    )
+    assert any(
+        event.kind == "budget" and "budget exhausted" in event.summary
+        for event in result.trace.events
+    )
+    # The failed attempt still counts against the run and is preserved.
+    assert result.package.run.model_calls == 1
+    assert [item.provider for item in result.trace.usage] == ["deterministic", "groq"]
+    retrieved = {item.id for item in result.package.evidence}
+    assert result.package.diagnosis is not None
+    assert result.package.diagnosis.root_cause is not None
+    assert result.package.diagnosis.symptom.evidence_ids
+    assert set(result.package.diagnosis.symptom.evidence_ids) <= retrieved
+    assert set(result.package.diagnosis.root_cause.evidence_ids) <= retrieved
+
+
+def test_deadline_is_recorded_once_and_never_claims_finalized() -> None:
+    start = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
+
+    def run_case(advance_after: str, step_name: str) -> None:
+        now = [start]
+
+        def clock() -> datetime:
+            return now[0]
+
+        def advance(step: str, _ckpt: object) -> None:
+            if step == advance_after:
+                now[0] = start + timedelta(seconds=60)
+
+        result, ckpt = asyncio.run(
+            run_resumable_investigation(
+                _adapter(),
+                redact,
+                run_id=uuid4(),
+                budget=OrchestrationBudget(max_seconds=10.0),
+                clock=clock,
+                on_step_committed=advance,
+            )
+        )
+        assert ckpt.stopped_reason == "deadline_exceeded"
+        assert result.package.completion == "partial"
+        budget_events = [
+            event for event in result.trace.events if event.kind == "budget"
+        ]
+        assert len(budget_events) == 1
+        assert f"'{step_name}'" in budget_events[0].summary
+        deadline_notes = [
+            item
+            for item in result.package.missing_evidence
+            if "deadline exceeded" in item
+        ]
+        assert len(deadline_notes) == 1
+        assert f"'{step_name}'" in deadline_notes[0]
+        assert not any(
+            "Finalized validated package" in event.summary
+            for event in result.trace.events
+        )
+
+    for advance_after, step_name in (
+        ("investigate", "model_synthesis"),
+        ("model_synthesis", "finalize"),
+    ):
+        run_case(advance_after, step_name)
+
+
 def test_file_checkpoint_store_permissions_restart_and_symlink_safety(
     tmp_path: Path,
 ) -> None:
