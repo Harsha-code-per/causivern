@@ -14,6 +14,7 @@ Causivern investigates abnormal data-platform signals, reconstructs causal chain
 - [Incident bundle format](docs/bundles.md)
 - [Delivery plan and claimable work](docs/backlog.md)
 - [Zero-cost operation](docs/zero-cost.md)
+- [Deployment, offline replay & recovery](docs/deployment.md)
 - [Free model discovery and routing](docs/model-pool.md)
 - [Design document (≤4 pages)](docs/design-document.md)
 - [Offline evaluation report](docs/evaluation-report.md)
@@ -28,7 +29,7 @@ Licensed under [Apache 2.0](LICENSE).
 
 ## Local development (foundation)
 
-Requires Docker with Compose. Launch the local API, web shell and PostgreSQL:
+Requires Docker with Compose. Launch the local API, web shell with persistent SQLite storage:
 
 ```bash
 export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
