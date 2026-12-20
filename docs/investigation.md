@@ -54,7 +54,7 @@ The API stores incidents, runs, revisions, reviews and idempotency keys in a loc
 
 ## Not yet implemented
 
-- Wiring `run_resumable_investigation` into the durable SQLite Run API queue (#47).
+- Durable queued execution and shared model quota routing (#47).
 - Full LLM-assisted hypothesis generation and playbook expansion.
 - Dependency inference beyond declared `depends_on`.
 - Multi-user authorization, a shared store for multiple workers and a live run queue (#13).
@@ -65,6 +65,8 @@ All HTTP write bodies are capped before JSON parsing. Review feedback containing
 
 ## Scoped multi-worker API foundation (#47)
 
-The explicit `create_scoped_app` factory uses a workspace-scoped SQLite WAL store, protected by per-connection locks and atomic start/idempotency/CAS transactions. Its scoped tables coexist with the older single-tenant tables without importing them into any workspace. An operator must decide authorized ownership before migrating prior data. The factory provides the same package, revision, trace and cursor routes and can mount a BYOK service backed by the shared encrypted file store. Durable non-secret settings use compare-and-swap writes and are refreshed from the store. Cross-worker inference quotas, the production entry-point switch and queued orchestrator routing remain follow-up work; this factory uses deterministic investigation.
+The explicit `create_scoped_app` factory uses a workspace-scoped SQLite WAL store, protected by per-connection locks and atomic start/idempotency/CAS transactions. Its scoped tables coexist with the older single-tenant tables without importing them into any workspace. An operator must decide authorized ownership before migrating prior data. The factory provides the same package, revision, trace and cursor routes and can mount a BYOK service backed by the shared encrypted file store. Durable non-secret settings use compare-and-swap writes and are refreshed from the store. Cross-worker model quota integration and asynchronous queued execution remain follow-up work; the scoped factory uses deterministic investigation.
 
 The standalone feedback helper redacts feedback before extracting bounded literal queries and uses only allowed read-only sources; it returns deduplicated evidence, flagged IDs and capped-search indicators. Review rerun integration remains pending (#19).
+
+The scoped API factory supports durable checkpointed initial runs and review revisions. External model routing stays disabled in the scoped API until the durable account quota ledger is integrated (#47). See deployment.md for configuration.
