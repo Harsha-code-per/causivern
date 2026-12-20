@@ -594,3 +594,36 @@ def test_padded_credential_and_phone_are_not_persisted(client):
     assert row is not None
     assert b"synthetic-padded-value" not in row[1]
     assert b"202-555-0199" not in row[1]
+
+
+def test_list_incidents_and_runs_require_auth_and_paginate(client: TestClient) -> None:
+    assert client.get("/incidents").status_code == 401
+    inc_a = _ingest(client, "pipeline-oom")
+    inc_b = _ingest(client, "schema-removed-field")
+    assert client.get(f"/incidents/{inc_a}/runs").status_code == 401
+    assert client.get(f"/incidents/{uuid4()}/runs", headers=AUTH).status_code == 404
+
+    listed = client.get("/incidents?limit=1&offset=0", headers=AUTH)
+    assert listed.status_code == 200
+    assert listed.headers["cache-control"] == "no-store"
+    assert [row["id"] for row in listed.json()] == [inc_b]
+
+    second = client.get("/incidents?limit=1&offset=1", headers=AUTH)
+    assert second.status_code == 200
+    assert [row["id"] for row in second.json()] == [inc_a]
+
+    assert client.get("/incidents?limit=201", headers=AUTH).status_code == 422
+    assert (
+        client.get("/incidents?offset=9223372036854775808", headers=AUTH).status_code
+        == 422
+    )
+
+    run_id = _start(client, inc_a).json()["id"]
+    runs = client.get(f"/incidents/{inc_a}/runs", headers=AUTH)
+    assert runs.status_code == 200
+    assert runs.headers["cache-control"] == "no-store"
+    assert [row["id"] for row in runs.json()] == [run_id]
+
+    md = client.get(f"/runs/{run_id}/package.md", headers=AUTH)
+    assert md.status_code == 200
+    assert md.headers["cache-control"] == "no-store"
