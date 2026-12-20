@@ -95,3 +95,10 @@ def test_preflight_rejects_failed_gate(monkeypatch):
     metrics = SimpleNamespace(gates=lambda: {"root_cause": False})
     monkeypatch.setattr(verify_submission, "score", lambda *_: metrics)
     assert verify_submission.run_preflight()["ok"] is False
+
+
+def test_authored_build_directory_is_scanned(tmp_path):
+    path = tmp_path / "packages" / "agent" / "build"
+    path.mkdir(parents=True)
+    (path / "authored.py").write_text("held_out.json")
+    assert len(verify_submission._check_no_label_reads(tmp_path)) == 1
