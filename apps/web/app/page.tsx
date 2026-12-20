@@ -1,16 +1,31 @@
+import { headers } from "next/headers";
+import { getApiConfig, PAGE_SIZE } from "../lib/api";
+import { webAuthStatus } from "../lib/web-auth";
 import type { ReactNode } from "react";
-import type { ApprovalPackage, Evidence, Hypothesis } from "../lib/contracts.generated";
+import { ReviewPanel } from "../components/ReviewPanel";
+import type {
+  ApprovalPackage,
+  BlastRadius,
+  DependencyEdge,
+  Evidence,
+  Hypothesis,
+  Run,
+  TimelineEvent,
+} from "../lib/contracts.generated";
 import {
+  RUN_STATE_LABEL,
   callTotals,
   causalEndpoints,
   citationAnchor,
+  confidenceBand,
   evidenceCoverage,
   evidencePositions,
+  failureClassLabel,
   firstParam,
 } from "../lib/view";
-import { loadWorkspace } from "../lib/workspace";
+import { type WorkspaceMode, loadWorkspace } from "../lib/workspace";
 
-type SearchParams = Promise<{ view?: string | string[]; incident?: string | string[] }>;
+type SearchParams = Promise<{ view?: string | string[]; incident?: string | string[]; offset?: string | string[] }>;
 
 const OUTCOME_LABEL = {
   incident: "Incident",
@@ -30,23 +45,127 @@ const HYPOTHESIS_LABEL = {
   rejected: "Rejected",
 } as const;
 
-function confidenceBand(value: number): string {
-  if (value >= 0.8) return "high";
-  if (value >= 0.5) return "moderate";
-  return "low";
+function CitationRefs({
+  ids,
+  positions,
+}: {
+  ids: readonly string[];
+  positions: Map<string, number>;
+}) {
+  if (ids.length === 0) return null;
+  return (
+    <span className="chain-evidence">
+      {" "}
+      (evidence{" "}
+      {ids.map((id, index) => {
+        const anchor = citationAnchor(id, positions);
+        return (
+          <span key={id}>
+            {index > 0 && ", "}
+            {anchor ? <a href={anchor.href}>{anchor.position}</a> : "not in package"}
+          </span>
+        );
+      })}
+      )
+    </span>
+  );
 }
 
-function Inbox({ packages, selectedId }: { packages: ApprovalPackage[]; selectedId: string }) {
+function SummaryStrip({
+  pkg,
+  run,
+  mode,
+}: {
+  pkg: ApprovalPackage;
+  run: Run;
+  mode: WorkspaceMode;
+}) {
+  const confidence = pkg.diagnosis?.confidence;
+  const band = confidence !== undefined ? confidenceBand(confidence) : null;
+  const cls = pkg.classification;
+  return (
+    <section aria-label="Reviewer summary" className="summary-strip">
+      <div className="summary-item">
+        <span className="summary-label">Outcome</span>
+        <span className={`badge badge-outcome-${cls?.outcome ?? "uncertain"}`}>
+          {cls ? OUTCOME_LABEL[cls.outcome] : "Unclassified"}
+        </span>
+      </div>
+      <div className="summary-item">
+        <span className="summary-label">Severity</span>
+        <span className="summary-value">
+          {cls ? cls.severity.toUpperCase() : "Unknown"}
+        </span>
+      </div>
+      <div className="summary-item">
+        <span className="summary-label">Class</span>
+        <span className="summary-value">
+          {cls ? failureClassLabel(cls.failure_class) : "Pending"}
+        </span>
+      </div>
+      <div className="summary-item">
+        <span className="summary-label">Confidence</span>
+        {confidence !== undefined && band !== null ? (
+          <div className="confidence-meter">
+            <span className="summary-value">
+              {confidence.toFixed(2)} ({band})
+            </span>
+            <div
+              role="meter"
+              aria-label="Diagnosis confidence"
+              aria-valuemin={0}
+              aria-valuemax={1}
+              aria-valuenow={Number(confidence.toFixed(2))}
+              aria-valuetext={`${confidence.toFixed(2)}, ${band} confidence`}
+              className="meter-track"
+            >
+              <div
+                className={`meter-fill meter-${band}`}
+                style={{ width: `${Math.round(confidence * 100)}%` }}
+              />
+            </div>
+          </div>
+        ) : (
+          <span className="summary-value">Not assigned</span>
+        )}
+      </div>
+      <div className="summary-item">
+        <span className="summary-label">Status</span>
+        <span className={`badge badge-state-${run.state}`}>
+          {RUN_STATE_LABEL[run.state]}
+        </span>
+      </div>
+      <div className="summary-item">
+        <span className="summary-label">Mode</span>
+        <span className="summary-value">
+          {mode === "live" ? "Live API" : "Synthetic fixtures"}
+        </span>
+      </div>
+    </section>
+  );
+}
+
+function Inbox({
+  packages,
+  latestRuns,
+  selectedId, offset = 0,
+}: {
+  packages: ApprovalPackage[];
+  latestRuns: Record<string, Run>;
+  selectedId: string;
+  offset?: number;
+}) {
   return (
     <nav aria-label="Incidents" className="inbox">
-      <h2 className="section-title">Incidents</h2>
+      <h2 className="section-title">Incidents ({packages.length})</h2>
       <ol className="inbox-list">
         {packages.map((pkg) => {
           const current = pkg.incident.id === selectedId;
+          const run = latestRuns[pkg.incident.id] ?? pkg.run;
           return (
             <li key={pkg.incident.id}>
               <a
-                href={`?incident=${pkg.incident.id}`}
+                href={`?offset=${offset}&incident=${encodeURIComponent(pkg.incident.id)}`}
                 aria-current={current ? "page" : undefined}
                 className="inbox-item"
               >
@@ -55,6 +174,8 @@ function Inbox({ packages, selectedId }: { packages: ApprovalPackage[]; selected
                   {pkg.classification ? OUTCOME_LABEL[pkg.classification.outcome] : "Unclassified"}
                   {" · "}
                   {COMPLETION_LABEL[pkg.completion]}
+                  {" · "}
+                  {RUN_STATE_LABEL[run.state]}
                 </span>
               </a>
             </li>
@@ -65,7 +186,13 @@ function Inbox({ packages, selectedId }: { packages: ApprovalPackage[]; selected
   );
 }
 
-function Answer({ pkg }: { pkg: ApprovalPackage }) {
+function Answer({
+  pkg,
+  positions,
+}: {
+  pkg: ApprovalPackage;
+  positions: Map<string, number>;
+}) {
   const diagnosis = pkg.diagnosis;
   const recommendation = pkg.recommendations?.[0];
   if (!diagnosis) {
@@ -98,25 +225,35 @@ function Answer({ pkg }: { pkg: ApprovalPackage }) {
           <dd>{diagnosis.root_cause_location ?? "Not located"}</dd>
         </div>
         <div>
-          <dt>Proposed change</dt>
+          <dt>Proposed change (not applied)</dt>
           <dd>{recommendation?.description ?? "None proposed"}</dd>
         </div>
         <div>
-          <dt>Confidence</dt>
-          <dd>
-            {diagnosis.confidence.toFixed(2)}, {confidenceBand(diagnosis.confidence)}.{" "}
-            {diagnosis.confidence_rationale}
-          </dd>
+          <dt>Confidence rationale</dt>
+          <dd>{diagnosis.confidence_rationale}</dd>
         </div>
       </dl>
       {pkg.classification && (
         <p className="prose">
-          Severity: <strong>{pkg.classification.severity}</strong>.{" "}
-          {pkg.classification.business_impact}
+          <strong>Impact:</strong>{" "}
+          {pkg.classification.business_impact ?? "Not specified in incident bundle."}
+          {pkg.classification.sla_impact && (
+            <>
+              {" "}
+              <strong>SLA:</strong> {pkg.classification.sla_impact}
+            </>
+          )}
+          {pkg.classification.first_affected_component && (
+            <>
+              {" "}
+              <strong>First affected:</strong>{" "}
+              <code>{pkg.classification.first_affected_component}</code>
+            </>
+          )}
         </p>
       )}
       {diagnosis.causal_chain && diagnosis.causal_chain.length > 0 && (
-        <CausalChain pkg={pkg} />
+        <CausalChain pkg={pkg} positions={positions} />
       )}
       {pkg.missing_evidence && pkg.missing_evidence.length > 0 && (
         <MissingEvidence items={pkg.missing_evidence} />
@@ -125,84 +262,59 @@ function Answer({ pkg }: { pkg: ApprovalPackage }) {
   );
 }
 
-function CausalChain({ pkg }: { pkg: ApprovalPackage }) {
+function CausalChain({
+  pkg,
+  positions,
+}: {
+  pkg: ApprovalPackage;
+  positions: Map<string, number>;
+}) {
   const endpoints = causalEndpoints(pkg);
-  // Evidence is cited by its position in the list, which is easier to read than an ID.
-  const positions = evidencePositions(pkg.evidence ?? []);
-  const describe = (id: string, fallback: string) => {
-    const endpoint = endpoints.get(id);
-    return endpoint ? `${endpoint.label}: ${endpoint.statement}` : fallback;
-  };
+  const describe = (id: string) =>
+    endpoints.get(id) ?? { label: "Claim", statement: "Unknown endpoint" };
   return (
     <section aria-labelledby="chain-title" className="chain">
       <h3 id="chain-title" className="section-title">
         Causal chain
       </h3>
-      <ol className="chain-list">
-        {pkg.diagnosis?.causal_chain?.map((link) => (
-          <li key={`${link.cause_claim_id}-${link.effect_claim_id}`}>
-            <span>{describe(link.cause_claim_id, "Unknown cause")}</span>
-            <span> leads to </span>
-            <span>{describe(link.effect_claim_id, "Unknown effect")}</span>
-            <span className="chain-evidence">
-              {" "}
-              (evidence{" "}
-              {link.evidence_ids.map((id, index) => {
-                const anchor = citationAnchor(id, positions);
-                return (
-                  <span key={id}>
-                    {index > 0 && ", "}
-                    {anchor ? <a href={anchor.href}>{anchor.position}</a> : "not in package"}
-                  </span>
-                );
-              })}
-              )
-            </span>
-          </li>
-        ))}
+      <ol className="chain-flow">
+        {pkg.diagnosis?.causal_chain?.map((link, index) => {
+          const cause = describe(link.cause_claim_id);
+          const effect = describe(link.effect_claim_id);
+          return (
+            <li
+              key={`${link.cause_claim_id}-${link.effect_claim_id}-${index}`}
+              className="chain-step"
+            >
+              <div className="chain-node">
+                <span className="chain-role">{cause.label}</span>
+                <p>{cause.statement}</p>
+              </div>
+              <span className="chain-arrow" aria-hidden="true">
+                leads to →
+              </span>
+              <div className="chain-node">
+                <span className="chain-role">{effect.label}</span>
+                <p>{effect.statement}</p>
+              </div>
+              <div className="chain-cite">
+                <CitationRefs ids={link.evidence_ids} positions={positions} />
+              </div>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );
 }
 
-function Hypotheses({ items }: { items: Hypothesis[] }) {
-  if (items.length === 0) return null;
-  return (
-    <section aria-labelledby="hyp-title" className="hypotheses">
-      <h3 id="hyp-title" className="section-title">
-        Hypotheses
-      </h3>
-      <ul className="hyp-list">
-        {items.map((hyp) => (
-          <li key={hyp.id}>
-            <span className={`status status-${hyp.status}`}>{HYPOTHESIS_LABEL[hyp.status]}</span>{" "}
-            {hyp.statement}
-            {hyp.missing_evidence && hyp.missing_evidence.length > 0 && (
-              <span className="hyp-missing"> Missing: {hyp.missing_evidence.join("; ")}.</span>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function MissingEvidence({ items }: { items: string[] }) {
-  return (
-    <section aria-labelledby="missing-title" className="missing">
-      <h3 id="missing-title" className="section-title">
-        Missing evidence
-      </h3>
-      <ul>
-        {items.map((item, index) => (
-          <li key={index}>{item}</li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function Recommendations({ pkg }: { pkg: ApprovalPackage }) {
+function Recommendations({
+  pkg,
+  positions,
+}: {
+  pkg: ApprovalPackage;
+  positions: Map<string, number>;
+}) {
   const recs = pkg.recommendations ?? [];
   if (recs.length === 0) return null;
   return (
@@ -211,12 +323,28 @@ function Recommendations({ pkg }: { pkg: ApprovalPackage }) {
         Proposed change, not applied
       </h3>
       {recs.map((rec, index) => (
-        <div key={index} className="rec-item">
-          <p className="prose">{rec.description}</p>
+        <div key={`${rec.action}-${index}`} className="rec-item">
+          <p className="prose">
+            <span className="badge badge-proposed">Proposed only</span>{" "}
+            {rec.description}
+            <CitationRefs ids={rec.evidence_ids} positions={positions} />
+          </p>
           <dl className="rec-facts">
             <div>
+              <dt>Action</dt>
+              <dd>{failureClassLabel(rec.action)}</dd>
+            </div>
+            <div>
               <dt>Location</dt>
-              <dd>{rec.location ?? "Not specified"}</dd>
+              <dd>{rec.location ? <code>{rec.location}</code> : "Not specified"}</dd>
+            </div>
+            <div>
+              <dt>Impacted components</dt>
+              <dd>
+                {rec.impacted_components.length > 0
+                  ? rec.impacted_components.join(", ")
+                  : "None listed"}
+              </dd>
             </div>
             <div>
               <dt>Risks</dt>
@@ -237,9 +365,155 @@ function Recommendations({ pkg }: { pkg: ApprovalPackage }) {
               <dd>{rec.rollback.join("; ")}</dd>
             </div>
           </dl>
+          {rec.proposed_patch && (
+            <details className="disclosure">
+              <summary>View proposed patch (read-only preview)</summary>
+              <pre className="ev-content patch-preview">{rec.proposed_patch}</pre>
+            </details>
+          )}
         </div>
       ))}
-      <p className="note">Causivern does not apply changes. Approval is not connected yet.</p>
+    </section>
+  );
+}
+
+function TimelineAndGraph({
+  timeline,
+  dependencies,
+  blastRadius,
+  positions,
+}: {
+  timeline: TimelineEvent[];
+  dependencies: DependencyEdge[];
+  blastRadius: BlastRadius | null | undefined;
+  positions: Map<string, number>;
+}) {
+  if (timeline.length === 0 && dependencies.length === 0 && !blastRadius) return null;
+  return (
+    <section aria-label="Timeline and dependencies" className="disclosure-group">
+      {blastRadius && (
+        <details className="disclosure" open>
+          <summary>Blast radius from {blastRadius.origin}</summary>
+          <dl className="rec-facts">
+            <div>
+              <dt>Upstream</dt>
+              <dd>
+                {blastRadius.upstream && blastRadius.upstream.length > 0
+                  ? blastRadius.upstream.join(", ")
+                  : "None declared"}
+              </dd>
+            </div>
+            <div>
+              <dt>Downstream</dt>
+              <dd>
+                {blastRadius.downstream && blastRadius.downstream.length > 0
+                  ? blastRadius.downstream.join(", ")
+                  : "None declared"}
+              </dd>
+            </div>
+          </dl>
+          {blastRadius.limits && blastRadius.limits.length > 0 && (
+            <p className="note">Limits: {blastRadius.limits.join("; ")}</p>
+          )}
+          {blastRadius.evidence_ids && blastRadius.evidence_ids.length > 0 && (
+            <p className="note">
+              <CitationRefs ids={blastRadius.evidence_ids} positions={positions} />
+            </p>
+          )}
+        </details>
+      )}
+      {timeline.length > 0 && (
+        <details className="disclosure">
+          <summary>Investigation timeline ({timeline.length} events)</summary>
+          <ol className="timeline-list">
+            {timeline.map((event) => (
+              <li key={event.id}>
+                <time dateTime={event.occurred_at} className="timeline-time">
+                  {event.occurred_at}
+                </time>{" "}
+                <strong>{event.component}</strong>: {event.description}
+                <CitationRefs ids={event.evidence_ids} positions={positions} />
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {dependencies.length > 0 && (
+        <details className="disclosure">
+          <summary>Declared dependencies ({dependencies.length} edges)</summary>
+          <ul className="timeline-list">
+            {dependencies.map((edge, index) => (
+              <li key={`${edge.upstream}-${edge.downstream}-${index}`}>
+                <code>{edge.upstream}</code> → <code>{edge.downstream}</code> ({edge.relation})
+                <CitationRefs ids={edge.evidence_ids} positions={positions} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function Hypotheses({
+  items,
+  positions,
+}: {
+  items: Hypothesis[];
+  positions: Map<string, number>;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <section aria-labelledby="hyp-title" className="hypotheses">
+      <details className="disclosure" open>
+        <summary id="hyp-title" className="section-summary">
+          Hypotheses ({items.length})
+        </summary>
+        <ul className="hyp-list">
+          {items.map((hyp) => (
+            <li key={hyp.id}>
+              <span className={`status status-${hyp.status}`}>
+                {HYPOTHESIS_LABEL[hyp.status]}
+              </span>{" "}
+              {hyp.statement}
+              {hyp.supporting_evidence_ids && hyp.supporting_evidence_ids.length > 0 && (
+                <span className="hyp-meta">
+                  {" "}
+                  Supporting
+                  <CitationRefs ids={hyp.supporting_evidence_ids} positions={positions} />
+                </span>
+              )}
+              {hyp.refuting_evidence_ids && hyp.refuting_evidence_ids.length > 0 && (
+                <span className="hyp-meta">
+                  {" "}
+                  Refuting
+                  <CitationRefs ids={hyp.refuting_evidence_ids} positions={positions} />
+                </span>
+              )}
+              {hyp.missing_evidence && hyp.missing_evidence.length > 0 && (
+                <span className="hyp-missing">
+                  Missing: {hyp.missing_evidence.join("; ")}.
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+}
+
+function MissingEvidence({ items }: { items: string[] }) {
+  return (
+    <section aria-labelledby="missing-title" className="missing">
+      <h3 id="missing-title" className="section-title">
+        Missing evidence
+      </h3>
+      <ul>
+        {items.map((item, index) => (
+          <li key={index}>{item}</li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -248,17 +522,18 @@ function EvidenceList({ items }: { items: Evidence[] }) {
   return (
     <section aria-labelledby="evidence-title" className="evidence">
       <h2 id="evidence-title" className="section-title">
-        Evidence
+        Evidence ({items.length})
       </h2>
       {items.length === 0 ? (
         <p className="prose">No evidence was retrieved for this incident.</p>
       ) : (
         <ul className="evidence-list">
           {items.map((item, index) => (
-            <li key={item.id} id={`ev-${item.id}`}>
+            <li key={item.id} id={`ev-${item.id}`} className="ev-card">
               <p className="ev-head">
                 <span className="ev-number">{index + 1}.</span>{" "}
-                <span className="ev-source">{item.source}</span> from {item.component}
+                <span className="ev-source">{item.source}</span> from{" "}
+                <code>{item.component}</code>
               </p>
               <pre className="ev-content">{item.redacted_content}</pre>
               <p className="ev-locator">
@@ -272,52 +547,74 @@ function EvidenceList({ items }: { items: Evidence[] }) {
   );
 }
 
-function TrustLedger({ pkg }: { pkg: ApprovalPackage }) {
+function TrustLedger({
+  pkg,
+  mode,
+}: {
+  pkg: ApprovalPackage;
+  mode: WorkspaceMode;
+}) {
   const { cited, total } = evidenceCoverage(pkg);
   const { modelCalls, toolCalls } = callTotals(pkg);
   const models = (pkg.usage ?? []).map((record) => `${record.provider} ${record.model}`);
   return (
     <section aria-labelledby="ledger-title" className="ledger">
-      <h2 id="ledger-title" className="section-title">
-        Trust
-      </h2>
-      <dl>
-        <div>
-          <dt>Writes possible</dt>
-          <dd>None. Sources are read-only.</dd>
-        </div>
-        <div>
-          <dt>Claims with evidence</dt>
-          <dd>
-            {cited} of {total} claims cite evidence
-          </dd>
-        </div>
-        <div>
-          <dt>Model calls</dt>
-          <dd>{modelCalls}</dd>
-        </div>
-        <div>
-          <dt>Tool calls</dt>
-          <dd>{toolCalls}</dd>
-        </div>
-        <div>
-          <dt>Model</dt>
-          <dd>{models.length > 0 ? `${models.join(", ")}. Synthetic fixture data.` : "None"}</dd>
-        </div>
-      </dl>
+      <details className="disclosure">
+        <summary id="ledger-title" className="section-summary">
+          Trust &amp; audit ledger ({cited}/{total} claims cited)
+        </summary>
+        <dl>
+          <div>
+            <dt>Writes possible</dt>
+            <dd>None. Investigated systems are read-only.</dd>
+          </div>
+          <div>
+            <dt>Claims with evidence</dt>
+            <dd>
+              {cited} of {total} claims cite evidence
+            </dd>
+          </div>
+          <div>
+            <dt>Model calls</dt>
+            <dd>{modelCalls}</dd>
+          </div>
+          <div>
+            <dt>Tool calls</dt>
+            <dd>{toolCalls}</dd>
+          </div>
+          <div>
+            <dt>Provenance</dt>
+            <dd>
+              {models.length > 0 ? models.join(", ") : "None"}.{" "}
+              {mode === "live" ? "Live API run." : "Offline synthetic fixture data."}
+            </dd>
+          </div>
+        </dl>
+      </details>
     </section>
   );
 }
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({
+  mode,
+  children,
+}: {
+  mode: WorkspaceMode;
+  children: ReactNode;
+}) {
   return (
     <>
       <a href="#main" className="skip-link">
         Skip to investigation
       </a>
       <header className="masthead">
-        <p className="product">Causivern</p>
-        <p className="tagline">Incident investigation</p>
+        <div className="masthead-brand">
+          <p className="product">Causivern</p>
+          <p className="tagline">Evidence-driven incident review</p>
+        </div>
+        <p className={`mode-pill mode-${mode}`}>
+          {mode === "live" ? "Live API (read-only sources)" : "Offline synthetic fixtures"}
+        </p>
       </header>
       {children}
     </>
@@ -326,15 +623,28 @@ function Shell({ children }: { children: ReactNode }) {
 
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  const result = loadWorkspace(firstParam(params.view));
+  if (getApiConfig() && webAuthStatus((await headers()).get("authorization")) !== 200) {
+    return <main id="main"><h1>Reviewer authentication required</h1></main>;
+  }
+  const offsetText = firstParam(params.offset) ?? "0";
+  const offset = /^\d{1,8}$/.test(offsetText) ? Number(offsetText) : 0;
+  const result = await loadWorkspace(firstParam(params.view), offset);
+  const paging = result.page && <nav aria-label="Incident pages">
+    {result.page.offset > 0 && <a className="btn btn-secondary" href={`?offset=${Math.max(0, result.page.offset - PAGE_SIZE)}`}>Previous incidents</a>}
+    {result.page.hasMore && <a className="btn btn-secondary" href={`?offset=${result.page.offset + PAGE_SIZE}`}>Next incidents</a>}
+    {result.page.unavailable.length > 0 && <ul>{result.page.unavailable.map(({incident, status}) => <li key={incident.id}>{incident.signals[0]?.summary ?? incident.id} — {status === "unstarted" ? "No investigation run" : "Unavailable"}</li>)}</ul>}
+  </nav>;
 
   if (result.status === "error") {
     return (
-      <Shell>
+      <Shell mode={result.mode}>
         <main id="main" className="state">
           <h1>Incidents unavailable</h1>
           <p role="alert">{result.message}</p>
-          <a href="?">Try again</a>
+          {paging}
+          <a href="?" className="btn btn-secondary">
+            Try again
+          </a>
         </main>
       </Shell>
     );
@@ -342,35 +652,66 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
 
   if (result.status === "empty") {
     return (
-      <Shell>
+      <Shell mode={result.mode}>
         <main id="main" className="state">
-          <h1>No incidents yet</h1>
-          <p>Add an incident bundle to start an investigation.</p>
+          <h1>No incidents on this page</h1>
+          {paging}
+          <p>Ingest an incident bundle through the API to start an investigation.</p>
         </main>
       </Shell>
     );
   }
 
   const requested = firstParam(params.incident);
+  if (requested && !result.packages.some((pkg) => pkg.incident.id === requested)) {
+    return <Shell mode={result.mode}><main id="main" className="state"><h1>Requested incident unavailable on this page</h1>{paging}<a href={`?offset=${offset}`}>Return to incident list</a></main></Shell>;
+  }
   const selected =
     result.packages.find((pkg) => pkg.incident.id === requested) ?? result.packages[0];
+  const selectedRun = result.latestRuns[selected.incident.id] ?? selected.run;
+  const positions = evidencePositions(selected.evidence ?? []);
 
   // Answer first on small screens: main, evidence, then incident switching.
   // Desktop placement is set in CSS, so the visual order stays inbox, answer, evidence.
   return (
-    <Shell>
+    <Shell mode={result.mode}>
+      {result.notice && (
+        <p role="status" className="review-notice">
+          {result.notice}
+        </p>
+      )}
+      {paging}
+      <SummaryStrip pkg={selected} run={selectedRun} mode={result.mode} />
       <div className="workspace">
         <main id="main" className="investigation" tabIndex={-1}>
-          <h1 className="visually-hidden">Investigation</h1>
-          <Answer pkg={selected} />
-          <Recommendations pkg={selected} />
-          <Hypotheses items={selected.hypotheses ?? []} />
-          <TrustLedger pkg={selected} />
+          <h1 className="visually-hidden">Incident investigation and review</h1>
+          <Answer pkg={selected} positions={positions} />
+          <Recommendations pkg={selected} positions={positions} />
+          <ReviewPanel
+            mode={result.mode}
+            runId={selectedRun.id}
+            revision={selectedRun.revision}
+            state={selectedRun.state}
+            completion={selected.completion}
+          />
+          <TimelineAndGraph
+            timeline={selected.timeline ?? []}
+            dependencies={selected.dependencies ?? []}
+            blastRadius={selected.blast_radius}
+            positions={positions}
+          />
+          <Hypotheses items={selected.hypotheses ?? []} positions={positions} />
+          <TrustLedger pkg={selected} mode={result.mode} />
         </main>
         <aside aria-label="Evidence" className="side">
           <EvidenceList items={selected.evidence ?? []} />
         </aside>
-        <Inbox packages={result.packages} selectedId={selected.incident.id} />
+        <Inbox
+          packages={result.packages}
+          latestRuns={result.latestRuns}
+          selectedId={selected.incident.id}
+          offset={offset}
+        />
       </div>
     </Shell>
   );
