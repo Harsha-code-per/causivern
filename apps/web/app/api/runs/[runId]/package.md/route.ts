@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { webAuthStatus } from "../../../../../lib/web-auth";
 import { apiFetch, getApiConfig, isUuid } from "../../../../../lib/api";
 
 export async function GET(
@@ -19,6 +20,9 @@ export async function GET(
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
+
+  const authStatus = webAuthStatus(request.headers.get("authorization"));
+  if (authStatus !== 200) return NextResponse.json({ detail: "reviewer authentication required" }, { status: authStatus, headers: { "Cache-Control": "no-store" } });
 
   const url = new URL(request.url);
   const revParam = url.searchParams.get("revision");

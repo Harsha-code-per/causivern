@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { webAuthStatus } from "../../../../../lib/web-auth";
 import { apiFetch, getApiConfig, isUuid } from "../../../../../lib/api";
 import type { Decision } from "../../../../../lib/contracts.generated";
 
@@ -62,14 +63,10 @@ async function readBoundedText(
 
 function isSameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
-  if (!origin) return true;
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  if (!host) return false;
-  try {
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
+  const configured = process.env.CAUSIVERN_WEB_ORIGIN;
+  // Live review mutations require an Origin checked against trusted server configuration.
+  const allowed = configured ? [configured] : ["http://localhost:3000", "http://127.0.0.1:3000"];
+  return origin !== null && allowed.includes(origin);
 }
 
 export async function POST(
@@ -90,6 +87,9 @@ export async function POST(
       503,
     );
   }
+
+  const authStatus = webAuthStatus(request.headers.get("authorization"));
+  if (authStatus !== 200) return noStoreJson({ detail: "reviewer authentication required" }, authStatus);
 
   const read = await readBoundedText(request, MAX_BODY_BYTES);
   if (!read.ok) {

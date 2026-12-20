@@ -5,8 +5,7 @@ import type { ApprovalPackage, Incident, Run } from "./contracts.generated";
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_TIMEOUT_MS = 8000;
-const PAGE_SIZE = 50;
-const MAX_INCIDENTS = 200;
+export const PAGE_SIZE = 25;
 
 export type ApiConfig = {
   baseUrl: string;
@@ -28,7 +27,7 @@ export function getApiConfig(): ApiConfig | null {
     return null;
   }
   if (
-    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+    (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname))) ||
     parsed.username ||
     parsed.password ||
     parsed.search ||
@@ -63,29 +62,19 @@ export type LiveWorkspaceSnapshot = {
   totalIncidents: number;
   unstartedCount: number;
   skippedCount: number;
+  unavailable: { incident: Incident; status: "unstarted" | "unavailable" }[];
+  offset: number;
+  hasMore: boolean;
 };
 
-async function fetchAllIncidents(config: ApiConfig): Promise<Incident[]> {
-  const collected: Incident[] = [];
-  for (let offset = 0; offset < MAX_INCIDENTS; offset += PAGE_SIZE) {
-    const res = await apiFetch(
-      config,
-      `/incidents?limit=${PAGE_SIZE}&offset=${offset}`,
-    );
-    if (!res.ok) {
-      throw new Error(`API returned ${res.status} while loading incidents.`);
-    }
-    const page = (await res.json()) as Incident[];
-    collected.push(...page);
-    if (page.length < PAGE_SIZE) break;
-  }
-  return collected;
-}
-
 export async function fetchLiveWorkspace(
-  config: ApiConfig,
+  config: ApiConfig, offset = 0,
 ): Promise<LiveWorkspaceSnapshot> {
-  const incidents = await fetchAllIncidents(config);
+  const listing = await apiFetch(config, `/incidents?limit=${PAGE_SIZE + 1}&offset=${offset}`);
+  if (!listing.ok) throw new Error("incident listing unavailable");
+  const page = (await listing.json()) as Incident[];
+  const incidents = page.slice(0, PAGE_SIZE);
+  const unavailable: LiveWorkspaceSnapshot["unavailable"] = [];
   const packages: ApprovalPackage[] = [];
   const latestRuns: Record<string, Run> = {};
   let unstartedCount = 0;
@@ -105,25 +94,28 @@ export async function fetchLiveWorkspace(
       if (!latest || !isUuid(latest.id)) return { kind: "unstarted" as const };
       const pkgRes = await apiFetch(
         config,
-        `/runs/${encodeURIComponent(latest.id)}/package`,
+        `/runs/${encodeURIComponent(latest.id)}/package?revision=${latest.revision}`,
       );
       if (!pkgRes.ok) return { kind: "skipped" as const };
       const pkg = (await pkgRes.json()) as ApprovalPackage;
       // Use the package's own embedded run so revision and evidence always match.
-      return { kind: "ready" as const, incidentId: incident.id, pkg };
+      if (pkg.run.id !== latest.id || pkg.run.revision !== latest.revision || pkg.incident.id !== incident.id) return { kind: "skipped" as const };
+      return { kind: "ready" as const, incidentId: incident.id, pkg, latest };
     }),
   );
 
-  for (const outcome of results) {
+  for (const [index, outcome] of results.entries()) {
     if (outcome.status === "rejected" || outcome.value.kind === "skipped") {
       skippedCount += 1;
+      unavailable.push({ incident: incidents[index], status: "unavailable" });
       continue;
     }
     if (outcome.value.kind === "unstarted") {
       unstartedCount += 1;
+      unavailable.push({ incident: incidents[index], status: "unstarted" });
       continue;
     }
-    latestRuns[outcome.value.incidentId] = outcome.value.pkg.run;
+    latestRuns[outcome.value.incidentId] = outcome.value.latest;
     packages.push(outcome.value.pkg);
   }
   return {
@@ -132,5 +124,6 @@ export async function fetchLiveWorkspace(
     totalIncidents: incidents.length,
     unstartedCount,
     skippedCount,
+    unavailable, offset, hasMore: page.length > PAGE_SIZE,
   };
 }

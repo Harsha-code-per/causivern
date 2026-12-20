@@ -1,3 +1,6 @@
+import { headers } from "next/headers";
+import { getApiConfig, PAGE_SIZE } from "../lib/api";
+import { webAuthStatus } from "../lib/web-auth";
 import type { ReactNode } from "react";
 import { ReviewPanel } from "../components/ReviewPanel";
 import type {
@@ -22,7 +25,7 @@ import {
 } from "../lib/view";
 import { type WorkspaceMode, loadWorkspace } from "../lib/workspace";
 
-type SearchParams = Promise<{ view?: string | string[]; incident?: string | string[] }>;
+type SearchParams = Promise<{ view?: string | string[]; incident?: string | string[]; offset?: string | string[] }>;
 
 const OUTCOME_LABEL = {
   incident: "Incident",
@@ -145,11 +148,12 @@ function SummaryStrip({
 function Inbox({
   packages,
   latestRuns,
-  selectedId,
+  selectedId, offset = 0,
 }: {
   packages: ApprovalPackage[];
   latestRuns: Record<string, Run>;
   selectedId: string;
+  offset?: number;
 }) {
   return (
     <nav aria-label="Incidents" className="inbox">
@@ -161,7 +165,7 @@ function Inbox({
           return (
             <li key={pkg.incident.id}>
               <a
-                href={`?incident=${encodeURIComponent(pkg.incident.id)}`}
+                href={`?offset=${offset}&incident=${encodeURIComponent(pkg.incident.id)}`}
                 aria-current={current ? "page" : undefined}
                 className="inbox-item"
               >
@@ -619,7 +623,17 @@ function Shell({
 
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  const result = await loadWorkspace(firstParam(params.view));
+  if (getApiConfig() && webAuthStatus((await headers()).get("authorization")) !== 200) {
+    return <main id="main"><h1>Reviewer authentication required</h1></main>;
+  }
+  const offsetText = firstParam(params.offset) ?? "0";
+  const offset = /^\d{1,8}$/.test(offsetText) ? Number(offsetText) : 0;
+  const result = await loadWorkspace(firstParam(params.view), offset);
+  const paging = result.page && <nav aria-label="Incident pages">
+    {result.page.offset > 0 && <a className="btn btn-secondary" href={`?offset=${Math.max(0, result.page.offset - PAGE_SIZE)}`}>Previous incidents</a>}
+    {result.page.hasMore && <a className="btn btn-secondary" href={`?offset=${result.page.offset + PAGE_SIZE}`}>Next incidents</a>}
+    {result.page.unavailable.length > 0 && <ul>{result.page.unavailable.map(({incident, status}) => <li key={incident.id}>{incident.signals[0]?.summary ?? incident.id} — {status === "unstarted" ? "No investigation run" : "Unavailable"}</li>)}</ul>}
+  </nav>;
 
   if (result.status === "error") {
     return (
@@ -627,6 +641,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         <main id="main" className="state">
           <h1>Incidents unavailable</h1>
           <p role="alert">{result.message}</p>
+          {paging}
           <a href="?" className="btn btn-secondary">
             Try again
           </a>
@@ -639,7 +654,8 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     return (
       <Shell mode={result.mode}>
         <main id="main" className="state">
-          <h1>No incidents yet</h1>
+          <h1>No incidents on this page</h1>
+          {paging}
           <p>Ingest an incident bundle through the API to start an investigation.</p>
         </main>
       </Shell>
@@ -647,6 +663,9 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   }
 
   const requested = firstParam(params.incident);
+  if (requested && !result.packages.some((pkg) => pkg.incident.id === requested)) {
+    return <Shell mode={result.mode}><main id="main" className="state"><h1>Requested incident unavailable on this page</h1>{paging}<a href={`?offset=${offset}`}>Return to incident list</a></main></Shell>;
+  }
   const selected =
     result.packages.find((pkg) => pkg.incident.id === requested) ?? result.packages[0];
   const selectedRun = result.latestRuns[selected.incident.id] ?? selected.run;
@@ -661,6 +680,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           {result.notice}
         </p>
       )}
+      {paging}
       <SummaryStrip pkg={selected} run={selectedRun} mode={result.mode} />
       <div className="workspace">
         <main id="main" className="investigation" tabIndex={-1}>
@@ -690,6 +710,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           packages={result.packages}
           latestRuns={result.latestRuns}
           selectedId={selected.incident.id}
+          offset={offset}
         />
       </div>
     </Shell>

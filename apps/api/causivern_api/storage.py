@@ -11,6 +11,7 @@ around each decision. Multi-worker operation needs a shared store (tracked in #1
 
 from __future__ import annotations
 
+import fcntl
 import hmac
 import json
 import os
@@ -118,6 +119,17 @@ class Storage:
                 raise OSError("database path must be owner-only")
         finally:
             os.close(fd)
+        # The legacy service caches run state in memory. Hold an exclusive lease
+        # for the entire lifetime of that cache, including initialization.
+        self._lease: int | None = os.open(path, os.O_RDWR | os.O_NOFOLLOW)
+        try:
+            fcntl.flock(self._lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self._initialize(path)
+        except BaseException:
+            os.close(self._lease)
+            raise
+
+    def _initialize(self, path: Path) -> None:
         key_path = path.with_name(path.name + ".key")
         try:
             key_fd = os.open(
@@ -152,6 +164,9 @@ class Storage:
     def close(self) -> None:
         with self._lock:
             self._db.close()
+            if self._lease is not None:
+                os.close(self._lease)
+                self._lease = None
 
     def _read(self, sql: str, params: tuple[object, ...] = ()) -> list[tuple[Any, ...]]:
         with self._lock:

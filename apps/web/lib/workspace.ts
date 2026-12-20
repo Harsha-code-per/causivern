@@ -1,7 +1,7 @@
 // Workspace data loader. Uses the authenticated live API when CAUSIVERN_API_URL and
 // CAUSIVERN_API_TOKEN are configured on the server; otherwise serves validated offline
 // synthetic fixtures from scripts/generate_ui_fixtures.py (checked by test_ui_fixtures.py).
-import { fetchLiveWorkspace, getApiConfig } from "./api";
+import { fetchLiveWorkspace, getApiConfig, type LiveWorkspaceSnapshot } from "./api";
 import type { ApprovalPackage, Run } from "./contracts.generated";
 import fixtures from "./workspace-fixtures.json";
 
@@ -9,7 +9,8 @@ const PACKAGES = fixtures.packages as unknown as ApprovalPackage[];
 
 export type WorkspaceMode = "live" | "fixture";
 
-export type WorkspaceResult =
+type PageContext = { page?: Pick<LiveWorkspaceSnapshot, "offset" | "hasMore" | "unavailable"> };
+export type WorkspaceResult = PageContext & (
   | {
       status: "ready";
       mode: WorkspaceMode;
@@ -18,9 +19,9 @@ export type WorkspaceResult =
       notice?: string;
     }
   | { status: "empty"; mode: WorkspaceMode; message?: string }
-  | { status: "error"; mode: WorkspaceMode; message: string };
+  | { status: "error"; mode: WorkspaceMode; message: string });
 
-export async function loadWorkspace(view: string | undefined): Promise<WorkspaceResult> {
+export async function loadWorkspace(view: string | undefined, offset = 0): Promise<WorkspaceResult> {
   if (view === "empty") {
     return { status: "empty", mode: "fixture" };
   }
@@ -35,14 +36,15 @@ export async function loadWorkspace(view: string | undefined): Promise<Workspace
   const config = getApiConfig();
   if (config) {
     try {
-      const snapshot = await fetchLiveWorkspace(config);
+      const snapshot = await fetchLiveWorkspace(config, offset);
       if (snapshot.packages.length === 0) {
         if (snapshot.totalIncidents === 0) {
-          return { status: "empty", mode: "live" };
+          return { status: "empty", mode: "live", page: snapshot };
         }
         return {
           status: "error",
           mode: "live",
+          page: snapshot,
           message:
             snapshot.skippedCount > 0
               ? `${snapshot.totalIncidents} incident(s) exist, but none could be loaded right now.`
@@ -61,6 +63,7 @@ export async function loadWorkspace(view: string | undefined): Promise<Workspace
         mode: "live",
         packages: snapshot.packages,
         latestRuns: snapshot.latestRuns,
+        page: snapshot,
         notice: notes.length > 0 ? notes.join(" ") : undefined,
       };
     } catch {
