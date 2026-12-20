@@ -3,6 +3,7 @@ import type {
   ApprovalPackage,
   Claim,
   Completion,
+  Decision,
   Evidence,
   RunState,
 } from "./contracts.generated";
@@ -145,6 +146,113 @@ export function reviewEligibility(
     canRequestMore,
     reason: reasons.length > 0 ? reasons.join(" ") : null,
   };
+}
+
+export const REVIEW_DECISION_COPY: Record<
+  Decision,
+  { label: string; confirmLabel: string; consequence: string }
+> = {
+  approve: {
+    label: "Approve diagnosis",
+    confirmLabel: "Confirm approval",
+    consequence:
+      "Records your human approval as a terminal decision. Causivern does not execute any change on investigated systems.",
+  },
+  reject: {
+    label: "Reject diagnosis",
+    confirmLabel: "Confirm rejection",
+    consequence:
+      "Records your rejection as a terminal decision and closes this run without modifying any source system.",
+  },
+  request_investigation: {
+    label: "Request more investigation",
+    confirmLabel: "Start new revision",
+    consequence:
+      "Records your feedback and opens a bounded new investigation revision while preserving this snapshot.",
+  },
+};
+
+export type ReviewFormState = {
+  feedback: string;
+  pendingDecision: Decision | null;
+  submitting: boolean;
+  error: string | null;
+  statusMessage: string | null;
+  attemptKey: string | null;
+  recorded: boolean;
+};
+
+export const EMPTY_REVIEW_FORM: ReviewFormState = {
+  feedback: "",
+  pendingDecision: null,
+  submitting: false,
+  error: null,
+  statusMessage: null,
+  attemptKey: null,
+  recorded: false,
+};
+
+export type ReviewFormAction =
+  | { type: "feedback"; value: string }
+  | { type: "begin"; decision: Decision; attemptKey: string }
+  | { type: "cancel" }
+  | { type: "submitting" }
+  | { type: "failed"; message: string }
+  | { type: "recorded"; decision: Decision };
+
+/** Pure state changes for the human review confirmation and submission flow. */
+export function reviewFormReducer(
+  state: ReviewFormState,
+  action: ReviewFormAction,
+): ReviewFormState {
+  switch (action.type) {
+    case "feedback":
+      return {
+        ...state,
+        feedback: action.value,
+        pendingDecision: null,
+        attemptKey: null,
+        error: null,
+      };
+    case "begin":
+      if (state.recorded || state.submitting) return state;
+      if (
+        action.decision === "request_investigation" &&
+        state.feedback.trim().length === 0
+      ) {
+        return {
+          ...state,
+          error: "Add feedback describing what evidence or check is needed next.",
+        };
+      }
+      return {
+        ...state,
+        pendingDecision: action.decision,
+        attemptKey: action.attemptKey,
+        error: null,
+        statusMessage: null,
+      };
+    case "cancel":
+      if (state.submitting) return state;
+      return { ...state, pendingDecision: null, attemptKey: null };
+    case "submitting":
+      if (state.recorded || !state.pendingDecision) return state;
+      return { ...state, submitting: true, error: null };
+    case "failed":
+      return { ...state, submitting: false, error: action.message };
+    case "recorded":
+      if (state.recorded) return state;
+      return {
+        ...state,
+        submitting: false,
+        recorded: true,
+        pendingDecision: null,
+        attemptKey: null,
+        feedback: "",
+        error: null,
+        statusMessage: `Decision recorded: ${REVIEW_DECISION_COPY[action.decision].label}. No source systems were modified.`,
+      };
+  }
 }
 
 /** Human-readable label for failure classes without exposing internal snake_case. */

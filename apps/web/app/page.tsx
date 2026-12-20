@@ -290,8 +290,9 @@ function CausalChain({
                 <span className="chain-role">{cause.label}</span>
                 <p>{cause.statement}</p>
               </div>
-              <span className="chain-arrow" aria-hidden="true">
-                leads to →
+              <span className="chain-arrow">
+                <span aria-hidden="true">leads to →</span>
+                <span className="visually-hidden">leads to</span>
               </span>
               <div className="chain-node">
                 <span className="chain-role">{effect.label}</span>
@@ -695,6 +696,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           <Answer pkg={selected} positions={positions} />
           <Recommendations pkg={selected} positions={positions} />
           <ReviewPanel
+            key={`${selectedRun.id}-${selectedRun.revision}`}
             mode={result.mode}
             runId={selectedRun.id}
             revision={selectedRun.revision}

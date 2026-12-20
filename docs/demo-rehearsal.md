@@ -2,7 +2,7 @@
 
 Target runtime: **7 minutes** (+ 3 minutes Q&A). Always keep the offline synthetic replay ready in a second terminal so a network or provider outage never stalls the demo.
 
-**Prerequisites:** preflight and replay scripts are available. Live UI segments require #20 and a configured authenticated reviewer session. Until then, demonstrate the authenticated API and exported packages. The live API uses deterministic investigation; model routing is a standalone capability.
+**Prerequisites:** preflight and replay scripts are available. Live UI segments require the authenticated reviewer workspace and a configured reviewer session. Otherwise, demonstrate the authenticated API and exported packages. The live API uses deterministic investigation; model routing is a standalone capability.
 
 ## Pre-Demo Checklist (T-15 min)
 

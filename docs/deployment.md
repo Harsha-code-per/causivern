@@ -21,7 +21,7 @@ Stop the stack cleanly when finished (named volumes `postgres-data` and `api-dat
 docker compose down
 ```
 
-The workspace currently displays synthetic fixtures. Live authenticated UI integration is tracked in #20.
+Without `CAUSIVERN_API_URL` and `CAUSIVERN_API_TOKEN`, the workspace displays clearly labeled synthetic fixtures. When both are configured on the server, the same workspace lists live incidents and runs through authenticated server-side proxy routes; browser code never receives the API token.
 
 ## 2. Offline Synthetic Replay (Zero Credentials)
 
