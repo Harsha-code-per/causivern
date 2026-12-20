@@ -56,6 +56,10 @@ export function ReviewPanel({
     }
   }, [pendingDecision]);
 
+  useEffect(() => {
+    dispatch({ type: "run_changed" });
+  }, [runId, revision]);
+
   function beginDecision(decision: Decision) {
     restoreFocusFor.current = decision;
     dispatch({ type: "begin", decision, attemptKey: crypto.randomUUID() });
@@ -161,7 +165,7 @@ export function ReviewPanel({
               <button
                 type="button"
                 ref={(node) => {
-                  triggerRefs.current.approve = node;
+                  if (node) triggerRefs.current.approve = node;
                 }}
                 className="btn btn-primary"
                 disabled={!eligibility.canApprove || submitting}
@@ -172,7 +176,7 @@ export function ReviewPanel({
               <button
                 type="button"
                 ref={(node) => {
-                  triggerRefs.current.request_investigation = node;
+                  if (node) triggerRefs.current.request_investigation = node;
                 }}
                 className="btn btn-secondary"
                 disabled={!eligibility.canRequestMore || submitting}
@@ -183,7 +187,7 @@ export function ReviewPanel({
               <button
                 type="button"
                 ref={(node) => {
-                  triggerRefs.current.reject = node;
+                  if (node) triggerRefs.current.reject = node;
                 }}
                 className="btn btn-danger"
                 disabled={!eligibility.canReject || submitting}

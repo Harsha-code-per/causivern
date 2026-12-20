@@ -144,7 +144,7 @@ test("review decision copy never claims a change was applied", () => {
     /preserving this snapshot/,
   );
   for (const copy of Object.values(REVIEW_DECISION_COPY)) {
-    assert.doesNotMatch(copy.consequence, /\b(changes?|fix(?:es)?) (?:was|were|has been|have been) applied\b/i);
+    assert.doesNotMatch(copy.consequence, /\b(appl(?:y|ies|ied)|applied)\b/i);
   }
 });
 
@@ -210,6 +210,7 @@ test("review form keeps the idempotency key for retry and blocks repeats after r
   assert.equal(recorded.attemptKey, null);
   assert.equal(recorded.feedback, "");
   assert.match(recorded.statusMessage ?? "", /No source systems were modified/);
+  assert.doesNotMatch(recorded.statusMessage ?? "", /\bapplied\b/i);
 
   const duplicate = reviewFormReducer(recorded, {
     type: "begin",
@@ -217,4 +218,16 @@ test("review form keeps the idempotency key for retry and blocks repeats after r
     attemptKey: "key-2",
   });
   assert.equal(duplicate, recorded);
+
+  const nextRevision = reviewFormReducer(recorded, { type: "run_changed" });
+  assert.equal(nextRevision.recorded, false);
+  assert.equal(nextRevision.pendingDecision, null);
+  assert.equal(nextRevision.feedback, "");
+  assert.equal(nextRevision.statusMessage, recorded.statusMessage);
+
+  const unrelated = reviewFormReducer(
+    { ...EMPTY_REVIEW_FORM, statusMessage: "stale" },
+    { type: "run_changed" },
+  );
+  assert.equal(unrelated.statusMessage, null);
 });

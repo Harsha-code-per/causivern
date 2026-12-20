@@ -696,7 +696,6 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           <Answer pkg={selected} positions={positions} />
           <Recommendations pkg={selected} positions={positions} />
           <ReviewPanel
-            key={`${selectedRun.id}-${selectedRun.revision}`}
             mode={result.mode}
             runId={selectedRun.id}
             revision={selectedRun.revision}

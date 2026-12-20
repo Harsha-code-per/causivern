@@ -198,7 +198,8 @@ export type ReviewFormAction =
   | { type: "cancel" }
   | { type: "submitting" }
   | { type: "failed"; message: string }
-  | { type: "recorded"; decision: Decision };
+  | { type: "recorded"; decision: Decision }
+  | { type: "run_changed" };
 
 /** Pure state changes for the human review confirmation and submission flow. */
 export function reviewFormReducer(
@@ -251,6 +252,11 @@ export function reviewFormReducer(
         feedback: "",
         error: null,
         statusMessage: `Decision recorded: ${REVIEW_DECISION_COPY[action.decision].label}. No source systems were modified.`,
+      };
+    case "run_changed":
+      return {
+        ...EMPTY_REVIEW_FORM,
+        statusMessage: state.recorded ? state.statusMessage : null,
       };
   }
 }
