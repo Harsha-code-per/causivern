@@ -66,3 +66,5 @@ All HTTP write bodies are capped before JSON parsing. Review feedback containing
 ## Scoped multi-worker API foundation (#47)
 
 The explicit `create_scoped_app` factory uses a workspace-scoped SQLite WAL store, protected by per-connection locks and atomic start/idempotency/CAS transactions. Its scoped tables coexist with the older single-tenant tables without importing them into any workspace. An operator must decide authorized ownership before migrating prior data. The factory provides the same package, revision, trace and cursor routes and can mount a BYOK service backed by the shared encrypted file store. Durable non-secret settings use compare-and-swap writes and are refreshed from the store. Cross-worker inference quotas, the production entry-point switch and queued orchestrator routing remain follow-up work; this factory uses deterministic investigation.
+
+The standalone feedback helper redacts feedback before extracting bounded literal queries and uses only allowed read-only sources; it returns deduplicated evidence, flagged IDs and capped-search indicators. Review rerun integration remains pending (#19).

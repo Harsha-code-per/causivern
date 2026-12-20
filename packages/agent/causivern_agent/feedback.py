@@ -17,7 +17,7 @@ from causivern_contracts.models import Evidence, RunEvent, ToolEvent
 
 from .redaction import redact
 
-_QUOTED_RE = re.compile(r'"([^"\n]{3,64})"|\'([^\'\n]{3,64})\'')
+_QUOTED_RE = re.compile(r'(?<!\w)"([^"\n]{3,64})"|(?<!\w)\'([^\'\n]{3,64})\'')
 _TOKEN_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9_.:/-]{3,47}\b")
 _STOPWORDS = frozenset(
     {
@@ -75,6 +75,8 @@ class FeedbackSearchOutcome:
     tool_events: tuple[ToolEvent, ...]
     run_events: tuple[RunEvent, ...]
     budget_exhausted: bool
+    flagged_record_ids: tuple[UUID, ...] = ()
+    incomplete_queries: tuple[str, ...] = ()
 
 
 def extract_feedback_queries(
@@ -85,7 +87,7 @@ def extract_feedback_queries(
     """Extract up to `max_queries` safe literal search needles from reviewer feedback."""
     if not feedback or max_queries <= 0:
         return ()
-    cleaned = redact(feedback[:_MAX_FEEDBACK_CHARS])
+    cleaned = redact(feedback)[:_MAX_FEEDBACK_CHARS]
     candidates: list[str] = []
     seen_lower: set[str] = set()
 
@@ -94,7 +96,7 @@ def extract_feedback_queries(
         if len(term) < 3 or len(term) > 64:
             return
         low = term.lower()
-        if low in _STOPWORDS or low in seen_lower or "[redacted]" in low:
+        if low in _STOPWORDS or low in seen_lower or "redacted" in low:
             return
         seen_lower.add(low)
         candidates.append(term)
@@ -128,7 +130,9 @@ def run_feedback_searches(
         return FeedbackSearchOutcome((), (), (), (), budget_exhausted=True)
     limit = min(max_queries, remaining_budget)
     queries = extract_feedback_queries(feedback, max_queries=limit)
-    evidence: dict[UUID, Evidence] = {}
+    evidence: dict[tuple[str, str], Evidence] = {}
+    flagged: set[UUID] = set()
+    incomplete: list[str] = []
     tool_events: list[ToolEvent] = []
     run_events: list[RunEvent] = []
     executed: list[str] = []
@@ -137,21 +141,30 @@ def run_feedback_searches(
         outcome: ToolOutcome = tools.search(needle, limit=_RESULTS_PER_QUERY)
         executed.append(needle)
         tool_events.append(outcome.event)
+        ids = []
+        if (
+            len(outcome.evidence) >= _RESULTS_PER_QUERY
+            or outcome.event.status != "success"
+        ):
+            incomplete.append(needle)
         for item in outcome.evidence:
-            evidence.setdefault(item.id, item)
+            canonical = evidence.setdefault((item.source, str(item.locator)), item)
+            ids.append(canonical.id)
+            if item.id in outcome.flagged_record_ids:
+                flagged.add(canonical.id)
         run_events.append(
             RunEvent(
                 run_id=run_id,
                 sequence=sequence_start + offset,
-                occurred_at=occurred_at,
+                occurred_at=max(occurred_at, outcome.event.finished_at),
                 kind="tool",
                 summary=f"Feedback-guided read-only search returned {len(outcome.evidence)} record(s)",
-                evidence_ids=tuple(item.id for item in outcome.evidence),
+                evidence_ids=tuple(dict.fromkeys(ids)),
                 tool_event_id=outcome.event.id,
             )
         )
 
-    exhausted = remaining_budget < len(
+    exhausted = remaining_budget <= len(
         extract_feedback_queries(feedback, max_queries=max_queries)
     )
     return FeedbackSearchOutcome(
@@ -160,4 +173,8 @@ def run_feedback_searches(
         tool_events=tuple(tool_events),
         run_events=tuple(run_events),
         budget_exhausted=exhausted,
+        flagged_record_ids=tuple(
+            item.id for item in evidence.values() if item.id in flagged
+        ),
+        incomplete_queries=tuple(incomplete),
     )

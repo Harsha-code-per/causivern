@@ -26,6 +26,11 @@ def test_extract_feedback_queries_redacts_secrets_and_filters_stopwords() -> Non
     queries = extract_feedback_queries(feedback, max_queries=3)
     assert queries[0] == "OOMKilled"
     assert "orders-extract" in queries
+    assert not {"please", "check"} & {q.lower() for q in queries}
+    assert extract_feedback_queries("password=synthetic-secret-999") == ()
+    assert extract_feedback_queries("I've checked 'OOMKilled'", max_queries=1) == (
+        "OOMKilled",
+    )
     assert all("synthetic-secret-999" not in q for q in queries)
     assert all("redacted" not in q.lower() for q in queries)
     assert extract_feedback_queries("", max_queries=3) == ()
