@@ -152,8 +152,10 @@ class ModelPool:
         credential_resolver: Callable[[ModelProfile], str] | None = None,
         trusted_custom_endpoints: tuple[str, ...] = (),
         quota_store: SqliteQuotaStore | None = None,
-        quota_scope_prefix: str = "default",
+        quota_scope_prefix: str | None = None,
     ) -> None:
+        if quota_store is not None and not quota_scope_prefix:
+            raise ValueError("durable quota requires an explicit account scope")
         self.config = PoolConfig.model_validate(config.model_dump())
         self._selection_lock = RLock()
         self.retired = False
@@ -231,7 +233,13 @@ class ModelPool:
                 or route.gateway.profile.external_redacted_data_approved
             )
             and not route.disabled
-            and not self.accounts[route.gateway.profile.provider].disabled
+            and (
+                isinstance(
+                    self.accounts[route.gateway.profile.provider].quota,
+                    DurableAccountQuota,
+                )
+                or not self.accounts[route.gateway.profile.provider].disabled
+            )
             and route.cooldown_until <= now
             and self.accounts[route.gateway.profile.provider].cooldown_until <= now
             and self.accounts[route.gateway.profile.provider].quota.available()
@@ -279,6 +287,11 @@ class ModelPool:
                 account = self.accounts[route.gateway.profile.provider]
                 route.in_flight += 1
                 account.in_flight += 1
+            generation = (
+                account.quota.auth_generation()
+                if isinstance(account.quota, DurableAccountQuota)
+                else None
+            )
             started = monotonic()
             try:
                 result = await route.gateway.complete(
@@ -345,7 +358,7 @@ class ModelPool:
                     account.disabled = True
                     account.disabled_reason = str(exc)
                     if isinstance(account.quota, DurableAccountQuota):
-                        account.quota.disable(str(exc))
+                        account.quota.disable(str(exc), generation=generation)
                 elif str(exc) in (
                     "provider_http_404",
                     "provider_http_400",
@@ -374,7 +387,7 @@ class ModelPool:
                         account.disabled = True
                         account.disabled_reason = str(exc)
                         if isinstance(account.quota, DurableAccountQuota):
-                            account.quota.disable(str(exc))
+                            account.quota.disable(str(exc), generation=generation)
                     raise
             finally:
                 with self._selection_lock:
@@ -397,8 +410,8 @@ class ModelPool:
                 if isinstance(account.quota, DurableAccountQuota)
                 else None
             )
-            disabled = account.disabled or (
-                durable_snap.disabled if durable_snap is not None else False
+            disabled = (
+                durable_snap.disabled if durable_snap is not None else account.disabled
             )
             durable_cd = (
                 max(0, round(durable_snap.cooldown_until - now_epoch))

@@ -281,3 +281,22 @@ def test_two_model_pools_share_durable_quota_and_disablement(tmp_path: Path) -> 
     finally:
         s1.close()
         s2.close()
+
+
+def test_rotated_credentials_ignore_stale_auth_failures(tmp_path):
+    first = SqliteQuotaStore(tmp_path / "quota.db")
+    second = SqliteQuotaStore(tmp_path / "quota.db")
+    try:
+        scope = "team:groq"
+        generation = first.auth_generation(scope)
+        first.disable(scope, "provider_http_401", generation=generation)
+        assert second.snapshot(scope).disabled
+        second.clear_auth_disable(scope)
+        first.disable(scope, "provider_http_403", generation=generation)
+        assert not second.snapshot(scope).disabled
+        first.disable(scope, "provider_reported_nonzero_cost", generation=generation)
+        assert second.snapshot(scope).disabled
+        assert not second.clear_auth_disable(scope)
+    finally:
+        first.close()
+        second.close()

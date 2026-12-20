@@ -757,8 +757,9 @@ def create_scoped_app(
                             redact,
                             run_id=run_id,
                             checkpoints=checkpoints,
-                            # Durable account quotas must be wired before external inference.
-                            model_pool=None,
+                            model_pool=byok_service.durable_pool_for(workspace_id)
+                            if byok_service
+                            else None,
                             data_kind="redacted",
                             clock=_now,
                         )
@@ -920,7 +921,9 @@ def create_scoped_app(
                         run_id=run_id,
                         revision=revision,
                         checkpoints=checkpoints,
-                        model_pool=None,
+                        model_pool=byok_service.durable_pool_for(workspace_id)
+                        if byok_service
+                        else None,
                         data_kind="redacted",
                         clock=_now,
                         sequence_start=sequence_start,

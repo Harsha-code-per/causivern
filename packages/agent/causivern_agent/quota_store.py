@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS account_quotas (
     disabled INTEGER NOT NULL DEFAULT 0,
     disabled_reason TEXT
 );
+CREATE TABLE IF NOT EXISTS quota_generations (scope_key TEXT PRIMARY KEY, generation INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS quota_limits (scope_key TEXT PRIMARY KEY, rpm INTEGER NOT NULL, calls INTEGER NOT NULL, tokens INTEGER NOT NULL);
 """
 
@@ -301,10 +302,18 @@ class SqliteQuotaStore:
         reason: str,
         *,
         now_utc: datetime | None = None,
+        generation: int | None = None,
     ) -> None:
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
+                if (
+                    reason in _AUTH_DISABLE_REASONS
+                    and generation is not None
+                    and generation != self.auth_generation(scope_key)
+                ):
+                    self._db.execute("COMMIT")
+                    return
                 today, _ = self._day_and_epoch(now_utc)
                 (
                     day,
@@ -340,11 +349,23 @@ class SqliteQuotaStore:
                     self._db.execute("ROLLBACK")
                 raise
 
+    def auth_generation(self, scope_key: str) -> int:
+        with self._lock:
+            row = self._db.execute(
+                "SELECT generation FROM quota_generations WHERE scope_key = ?",
+                (scope_key,),
+            ).fetchone()
+            return int(row[0]) if row else 0
+
     def clear_auth_disable(self, scope_key: str) -> bool:
         """Clear 401/403 disablement after key rotation; never clear billing/cost stops."""
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
+                self._db.execute(
+                    "INSERT INTO quota_generations VALUES (?, 1) ON CONFLICT(scope_key) DO UPDATE SET generation = generation + 1",
+                    (scope_key,),
+                )
                 row = self._db.execute(
                     "SELECT disabled, disabled_reason FROM account_quotas "
                     "WHERE scope_key = ?",
@@ -448,5 +469,8 @@ class DurableAccountQuota(AccountQuota):
         if wait_seconds > 0:
             self.store.set_cooldown(self.scope_key, time.time() + wait_seconds)
 
-    def disable(self, reason: str) -> None:
-        self.store.disable(self.scope_key, reason)
+    def disable(self, reason: str, *, generation: int | None = None) -> None:
+        self.store.disable(self.scope_key, reason, generation=generation)
+
+    def auth_generation(self) -> int:
+        return self.store.auth_generation(self.scope_key)

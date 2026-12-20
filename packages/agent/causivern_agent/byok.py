@@ -962,6 +962,12 @@ class ByokSettingsService:
                 route.latency_ms = old.latency_ms
                 route.last_error = old.last_error
 
+    def durable_pool_for(self, workspace_id: str) -> ModelPool | None:
+        """Only return a pool when cross-worker quota enforcement is configured."""
+        if self._quota_store is None:
+            return None
+        return self.pool_for(workspace_id)
+
     def pool_for(self, workspace_id: str) -> ModelPool | None:
         ws = _validate_workspace_id(workspace_id)
         with self._lock:
