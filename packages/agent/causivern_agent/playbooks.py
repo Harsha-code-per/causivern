@@ -61,13 +61,14 @@ class SupportQuery:
     """A literal read-only search query for evidence that may support a class.
 
     Queries never name an incident, bundle or component. Callers send the phrase
-    through a read-only search tool and keep only records whose source kind is in
-    `kinds`; local signature matching still decides whether a record supports the
-    class. The default investigation reads every permitted record as a baseline,
-    so these reusable queries are optional hints for targeted retrieval.
+    through a read-only search tool with `source=query.source`, which applies the
+    permitted source kind before the search result limit; local signature matching
+    still decides whether a record supports the class. The default investigation
+    reads every permitted record as a baseline, so these reusable queries are
+    optional hints for targeted retrieval.
     """
 
-    kinds: frozenset[SourceKind]
+    source: SourceKind
     phrase: str
 
 
@@ -76,19 +77,25 @@ class Playbook:
     failure_class: FailureClass
     summary: str
     signatures: tuple[Signature, ...]
-    evidence_queries: tuple[SupportQuery, ...]
     action: str
     change: str
     risks: tuple[str, ...]
     validation: tuple[str, ...]
     rollback: tuple[str, ...]
+    evidence_queries: tuple[SupportQuery, ...] = ()
 
 
-def _query(kinds: Sequence[SourceKind], phrase: str) -> SupportQuery:
+def _query(source: SourceKind, phrase: str) -> SupportQuery:
     normalized = " ".join(phrase.strip().split())
     if not normalized:
         raise ValueError("evidence query phrase cannot be empty")
-    return SupportQuery(frozenset(kinds), normalized)
+    return SupportQuery(source, normalized)
+
+
+def _queries(
+    sources: Sequence[SourceKind], phrases: Sequence[str]
+) -> tuple[SupportQuery, ...]:
+    return tuple(_query(source, phrase) for source in sources for phrase in phrases)
 
 
 def _sig(
@@ -123,11 +130,9 @@ PLAYBOOKS: tuple[Playbook, ...] = (
         signatures=(
             _sig([_LOG, _EXEC], r"OOMKilled|exited 137|out of memory|status FAILED"),
         ),
-        evidence_queries=(
-            _query([_LOG, _EXEC], "OOMKilled"),
-            _query([_LOG, _EXEC], "exited 137"),
-            _query([_LOG, _EXEC], "out of memory"),
-            _query([_LOG, _EXEC], "status FAILED"),
+        evidence_queries=_queries(
+            [_LOG, _EXEC],
+            ("OOMKilled", "exited 137", "out of memory", "status FAILED"),
         ),
         action="configuration",
         change="Raise the memory limit of {component} or reduce its batch size, then rerun the failed batch",
@@ -146,11 +151,18 @@ PLAYBOOKS: tuple[Playbook, ...] = (
                 r"removed field|KeyError|schema (?:mismatch|violation|incompatible)|contract (?:violation|failed|broken)",
             ),
         ),
-        evidence_queries=(
-            _query([_CHANGE, _LOG], "removed field"),
-            _query([_CHANGE, _LOG], "KeyError"),
-            _query([_CHANGE, _LOG], "schema mismatch"),
-            _query([_CHANGE, _LOG], "contract violation"),
+        evidence_queries=_queries(
+            [_CHANGE, _LOG],
+            (
+                "removed field",
+                "KeyError",
+                "schema mismatch",
+                "schema violation",
+                "schema incompatible",
+                "contract violation",
+                "contract failed",
+                "contract broken",
+            ),
         ),
         action="code",
         change="Restore or version the removed field in {component}",
@@ -170,12 +182,7 @@ PLAYBOOKS: tuple[Playbook, ...] = (
                 case_sensitive=True,
             ),
         ),
-        evidence_queries=(
-            _query([_CODE], "WHERE"),
-            _query([_CODE], "JOIN"),
-            _query([_CODE], "GROUP BY"),
-            _query([_CODE], "HAVING"),
-        ),
+        evidence_queries=_queries([_CODE], ("WHERE", "JOIN", "GROUP BY", "HAVING")),
         action="code",
         change="Revert the changed filter or join in the {component} transformation",
         risks=("Reverting may reintroduce the earlier data issue",),
@@ -196,9 +203,8 @@ PLAYBOOKS: tuple[Playbook, ...] = (
             ),
         ),
         evidence_queries=(
-            _query([_LOG], "ServiceUnavailable"),
-            _query([_LOG], "googleapis"),
-            _query([_METRIC], "publish_errors"),
+            *_queries([_LOG], ("ServiceUnavailable", "googleapis")),
+            *_queries([_METRIC], ("publish_errors",)),
         ),
         action="wait",
         change="Wait for the cloud service behind {component} to recover, then replay the backlog",
@@ -214,10 +220,8 @@ PLAYBOOKS: tuple[Playbook, ...] = (
             _sig([_CONFIG], r"key_expires", corroborating=True),
         ),
         evidence_queries=(
-            _query([_LOG], "invalid_grant"),
-            _query([_LOG], "PERMISSION_DENIED"),
-            _query([_LOG], "token expired"),
-            _query([_CONFIG], "key_expires"),
+            *_queries([_LOG], ("invalid_grant", "PERMISSION_DENIED", "token expired")),
+            *_queries([_CONFIG], ("key_expires",)),
         ),
         action="permission",
         change="Rotate the expired credential used by {component}",
@@ -233,8 +237,8 @@ PLAYBOOKS: tuple[Playbook, ...] = (
             _sig([_CONFIG], r"timeout_seconds=\d", corroborating=True),
         ),
         evidence_queries=(
-            _query([_LOG], "timed out after"),
-            _query([_CONFIG], "timeout_seconds"),
+            *_queries([_LOG], ("timed out after",)),
+            *_queries([_CONFIG], ("timeout_seconds",)),
         ),
         action="configuration",
         change="Restore the previous timeout setting in {component}",
@@ -253,9 +257,8 @@ PLAYBOOKS: tuple[Playbook, ...] = (
             ),
         ),
         evidence_queries=(
-            _query([_LOG], "Too Many Requests"),
-            _query([_LOG], "429"),
-            _query([_METRIC], "http_429"),
+            *_queries([_LOG], ("Too Many Requests", "429")),
+            *_queries([_METRIC], ("http_429",)),
         ),
         action="configuration",
         change="Add backoff for calls to {component} and request a higher quota if needed",
@@ -267,10 +270,7 @@ PLAYBOOKS: tuple[Playbook, ...] = (
         failure_class=FailureClass.DATA_QUALITY,
         summary="Source data is missing required values",
         signatures=(_sig([_DATA], r"\bnull\b|missing values"),),
-        evidence_queries=(
-            _query([_DATA], "null"),
-            _query([_DATA], "missing values"),
-        ),
+        evidence_queries=_queries([_DATA], ("null", "missing values")),
         action="data",
         change="Restore the required field in the {component} export or quarantine affected rows",
         risks=("Quarantined rows delay downstream models",),
@@ -281,11 +281,8 @@ PLAYBOOKS: tuple[Playbook, ...] = (
         failure_class=FailureClass.APPLICATION,
         summary="Application code throws errors after a change",
         signatures=(_sig([_LOG], r"TypeError|ReferenceError|NullPointer|cannot read"),),
-        evidence_queries=(
-            _query([_LOG], "TypeError"),
-            _query([_LOG], "ReferenceError"),
-            _query([_LOG], "NullPointer"),
-            _query([_LOG], "cannot read"),
+        evidence_queries=_queries(
+            [_LOG], ("TypeError", "ReferenceError", "NullPointer", "cannot read")
         ),
         action="code",
         change="Roll back {component} to the previous release or fix the failing handler",
