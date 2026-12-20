@@ -169,7 +169,7 @@ class CredentialStore(Protocol):
 
     def put(
         self, workspace_id: str, provider: Provider, record: CredentialRecord
-    ) -> None: ...
+    ) -> CredentialRecord: ...
 
     def delete(self, workspace_id: str, provider: Provider) -> bool: ...
 
@@ -200,9 +200,14 @@ class MemoryCredentialStore:
 
     def put(
         self, workspace_id: str, provider: Provider, record: CredentialRecord
-    ) -> None:
+    ) -> CredentialRecord:
         with self._lock:
+            old = self._entries.get((workspace_id, provider.value))
+            record = record.model_copy(
+                update={"revision": old.revision + 1 if old else 1}
+            )
             self._entries[(workspace_id, provider.value)] = record
+            return record
 
     def delete(self, workspace_id: str, provider: Provider) -> bool:
         with self._lock:
@@ -379,12 +384,21 @@ class FileCredentialStore:
 
     def put(
         self, workspace_id: str, provider: Provider, record: CredentialRecord
-    ) -> None:
+    ) -> CredentialRecord:
         with self._transaction():
             entries = self._load()
             bucket = entries.setdefault(workspace_id, {})
+            old = bucket.get(provider.value)
+            record = record.model_copy(
+                update={
+                    "revision": CredentialRecord.model_validate(old).revision + 1
+                    if old
+                    else 1
+                }
+            )
             bucket[provider.value] = record.model_dump(mode="json")
             self._save(entries)
+            return record
 
     def delete(self, workspace_id: str, provider: Provider) -> bool:
         with self._transaction():
@@ -495,7 +509,7 @@ class EncryptedCredentialVault:
                 revision=revision,
                 updated_at=_now_iso(),
             )
-            self._store.put(ws, provider, record)
+            record = self._store.put(ws, provider, record)
             return self._to_metadata(ws, provider, record)
 
     def bind_env_reference(
@@ -520,7 +534,7 @@ class EncryptedCredentialVault:
                 revision=revision,
                 updated_at=_now_iso(),
             )
-            self._store.put(ws, provider, record)
+            record = self._store.put(ws, provider, record)
             return self._to_metadata(ws, provider, record)
 
     def delete(self, workspace_id: str, provider: Provider) -> bool:
@@ -838,18 +852,24 @@ class ByokSettingsService:
         self, workspace_id: str, provider: Provider, env_var: str
     ) -> CredentialMetadata:
         ws = _validate_workspace_id(workspace_id)
-        meta = self._vault.bind_env_reference(
-            ws,
-            provider,
-            env_var,
-            allowed_env_vars=self._workspace_env_vars.get(ws, frozenset()),
-        )
         with self._lock:
+            state = self._state(ws)
+            if state.pool and any(
+                account.in_flight for account in state.pool.accounts.values()
+            ):
+                raise ByokError("provider_busy")
+            meta = self._vault.bind_env_reference(
+                ws,
+                provider,
+                env_var,
+                allowed_env_vars=self._workspace_env_vars.get(ws, frozenset()),
+            )
             self._recover_auth(ws, provider)
         return meta
 
     def _recover_auth(self, workspace_id: str, provider: Provider) -> None:
-        pool = self._state(workspace_id).pool
+        state = self._workspaces.get(workspace_id)
+        pool = state.pool if state else None
         if pool and provider in pool.accounts:
             account = pool.accounts[provider]
             if account.disabled_reason in ("provider_http_401", "provider_http_403"):
