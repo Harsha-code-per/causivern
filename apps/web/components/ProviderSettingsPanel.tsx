@@ -26,6 +26,7 @@ function ProviderCard({
   const [apiKey, setApiKey] = useState("");
   const [envVar, setEnvVar] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -34,17 +35,44 @@ function ProviderCard({
   const confirmDeleteRef = useRef<HTMLButtonElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const shouldRestoreDeleteFocus = useRef(false);
+  const restoreConfirmFocus = useRef(false);
 
   useEffect(() => {
     if (confirmDelete) {
-      if (!busy) confirmDeleteRef.current?.focus();
+      confirmDeleteRef.current?.focus();
       return;
     }
-    if (shouldRestoreDeleteFocus.current) {
+    if (!busy && shouldRestoreDeleteFocus.current) {
+      shouldRestoreDeleteFocus.current = false;
+      deleteTriggerRef.current?.focus();
+    }
+    // Restore only when the confirmation opens or closes; unrelated busy changes
+    // must not pull focus back to the destructive button.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [confirmDelete]);
+
+  useEffect(() => {
+    if (busy) return;
+    if (confirmDelete && restoreConfirmFocus.current) {
+      restoreConfirmFocus.current = false;
+      confirmDeleteRef.current?.focus();
+    } else if (!confirmDelete && shouldRestoreDeleteFocus.current) {
       shouldRestoreDeleteFocus.current = false;
       deleteTriggerRef.current?.focus();
     }
   }, [confirmDelete, busy]);
+
+  useEffect(() => {
+    if (!confirmDelete) return;
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape" && !deleting) {
+        event.preventDefault();
+        setConfirmDelete(false);
+      }
+    }
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [confirmDelete, deleting]);
 
   const callPct = quotaPercent(item.daily_calls, item.daily_calls_limit);
   const tokenPct = quotaPercent(item.daily_tokens_reserved, item.daily_tokens_limit);
@@ -125,6 +153,7 @@ function ProviderCard({
   async function handleDelete() {
     if (!editable) return;
     setBusy(true);
+    setDeleting(true);
     setError(null);
     setNotice(null);
     try {
@@ -134,6 +163,7 @@ function ProviderCard({
       );
       const data = await res.json().catch(() => null);
       if (!res.ok) {
+        restoreConfirmFocus.current = true;
         setError(formatErrorDetail(data, `Delete failed (${res.status}).`));
         return;
       }
@@ -144,8 +174,10 @@ function ProviderCard({
       headingRef.current?.focus();
       router.refresh();
     } catch {
+      restoreConfirmFocus.current = true;
       setError("Network error while deleting credential.");
     } finally {
+      setDeleting(false);
       setBusy(false);
     }
   }
@@ -182,12 +214,6 @@ function ProviderCard({
       className="provider-card"
       aria-labelledby={`prov-${item.provider}`}
       aria-busy={busy}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && confirmDelete && !busy) {
-          event.preventDefault();
-          setConfirmDelete(false);
-        }
-      }}
     >
       <header className="provider-head">
         <div>
@@ -377,7 +403,7 @@ function ProviderCard({
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  disabled={busy}
+                  disabled={deleting}
                   onClick={() => setConfirmDelete(false)}
                 >
                   Cancel
