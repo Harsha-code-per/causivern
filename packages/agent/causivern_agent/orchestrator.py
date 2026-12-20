@@ -474,10 +474,12 @@ async def run_resumable_investigation(
             stopped_reason = None
             pending_step = None
 
-        def commit(step: StepName, *, pending: bool = False) -> WorkflowCheckpoint:
+        def commit(
+            step: StepName, *, pending: bool = False, skipped: bool = False
+        ) -> WorkflowCheckpoint:
             nonlocal pending_step
             pending_step = step if pending else None
-            if not pending and step not in completed:
+            if not pending and not skipped and step not in completed:
                 completed.append(step)
             ckpt = WorkflowCheckpoint(
                 run_id=run_id,
@@ -503,14 +505,16 @@ async def run_resumable_investigation(
                 raise OrchestrationError(
                     "checkpoint write failed; step not confirmed durable"
                 ) from None
-            if on_step_committed is not None and not pending:
+            if on_step_committed is not None and not pending and not skipped:
                 on_step_committed(step, ckpt)
             return ckpt
 
         def deadline_exceeded(step: StepName) -> bool:
+            nonlocal stopped_reason
+            if stopped_reason == "deadline_exceeded":
+                return True
             now = clock()
             if now >= deadline_at:
-                nonlocal stopped_reason
                 stopped_reason = "deadline_exceeded"
                 reason = f"Investigation deadline exceeded before step '{step}'"
                 if reason not in missing:
@@ -556,14 +560,14 @@ async def run_resumable_investigation(
             ckpt = commit("finalize")
             return build_result(), ckpt
 
-        if "finalize" in completed:
+        if "finalize" in completed or stopped_reason == "deadline_exceeded":
             assert existing is not None
             return build_result(), existing
 
         # Step 1: observe
         if "observe" not in completed:
             if deadline_exceeded("observe"):
-                ckpt = commit("finalize")
+                ckpt = commit("finalize", skipped=True)
                 return build_result(), ckpt
             _next_event(
                 run_id,
@@ -580,7 +584,7 @@ async def run_resumable_investigation(
         # Step 2: investigate (deterministic read-only tool pass, never repeated on resume)
         if "investigate" not in completed:
             if deadline_exceeded("investigate"):
-                ckpt = commit("finalize")
+                ckpt = commit("finalize", skipped=True)
                 return build_result(), ckpt
             next_seq = max((event.sequence for event in events), default=sequence_start)
             commit("investigate", pending=True)
@@ -604,7 +608,8 @@ async def run_resumable_investigation(
         # Step 3: optional ModelPool synthesis (offline CI skips this cleanly)
         if "model_synthesis" not in completed:
             if deadline_exceeded("model_synthesis"):
-                pass
+                ckpt = commit("model_synthesis", skipped=True)
+                return build_result(), ckpt
             elif model_pool is None:
                 _next_event(
                     run_id,
@@ -705,8 +710,7 @@ async def run_resumable_investigation(
                 return build_result(), ckpt
 
         # Step 4: finalize
-        if "finalize" not in completed:
-            deadline_exceeded("finalize")
+        if "finalize" not in completed and not deadline_exceeded("finalize"):
             _next_event(
                 run_id,
                 events,
@@ -715,5 +719,5 @@ async def run_resumable_investigation(
                 "state",
                 "Finalized validated package and trace",
             )
-        ckpt = commit("finalize")
+        ckpt = commit("finalize", skipped=stopped_reason == "deadline_exceeded")
         return build_result(), ckpt
