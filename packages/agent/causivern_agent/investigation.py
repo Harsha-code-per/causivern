@@ -364,6 +364,8 @@ def investigate(
         )
         for item in fb.evidence:
             evidence[item.id] = item
+        # Feedback hits are read evidence too; without this they are filtered out as unread.
+        read_ids.update(item.id for item in fb.evidence)
         tool_events.extend(fb.tool_events)
         events.extend(fb.run_events)
         flagged.update(fb.flagged_record_ids)

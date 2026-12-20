@@ -422,6 +422,7 @@ async def run_resumable_investigation(
     clock: Callable[[], datetime] = _utc_now,
     sequence_start: int = 0,
     stop_after_step: StepName | None = None,
+    feedback: str | None = None,
     on_step_committed: Callable[[StepName, WorkflowCheckpoint], None] | None = None,
 ) -> tuple[InvestigationResult, WorkflowCheckpoint]:
     """Run or resume a bounded investigation with optional free ModelPool routing."""
@@ -593,6 +594,7 @@ async def run_resumable_investigation(
                 clock=clock,
                 allowed_sources=sources,
                 sequence_start=next_seq,
+                feedback=feedback,
             )
             events.extend(inv.trace.events)
             package_json = inv.package.model_dump_json()
