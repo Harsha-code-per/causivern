@@ -674,11 +674,24 @@ async def run_resumable_investigation(
                     _next_event(
                         run_id, events, sequence_start, clock(), "budget", reason
                     )
-                except GatewayError:
-                    stopped_reason = "gateway_error"
-                    reason = (
-                        "Model gateway rejected the request; returning partial result"
+                except GatewayError as exc:
+                    # Only fixed gateway categories are safe to publish.
+                    category = str(exc)
+                    allowed = {
+                        "provider_reported_nonzero_cost",
+                        "provider_dns_failed",
+                        "provider_dns_resolved_nonpublic_address",
+                        "provider_response_too_large",
+                        "provider_invalid_structured_output",
+                        "provider_returned_unapproved_model",
+                        "provider_completion_incomplete",
+                        "provider_refused_or_requested_tool",
+                        "provider_response_contains_sensitive_data",
+                    }
+                    stopped_reason = (
+                        category if category in allowed else "gateway_error"
                     )
+                    reason = f"Model gateway rejected the request ({stopped_reason}); returning partial result"
                     if reason not in missing:
                         missing.append(reason)
                     _next_event(
