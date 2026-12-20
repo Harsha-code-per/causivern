@@ -22,19 +22,8 @@ export type SettingsLoadResult =
 
 export function isSameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
-  if (!origin) return true;
-  const host = request.headers.get("host");
-  if (!host) return false;
-  try {
-    const parsedOrigin = new URL(origin);
-    const expected = new URL(request.url);
-    return (
-      parsedOrigin.host === host &&
-      parsedOrigin.protocol === expected.protocol
-    );
-  } catch {
-    return false;
-  }
+  const configured = process.env.CAUSIVERN_WEB_ORIGIN;
+  return origin !== null && (configured ? origin === configured : ["http://localhost:3000", "http://127.0.0.1:3000"].includes(origin));
 }
 
 export function noStoreJson(body: unknown, status: number): NextResponse {
