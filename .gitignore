@@ -29,3 +29,5 @@ evaluations/.dataset-previous/
 # Local incident database and fingerprint key
 /data/*.sqlite3*
 /data/*.db*
+
+/data/demo-replay/

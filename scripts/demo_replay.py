@@ -12,6 +12,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
@@ -37,9 +40,11 @@ DEFAULT_SCENARIOS = (
 def _validate_out_dir(path: Path) -> Path:
     if ".." in path.parts:
         raise ValueError("output directory cannot contain path traversal")
-    if path.is_symlink():
+    if any(part.is_symlink() for part in (path.absolute(), *path.absolute().parents)):
         raise ValueError("output directory cannot be a symlink")
-    path.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists() and (not path.is_dir() or any(path.iterdir())):
+        raise ValueError("output directory must be new or empty")
     return path
 
 
@@ -47,22 +52,36 @@ def replay(
     out_dir: Path,
     scenarios: tuple[str, ...] = DEFAULT_SCENARIOS,
 ) -> dict[str, object]:
+    if len(set(scenarios)) != len(scenarios):
+        raise ValueError("duplicate scenario name")
+    for name in scenarios:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):
+            raise ValueError("invalid scenario name")
     target = _validate_out_dir(out_dir)
+    with tempfile.TemporaryDirectory(
+        prefix=".offline-replay-", dir=target.parent
+    ) as scratch:
+        manifest = _generate(Path(scratch), scenarios)
+        # Publish the whole generation atomically. A concurrent nonempty target
+        # fails instead of overwriting any files or following artifact symlinks.
+        os.replace(scratch, target)
+        return manifest
+
+
+def _generate(target: Path, scenarios: tuple[str, ...]) -> dict[str, object]:
     entries: list[dict[str, object]] = []
     for name in scenarios:
-        if "/" in name or "\\" in name or ".." in name:
-            raise ValueError(f"invalid scenario name: {name}")
         bundle_path = SCENARIO_DIR / f"{name}.json"
-        if not bundle_path.is_file():
+        if bundle_path.is_symlink() or not bundle_path.is_file():
             raise FileNotFoundError(f"unknown synthetic scenario: {name}")
         adapter = BundleAdapter.from_json(bundle_path.read_bytes())
         run_id = uuid5(NAMESPACE_URL, f"causivern:replay:{name}")
         result = investigate(adapter, redact, run_id=run_id, clock=lambda: FIXED_CLOCK)
         pkg = result.package
 
-        pkg_file = target / f"{name}.package.json"
-        trace_file = target / f"{name}.trace.json"
-        md_file = target / f"{name}.package.md"
+        pkg_file = target / f"{name}.offline-replay.package.json"
+        trace_file = target / f"{name}.offline-replay.trace.json"
+        md_file = target / f"{name}.offline-replay.package.md"
 
         pkg_file.write_text(pkg.model_dump_json(indent=2) + "\n", encoding="utf-8")
         trace_file.write_text(
