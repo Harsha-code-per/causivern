@@ -88,7 +88,7 @@ def test_restart_persistence_rollover_and_cooldowns(tmp_path: Path) -> None:
             reopened.reserve(
                 "ws-a:gemini",
                 10,
-                calls_per_minute=5,
+                calls_per_minute=1,
                 max_daily_calls=5,
                 max_daily_tokens=2000,
                 now_utc=day1 + timedelta(minutes=2),
@@ -120,6 +120,7 @@ def test_disable_persists_and_cost_stop_cannot_be_cleared(tmp_path: Path) -> Non
         assert store.snapshot("ws-a:groq", now_utc=now).disabled is False
 
         store.disable("ws-a:groq", "provider_reported_nonzero_cost", now_utc=now)
+        store.disable("ws-a:groq", "provider_http_401", now_utc=now)
         assert store.clear_auth_disable("ws-a:groq") is False
         assert store.snapshot("ws-a:groq", now_utc=now).disabled is True
     finally:

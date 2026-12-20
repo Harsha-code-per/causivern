@@ -12,7 +12,6 @@ import os
 import sqlite3
 import stat
 import threading
-import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -33,6 +32,7 @@ CREATE TABLE IF NOT EXISTS account_quotas (
     disabled INTEGER NOT NULL DEFAULT 0,
     disabled_reason TEXT
 );
+CREATE TABLE IF NOT EXISTS quota_limits (scope_key TEXT PRIMARY KEY, rpm INTEGER NOT NULL, calls INTEGER NOT NULL, tokens INTEGER NOT NULL);
 """
 
 
@@ -55,6 +55,12 @@ def _check_safe_path(path: Path) -> None:
     for ancestor in (path.parent.absolute(), *path.parent.absolute().parents):
         if ancestor.is_symlink():
             raise OSError("quota database directory must be symlink-free")
+        mode = ancestor.stat().st_mode
+        if mode & 0o022 and not mode & stat.S_ISVTX:
+            raise OSError("quota database directory must be protected")
+    parent = path.parent.stat()
+    if parent.st_uid != os.getuid() or parent.st_mode & 0o022:
+        raise OSError("quota database parent must be owner-controlled")
     if path.exists() or path.is_symlink():
         st = os.lstat(path)
         if (
@@ -100,10 +106,9 @@ class SqliteQuotaStore:
 
     @staticmethod
     def _day_and_epoch(now_utc: datetime | None) -> tuple[str, float]:
-        if now_utc is None:
-            dt = datetime.now(UTC)
-            return dt.date().isoformat(), time.time()
-        dt = now_utc.astimezone(UTC)
+        if now_utc is not None and now_utc.utcoffset() is None:
+            raise ValueError("quota clock must be timezone-aware")
+        dt = datetime.now(UTC) if now_utc is None else now_utc.astimezone(UTC)
         return dt.date().isoformat(), dt.timestamp()
 
     def _load_or_default(
@@ -119,7 +124,7 @@ class SqliteQuotaStore:
             return today, 0, 0, [], 0.0, False, None
         day, calls, tokens, recent_json, cooldown_until, disabled, reason = row
         recent = [float(ts) for ts in json.loads(recent_json)]
-        if day != today:
+        if day < today:
             return today, 0, 0, recent, float(cooldown_until), bool(disabled), reason
         return (
             day,
@@ -146,11 +151,22 @@ class SqliteQuotaStore:
             raise ValueError("token reservation must be nonnegative")
         if min(calls_per_minute, max_daily_calls, max_daily_tokens) <= 0:
             raise ValueError("quota limits must be positive")
-        today, now_epoch = self._day_and_epoch(now_utc)
-        cutoff = now_epoch - _WINDOW_SECONDS
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
+                today, now_epoch = self._day_and_epoch(now_utc)
+                cutoff = now_epoch - _WINDOW_SECONDS
+                limits = (calls_per_minute, max_daily_calls, max_daily_tokens)
+                self._db.execute(
+                    "INSERT OR IGNORE INTO quota_limits VALUES (?, ?, ?, ?)",
+                    (scope_key, *limits),
+                )
+                canonical = self._db.execute(
+                    "SELECT rpm, calls, tokens FROM quota_limits WHERE scope_key = ?",
+                    (scope_key,),
+                ).fetchone()
+                if canonical != limits:
+                    raise QuotaExceeded("quota policy mismatch")
                 day, calls, used_tokens, recent, cooldown_until, disabled, reason = (
                     self._load_or_default(scope_key, today)
                 )
@@ -207,10 +223,10 @@ class SqliteQuotaStore:
     ) -> None:
         if extra_tokens <= 0:
             return
-        today, _ = self._day_and_epoch(now_utc)
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
+                today, _ = self._day_and_epoch(now_utc)
                 day, calls, used_tokens, recent, cooldown_until, disabled, reason = (
                     self._load_or_default(scope_key, today)
                 )
@@ -221,7 +237,7 @@ class SqliteQuotaStore:
                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
                     "ON CONFLICT(scope_key) DO UPDATE SET "
                     "day = excluded.day, "
-                    "daily_tokens = excluded.daily_tokens",
+                    "daily_calls = excluded.daily_calls, daily_tokens = excluded.daily_tokens",
                     (
                         scope_key,
                         day,
@@ -246,10 +262,10 @@ class SqliteQuotaStore:
         *,
         now_utc: datetime | None = None,
     ) -> None:
-        today, _ = self._day_and_epoch(now_utc)
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
+                today, _ = self._day_and_epoch(now_utc)
                 day, calls, used_tokens, recent, cooldown_until, disabled, reason = (
                     self._load_or_default(scope_key, today)
                 )
@@ -285,13 +301,21 @@ class SqliteQuotaStore:
         *,
         now_utc: datetime | None = None,
     ) -> None:
-        today, _ = self._day_and_epoch(now_utc)
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
-                day, calls, used_tokens, recent, cooldown_until, _, _ = (
-                    self._load_or_default(scope_key, today)
-                )
+                today, _ = self._day_and_epoch(now_utc)
+                (
+                    day,
+                    calls,
+                    used_tokens,
+                    recent,
+                    cooldown_until,
+                    disabled,
+                    old_reason,
+                ) = self._load_or_default(scope_key, today)
+                if disabled and old_reason not in _AUTH_DISABLE_REASONS:
+                    reason = old_reason or "policy"
                 self._db.execute(
                     "INSERT INTO account_quotas "
                     "(scope_key, day, daily_calls, daily_tokens, recent_calls_json, "
