@@ -304,3 +304,66 @@ def test_file_checkpoint_store_permissions_restart_and_symlink_safety(
     link_dir.symlink_to(ckpt_dir)
     with pytest.raises(OrchestrationError, match="symlink-free"):
         FileCheckpointStore(link_dir).load(run_id, 1)
+
+
+def test_unclassified_input_cannot_reach_unapproved_provider():
+    def handler(_request):
+        pytest.fail("unapproved provider must never be called")
+
+    result, checkpoint = asyncio.run(
+        run_resumable_investigation(
+            _adapter(),
+            run_id=uuid4(),
+            model_pool=_pool(httpx.MockTransport(handler)),
+        )
+    )
+    assert result.package.run.model_calls == 0
+    assert checkpoint.stopped_reason == "pool_unavailable"
+
+
+def test_checkpoint_rejects_concurrent_execution_and_scope_change(tmp_path):
+    run_id = uuid4()
+    store = FileCheckpointStore(tmp_path / "checkpoints")
+    with store.claim(run_id, 1):
+        with pytest.raises(OrchestrationError, match="already running"):
+            with FileCheckpointStore(tmp_path / "checkpoints").claim(run_id, 1):
+                pass
+    asyncio.run(
+        run_resumable_investigation(
+            _adapter(), run_id=run_id, checkpoints=store, stop_after_step="observe"
+        )
+    )
+    with pytest.raises(OrchestrationError, match="scope mismatch"):
+        asyncio.run(
+            run_resumable_investigation(
+                _adapter(), run_id=run_id, checkpoints=store, data_kind="synthetic"
+            )
+        )
+
+
+def test_interrupted_operation_is_not_repeated(monkeypatch):
+    import causivern_agent.orchestrator as orch
+
+    store = MemoryCheckpointStore()
+    run_id = uuid4()
+
+    def interrupted(*args, **kwargs):
+        raise RuntimeError("simulated crash after pending marker")
+
+    monkeypatch.setattr(orch, "investigate", interrupted)
+    with pytest.raises(RuntimeError):
+        asyncio.run(
+            run_resumable_investigation(_adapter(), run_id=run_id, checkpoints=store)
+        )
+    assert store.load(run_id, 1).pending_step == "investigate"
+    result, checkpoint = asyncio.run(
+        run_resumable_investigation(_adapter(), run_id=run_id, checkpoints=store)
+    )
+    assert checkpoint.stopped_reason == "interrupted_operation"
+    assert result.package.completion == "partial"
+
+
+@pytest.mark.parametrize("seconds", [float("nan"), float("inf")])
+def test_nonfinite_budget_rejected(seconds):
+    with pytest.raises(ValueError):
+        OrchestrationBudget(max_seconds=seconds)
