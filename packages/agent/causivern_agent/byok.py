@@ -178,7 +178,11 @@ class CredentialStore(Protocol):
     def get_configs(self, workspace_id: str) -> list[dict[str, object]]: ...
 
     def put_configs(
-        self, workspace_id: str, configs: list[dict[str, object]]
+        self,
+        workspace_id: str,
+        configs: list[dict[str, object]],
+        *,
+        expected: list[dict[str, object]] | None = None,
     ) -> None: ...
 
 
@@ -216,8 +220,16 @@ class MemoryCredentialStore:
         with self._lock:
             return list(self._configs.get(workspace_id, []))
 
-    def put_configs(self, workspace_id: str, configs: list[dict[str, object]]) -> None:
+    def put_configs(
+        self,
+        workspace_id: str,
+        configs: list[dict[str, object]],
+        *,
+        expected: list[dict[str, object]] | None = None,
+    ) -> None:
         with self._lock:
+            if expected is not None and self._configs.get(workspace_id, []) != expected:
+                raise ByokError("provider_busy")
             self._configs[workspace_id] = list(configs)
 
 
@@ -337,10 +349,22 @@ class FileCredentialStore:
                 raise ByokError("credential_store_corrupt")
             return raw
 
-    def put_configs(self, workspace_id: str, configs: list[dict[str, object]]) -> None:
+    def put_configs(
+        self,
+        workspace_id: str,
+        configs: list[dict[str, object]],
+        *,
+        expected: list[dict[str, object]] | None = None,
+    ) -> None:
         with self._transaction():
             entries = self._load()
-            entries.setdefault("__settings__", {})[workspace_id] = {"configs": configs}
+            settings = entries.setdefault("__settings__", {})
+            if (
+                expected is not None
+                and settings.get(workspace_id, {}).get("configs", []) != expected
+            ):
+                raise ByokError("provider_busy")
+            settings[workspace_id] = {"configs": configs}
             self._save(entries)
 
     def get(self, workspace_id: str, provider: Provider) -> CredentialRecord | None:
@@ -409,8 +433,14 @@ class EncryptedCredentialVault:
     def get_configs(self, workspace_id: str) -> list[dict[str, object]]:
         return self._store.get_configs(workspace_id)
 
-    def put_configs(self, workspace_id: str, configs: list[dict[str, object]]) -> None:
-        self._store.put_configs(workspace_id, configs)
+    def put_configs(
+        self,
+        workspace_id: str,
+        configs: list[dict[str, object]],
+        *,
+        expected: list[dict[str, object]] | None = None,
+    ) -> None:
+        self._store.put_configs(workspace_id, configs, expected=expected)
 
     def __repr__(self) -> str:
         return f"EncryptedCredentialVault(key_version={self._key_version})"
@@ -632,17 +662,25 @@ class ByokSettingsService:
 
     def _state(self, workspace_id: str) -> _WorkspaceState:
         ws = _validate_workspace_id(workspace_id)
-        if ws not in self._workspaces:
-            configs = {
-                cfg.provider: cfg
-                for cfg in (
-                    ProviderSettings.model_validate(raw)
-                    for raw in self._vault.get_configs(ws)
-                )
-            }
-            pool = self._build_pool(ws, configs) if configs else None
-            self._workspaces[ws] = _WorkspaceState(configs, pool)
-        return self._workspaces[ws]
+        configs = {
+            cfg.provider: cfg
+            for cfg in (
+                ProviderSettings.model_validate(raw)
+                for raw in self._vault.get_configs(ws)
+            )
+        }
+        state = self._workspaces.get(ws)
+        if state is not None and state.configs == configs:
+            return state
+        pool = self._build_pool(ws, configs) if configs else None
+        if state is not None and state.pool is not None:
+            if not state.pool.retire():
+                raise ByokError("provider_busy")
+            if pool is not None:
+                self._preserve_account_state(state.pool, pool)
+        state = _WorkspaceState(configs, pool)
+        self._workspaces[ws] = state
+        return state
 
     def _build_pool(
         self, ws: str, configs: dict[Provider, ProviderSettings]
@@ -843,7 +881,11 @@ class ByokSettingsService:
                 self._preserve_account_state(old_pool, new_pool)
             try:
                 self._vault.put_configs(
-                    ws, [cfg.model_dump(mode="json") for cfg in staged_configs.values()]
+                    ws,
+                    [cfg.model_dump(mode="json") for cfg in staged_configs.values()],
+                    expected=[
+                        cfg.model_dump(mode="json") for cfg in state.configs.values()
+                    ],
                 )
             except Exception:
                 if old_pool is not None:
