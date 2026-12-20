@@ -842,11 +842,12 @@ def test_correlated_alerts_within_window_are_grouped_and_cited() -> None:
     data["signals"] = [
         _alert("a-late", "billing-api", "2026-12-18T06:35:01Z", "billing errors"),
         _alert("a-first", "orders-load", "2026-12-18T06:20:00Z", "orders load failed"),
-        _alert("a-related", "orders-load", "2026-12-18T06:35:00Z", "retry surge"),
+        _alert("a-related", "orders-worker", "2026-12-18T06:35:00Z", "retry surge"),
     ]
     package = _run_bytes(json.dumps(data).encode()).package
     related, first = group_signals(package.incident)
     assert first.component == "orders-load"
+    assert first.id == related[0].id
     assert [signal.summary for signal in related] == [
         "orders load failed",
         "retry surge",
