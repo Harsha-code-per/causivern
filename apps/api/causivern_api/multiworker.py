@@ -24,8 +24,18 @@ from typing import Annotated, Any, Protocol
 from uuid import UUID, uuid4
 
 import simplejson
-from causivern_agent.byok import ByokSettingsService
+from causivern_agent.byok import (
+    ByokSettingsService,
+    EncryptedCredentialVault,
+    FileCredentialStore,
+    load_master_key_from_env,
+)
 from causivern_agent.investigation import InvestigationResult, investigate
+from causivern_agent.orchestrator import (
+    CheckpointStore,
+    FileCheckpointStore,
+    run_resumable_investigation,
+)
 from causivern_agent.redaction import is_sensitive_field, redact
 from causivern_agent.render import render_markdown
 from causivern_agent.review import ReviewError, ReviewStore, RunRecord
@@ -606,6 +616,7 @@ def create_scoped_app(
     authenticator: WorkspaceAuthenticator,
     *,
     byok_service: ByokSettingsService | None = None,
+    checkpoints: CheckpointStore | None = None,
 ) -> FastAPI:
     """Build a workspace-scoped FastAPI application safe for multi-worker use."""
     app = FastAPI(
@@ -706,7 +717,7 @@ def create_scoped_app(
         ]
 
     @app.post("/incidents/{incident_id}/runs", status_code=202, response_model=Run)
-    def start_run(
+    async def start_run(
         incident_id: UUID,
         body: StartRunRequest,
         response: Response,
@@ -726,9 +737,22 @@ def create_scoped_app(
             )
         adapter = BundleAdapter.from_json(stored[1])
         run_id = uuid4()
-        record = RunRecord(
-            result=investigate(adapter, redact, run_id=run_id, clock=_now)
-        )
+        if checkpoints is not None:
+            pool = byok_service.pool_for(workspace_id) if byok_service else None
+            result, _ = await run_resumable_investigation(
+                adapter,
+                redact,
+                run_id=run_id,
+                checkpoints=checkpoints,
+                model_pool=pool,
+                data_kind="redacted",
+                clock=_now,
+            )
+        else:
+            result = await run_in_threadpool(
+                investigate, adapter, redact, run_id=run_id, clock=_now
+            )
+        record = RunRecord(result=result)
         try:
             created, saved = store.create_run_atomic(
                 workspace_id,
@@ -894,3 +918,26 @@ def create_scoped_app(
         return review
 
     return app
+
+
+def create_scoped_app_from_env() -> FastAPI:
+    """Entrypoint factory for: uvicorn causivern_api.multiworker:create_scoped_app_from_env --factory."""
+    authenticator = WorkspaceAuthenticator.from_env("CAUSIVERN_WORKSPACE_TOKENS")
+    db_path = Path(os.environ.get("CAUSIVERN_DB_PATH") or "data/causivern.sqlite3")
+    store = SqliteWorkspaceStore(db_path)
+    byok_service: ByokSettingsService | None = None
+    if os.environ.get("CAUSIVERN_VAULT_KEY"):
+        master_key = load_master_key_from_env("CAUSIVERN_VAULT_KEY")
+        vault_path = Path(
+            os.environ.get("CAUSIVERN_VAULT_PATH") or "data/causivern-vault.json"
+        )
+        vault = EncryptedCredentialVault(master_key, FileCredentialStore(vault_path))
+        byok_service = ByokSettingsService(vault)
+    checkpoint_dir = os.environ.get("CAUSIVERN_CHECKPOINT_DIR")
+    checkpoints = FileCheckpointStore(checkpoint_dir) if checkpoint_dir else None
+    return create_scoped_app(
+        store,
+        authenticator,
+        byok_service=byok_service,
+        checkpoints=checkpoints,
+    )
