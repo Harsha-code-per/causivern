@@ -138,6 +138,23 @@ class SqliteQuotaStore:
             reason,
         )
 
+    def replace_policy(
+        self,
+        scope_key: str,
+        expected: tuple[int, int, int],
+        replacement: tuple[int, int, int],
+    ) -> None:
+        """Operator migration: preserve counters and reject stale worker policies."""
+        if min(replacement) <= 0:
+            raise ValueError("quota limits must be positive")
+        with self._lock, self._db:
+            result = self._db.execute(
+                "UPDATE quota_limits SET rpm = ?, calls = ?, tokens = ? WHERE scope_key = ? AND rpm = ? AND calls = ? AND tokens = ?",
+                (*replacement, scope_key, *expected),
+            )
+            if result.rowcount != 1:
+                raise QuotaExceeded("quota policy mismatch")
+
     def reserve(
         self,
         scope_key: str,
