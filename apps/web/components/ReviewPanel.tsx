@@ -1,9 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
 import type { Completion, Decision, RunState } from "../lib/contracts.generated";
-import { RUN_STATE_LABEL, reviewEligibility } from "../lib/view";
+import {
+  EMPTY_REVIEW_FORM,
+  REVIEW_DECISION_COPY,
+  RUN_STATE_LABEL,
+  reviewEligibility,
+  reviewFormReducer,
+} from "../lib/view";
 
 type ReviewPanelProps = {
   mode: "live" | "fixture";
@@ -15,30 +21,6 @@ type ReviewPanelProps = {
 
 const MAX_FEEDBACK = 4000;
 
-const DECISION_COPY: Record<
-  Decision,
-  { label: string; confirmLabel: string; consequence: string }
-> = {
-  approve: {
-    label: "Approve diagnosis",
-    confirmLabel: "Confirm approval",
-    consequence:
-      "Records your human approval as a terminal decision. Causivern does not execute any change on investigated systems.",
-  },
-  reject: {
-    label: "Reject diagnosis",
-    confirmLabel: "Confirm rejection",
-    consequence:
-      "Records your rejection as a terminal decision and closes this run without modifying any source system.",
-  },
-  request_investigation: {
-    label: "Request more investigation",
-    confirmLabel: "Start new revision",
-    consequence:
-      "Records your feedback and opens a bounded new investigation revision while preserving this snapshot.",
-  },
-};
-
 export function ReviewPanel({
   mode,
   runId,
@@ -47,33 +29,55 @@ export function ReviewPanel({
   completion,
 }: ReviewPanelProps) {
   const router = useRouter();
-  const [feedback, setFeedback] = useState("");
-  const [pendingDecision, setPendingDecision] = useState<Decision | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [attemptKey, setAttemptKey] = useState<string | null>(null);
+  const [form, dispatch] = useReducer(reviewFormReducer, EMPTY_REVIEW_FORM);
+  const triggerRefs = useRef<Record<Decision, HTMLButtonElement | null>>({
+    approve: null,
+    reject: null,
+    request_investigation: null,
+  });
+  const restoreFocusFor = useRef<Decision | null>(null);
+  const shouldRestoreFocus = useRef(false);
+  const currentRun = useRef({ runId, revision });
+  const confirmRef = useRef<HTMLButtonElement | null>(null);
 
+  const { feedback, pendingDecision, submitting, error, statusMessage, attemptKey, recorded } =
+    form;
   const eligibility = reviewEligibility(mode, state, completion, revision);
   const anyAction =
-    eligibility.canApprove || eligibility.canReject || eligibility.canRequestMore;
+    !recorded &&
+    (eligibility.canApprove || eligibility.canReject || eligibility.canRequestMore);
+
+  useEffect(() => {
+    if (pendingDecision !== null) {
+      confirmRef.current?.focus();
+    } else if (shouldRestoreFocus.current) {
+      shouldRestoreFocus.current = false;
+      const decision = restoreFocusFor.current;
+      if (decision) triggerRefs.current[decision]?.focus();
+    }
+  }, [pendingDecision]);
+
+  useLayoutEffect(() => {
+    dispatch({ type: "run_changed", sameRun: currentRun.current.runId === runId });
+    currentRun.current = { runId, revision };
+  }, [runId, revision]);
 
   function beginDecision(decision: Decision) {
-    setError(null);
-    setStatusMessage(null);
-    if (decision === "request_investigation" && feedback.trim().length === 0) {
-      setError("Add feedback describing what evidence or check is needed next.");
-      return;
-    }
-    setPendingDecision(decision);
-    setAttemptKey(crypto.randomUUID());
+    restoreFocusFor.current = decision;
+    dispatch({ type: "begin", decision, attemptKey: crypto.randomUUID() });
+  }
+
+  function cancelDecision() {
+    if (submitting) return;
+    shouldRestoreFocus.current = true;
+    dispatch({ type: "cancel" });
   }
 
   async function submitConfirmed() {
-    if (!pendingDecision) return;
+    if (!pendingDecision || submitting) return;
+    const decision = pendingDecision;
     const key = attemptKey ?? crypto.randomUUID();
-    setSubmitting(true);
-    setError(null);
+    dispatch({ type: "submitting" });
     try {
       const response = await fetch(`/api/runs/${encodeURIComponent(runId)}/review`, {
         method: "POST",
@@ -81,37 +85,38 @@ export function ReviewPanel({
         body: JSON.stringify({
           revision,
           idempotency_key: key,
-          decision: pendingDecision,
+          decision,
           feedback: feedback.trim().length > 0 ? feedback.trim() : null,
         }),
       });
       const data = (await response.json().catch(() => null)) as
         | { detail?: string; run_id?: string }
         | null;
+      if (currentRun.current.runId !== runId || currentRun.current.revision !== revision) return;
       if (!response.ok) {
-        setError(
-          typeof data?.detail === "string"
-            ? data.detail
-            : `Review submission failed (${response.status}).`,
-        );
+        dispatch({
+          type: "failed",
+          message:
+            typeof data?.detail === "string"
+              ? data.detail
+              : `Review submission failed (${response.status}).`,
+        });
         return;
       }
-      setStatusMessage(
-        `Decision recorded: ${DECISION_COPY[pendingDecision].label}. No source systems were modified.`,
-      );
-      setPendingDecision(null);
-      setAttemptKey(null);
-      setFeedback("");
+      dispatch({ type: "recorded", decision });
       router.refresh();
     } catch {
-      setError("Network error while submitting review decision. Retry safely; your request is idempotent.");
-    } finally {
-      setSubmitting(false);
+      if (currentRun.current.runId !== runId || currentRun.current.revision !== revision) return;
+      dispatch({
+        type: "failed",
+        message:
+          "Network error while submitting review decision. Retry safely; your request is idempotent.",
+      });
     }
   }
 
   return (
-    <section aria-labelledby="review-title" className="review-panel">
+    <section aria-labelledby="review-title" aria-busy={submitting} className="review-panel" onKeyDown={(event) => { if (event.key === "Escape" && pendingDecision && !submitting) { event.preventDefault(); cancelDecision(); } }}>
       <div className="review-head">
         <h2 id="review-title" className="section-title">
           Human review
@@ -150,14 +155,9 @@ export function ReviewPanel({
             maxLength={MAX_FEEDBACK}
             value={feedback}
             disabled={submitting}
-            onChange={(event) => {
-              setFeedback(event.target.value);
-              if (pendingDecision) {
-                setPendingDecision(null);
-                setAttemptKey(null);
-              }
-              if (error) setError(null);
-            }}
+            onChange={(event) =>
+              dispatch({ type: "feedback", value: event.target.value })
+            }
             placeholder="Summarize rationale, missing checks, or follow-up questions..."
           />
           <p className="char-count">
@@ -168,6 +168,9 @@ export function ReviewPanel({
             <div className="review-actions">
               <button
                 type="button"
+                ref={(node) => {
+                  if (node) triggerRefs.current.approve = node;
+                }}
                 className="btn btn-primary"
                 disabled={!eligibility.canApprove || submitting}
                 onClick={() => beginDecision("approve")}
@@ -176,6 +179,9 @@ export function ReviewPanel({
               </button>
               <button
                 type="button"
+                ref={(node) => {
+                  if (node) triggerRefs.current.request_investigation = node;
+                }}
                 className="btn btn-secondary"
                 disabled={!eligibility.canRequestMore || submitting}
                 onClick={() => beginDecision("request_investigation")}
@@ -184,6 +190,9 @@ export function ReviewPanel({
               </button>
               <button
                 type="button"
+                ref={(node) => {
+                  if (node) triggerRefs.current.reject = node;
+                }}
                 className="btn btn-danger"
                 disabled={!eligibility.canReject || submitting}
                 onClick={() => beginDecision("reject")}
@@ -192,14 +201,23 @@ export function ReviewPanel({
               </button>
             </div>
           ) : (
-            <div className="confirm-box" role="group" aria-labelledby="confirm-title">
+            <div
+              className="confirm-box"
+              role="group"
+              aria-labelledby="confirm-title"
+              aria-describedby="confirm-consequence"
+
+            >
               <p id="confirm-title" className="confirm-title">
-                Confirm: {DECISION_COPY[pendingDecision].label}
+                Confirm: {REVIEW_DECISION_COPY[pendingDecision].label}
               </p>
-              <p className="confirm-copy">{DECISION_COPY[pendingDecision].consequence}</p>
+              <p id="confirm-consequence" className="confirm-copy">
+                {REVIEW_DECISION_COPY[pendingDecision].consequence}
+              </p>
               <div className="review-actions">
                 <button
                   type="button"
+                  ref={confirmRef}
                   className={
                     pendingDecision === "reject" ? "btn btn-danger" : "btn btn-primary"
                   }
@@ -208,16 +226,13 @@ export function ReviewPanel({
                 >
                   {submitting
                     ? "Submitting..."
-                    : DECISION_COPY[pendingDecision].confirmLabel}
+                    : REVIEW_DECISION_COPY[pendingDecision].confirmLabel}
                 </button>
                 <button
                   type="button"
                   className="btn btn-secondary"
                   disabled={submitting}
-                  onClick={() => {
-                    setPendingDecision(null);
-                    setAttemptKey(null);
-                  }}
+                  onClick={cancelDecision}
                 >
                   Cancel
                 </button>
@@ -232,7 +247,7 @@ export function ReviewPanel({
           {error}
         </p>
       )}
-      <p aria-live="polite" className="review-status">
+      <p role="status" aria-live="polite" className="review-status">
         {statusMessage ?? ""}
       </p>
     </section>

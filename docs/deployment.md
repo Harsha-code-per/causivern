@@ -21,7 +21,7 @@ Stop the stack cleanly when finished (named volumes `postgres-data` and `api-dat
 docker compose down
 ```
 
-The workspace currently displays synthetic fixtures. Live authenticated UI integration is tracked in #20.
+Without `CAUSIVERN_API_URL` and `CAUSIVERN_API_TOKEN`, the workspace displays clearly labeled synthetic fixtures. When both are configured on the server, the same workspace lists live incidents and runs through authenticated server-side proxy routes; browser code never receives the API token.
 
 ## 2. Offline Synthetic Replay (Zero Credentials)
 
@@ -64,4 +64,6 @@ uv run uvicorn causivern_api.multiworker:create_scoped_app_from_env --factory --
 
 `CAUSIVERN_POOL_POLICY_FILE` maps each workspace ID to a list of operator-approved `PoolAccount` objects (default empty, fail-closed). Keep `CAUSIVERN_WORKSPACE_TOKENS`, `CAUSIVERN_VAULT_KEY`, and policy files strictly server-side and outside Git.
 
-Set CAUSIVERN_QUOTA_DB_PATH to a protected SQLite path shared by all API workers (defaults to the database path with a quota suffix). Keep the same per-account policy on all workers.
+Set CAUSIVERN_QUOTA_DB_PATH to a protected SQLite path shared by all API workers (defaults to causivern-quotas.sqlite3 alongside the run database). Keep the same per-account policy on all workers.
+
+For live reviewer access also set CAUSIVERN_WEB_ACCESS_TOKEN to a separate strong token and CAUSIVERN_WEB_ORIGIN to the exact browser origin. Authenticate using Basic auth username reviewer and that web token.

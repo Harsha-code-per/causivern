@@ -6,6 +6,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ApprovalPackage } from "./contracts.generated.ts";
 import {
+  EMPTY_REVIEW_FORM,
+  REVIEW_DECISION_COPY,
   allClaims,
   callTotals,
   causalEndpoints,
@@ -16,6 +18,7 @@ import {
   failureClassLabel,
   firstParam,
   reviewEligibility,
+  reviewFormReducer,
 } from "./view.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -131,4 +134,95 @@ test("reviewEligibility enforces fixture read-only, terminal state and partial g
 test("failureClassLabel formats snake_case cleanly", () => {
   assert.equal(failureClassLabel("schema_contract"), "Schema Contract");
   assert.equal(failureClassLabel("sql_transformation"), "Sql Transformation");
+});
+
+test("review decision copy never claims a change was applied", () => {
+  assert.equal(REVIEW_DECISION_COPY.approve.consequence, "Records your human approval as a terminal decision. Causivern does not execute any change on investigated systems.");
+  assert.equal(REVIEW_DECISION_COPY.reject.consequence, "Records your rejection as a terminal decision and closes this run without modifying any source system.");
+  assert.equal(REVIEW_DECISION_COPY.request_investigation.consequence, "Records your feedback and opens a bounded new investigation revision while preserving this snapshot.");
+});
+
+test("review form requires feedback before requesting another revision", () => {
+  const blank = reviewFormReducer(EMPTY_REVIEW_FORM, {
+    type: "begin",
+    decision: "request_investigation",
+    attemptKey: "key-1",
+  });
+  assert.equal(blank.pendingDecision, null);
+  assert.match(blank.error ?? "", /Add feedback/);
+
+  const withFeedback = reviewFormReducer(
+    { ...EMPTY_REVIEW_FORM, feedback: "Check the batch-size metric" },
+    { type: "begin", decision: "request_investigation", attemptKey: "key-1" },
+  );
+  assert.equal(withFeedback.pendingDecision, "request_investigation");
+  assert.equal(withFeedback.attemptKey, "key-1");
+  assert.equal(withFeedback.error, null);
+});
+
+test("review form cancel and feedback edits clear pending confirmation", () => {
+  const pending = reviewFormReducer(EMPTY_REVIEW_FORM, {
+    type: "begin",
+    decision: "approve",
+    attemptKey: "key-1",
+  });
+  const cancelled = reviewFormReducer(pending, { type: "cancel" });
+  assert.equal(cancelled.pendingDecision, null);
+  assert.equal(cancelled.attemptKey, null);
+
+  const edited = reviewFormReducer(
+    { ...pending, error: "stale" },
+    { type: "feedback", value: "updated rationale" },
+  );
+  assert.equal(edited.pendingDecision, null);
+  assert.equal(edited.attemptKey, null);
+  assert.equal(edited.error, null);
+  assert.equal(edited.feedback, "updated rationale");
+});
+
+test("review form keeps the idempotency key for retry and blocks repeats after recording", () => {
+  const pending = reviewFormReducer(EMPTY_REVIEW_FORM, {
+    type: "begin",
+    decision: "reject",
+    attemptKey: "key-1",
+  });
+  const submitting = reviewFormReducer(pending, { type: "submitting" });
+  assert.equal(submitting.submitting, true);
+  assert.equal(reviewFormReducer(submitting, { type: "cancel" }), submitting);
+
+  const failed = reviewFormReducer(submitting, {
+    type: "failed",
+    message: "Network error",
+  });
+  assert.equal(failed.submitting, false);
+  assert.equal(failed.pendingDecision, "reject");
+  assert.equal(failed.attemptKey, "key-1");
+
+  const recorded = reviewFormReducer(failed, { type: "recorded", decision: "reject" });
+  assert.equal(recorded.recorded, true);
+  assert.equal(recorded.pendingDecision, null);
+  assert.equal(recorded.attemptKey, null);
+  assert.equal(recorded.feedback, "");
+  assert.match(recorded.statusMessage ?? "", /No source systems were modified/);
+  assert.doesNotMatch(recorded.statusMessage ?? "", /\bapplied\b/i);
+
+  const duplicate = reviewFormReducer(recorded, {
+    type: "begin",
+    decision: "approve",
+    attemptKey: "key-2",
+  });
+  assert.equal(duplicate, recorded);
+
+  const nextRevision = reviewFormReducer(recorded, { type: "run_changed", sameRun: true });
+  assert.equal(nextRevision.recorded, false);
+  assert.equal(nextRevision.pendingDecision, null);
+  assert.equal(nextRevision.feedback, "");
+  assert.equal(nextRevision.statusMessage, recorded.statusMessage);
+
+  const unrelated = reviewFormReducer(
+    { ...EMPTY_REVIEW_FORM, statusMessage: "stale" },
+    { type: "run_changed", sameRun: false },
+  );
+  assert.equal(unrelated.statusMessage, null);
+  assert.equal(reviewFormReducer(recorded, { type: "run_changed", sameRun: false }).statusMessage, null);
 });
