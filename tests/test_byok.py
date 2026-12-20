@@ -724,3 +724,22 @@ def test_master_key_reference_always_denied(monkeypatch):
     )
     with pytest.raises(ByokError, match="env_reference_not_allowed"):
         service.bind_env_reference("ws-a", Provider.GROQ, "CAUSIVERN_VAULT_KEY")
+
+
+def test_concurrent_vault_revisions(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = tmp_path / "vault.json"
+    master = _master_key()
+    first = EncryptedCredentialVault(master, FileCredentialStore(path))
+    second = EncryptedCredentialVault(master, FileCredentialStore(path))
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        revisions = list(
+            executor.map(
+                lambda vault: (
+                    vault.put_secret("ws-one", Provider.GROQ, _KEY_A).revision
+                ),
+                (first, second),
+            )
+        )
+    assert sorted(revisions) == [1, 2]
