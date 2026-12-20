@@ -57,15 +57,38 @@ class Signature:
 
 
 @dataclass(frozen=True)
+class SupportQuery:
+    """A literal read-only search query for evidence that may support a class.
+
+    Queries never name an incident, bundle or component. Callers send the phrase
+    through a read-only search tool and keep only records whose source kind is in
+    `kinds`; local signature matching still decides whether a record supports the
+    class. The default investigation reads every permitted record as a baseline,
+    so these reusable queries are optional hints for targeted retrieval.
+    """
+
+    kinds: frozenset[SourceKind]
+    phrase: str
+
+
+@dataclass(frozen=True)
 class Playbook:
     failure_class: FailureClass
     summary: str
     signatures: tuple[Signature, ...]
+    evidence_queries: tuple[SupportQuery, ...]
     action: str
     change: str
     risks: tuple[str, ...]
     validation: tuple[str, ...]
     rollback: tuple[str, ...]
+
+
+def _query(kinds: Sequence[SourceKind], phrase: str) -> SupportQuery:
+    normalized = " ".join(phrase.strip().split())
+    if not normalized:
+        raise ValueError("evidence query phrase cannot be empty")
+    return SupportQuery(frozenset(kinds), normalized)
 
 
 def _sig(
@@ -100,6 +123,12 @@ PLAYBOOKS: tuple[Playbook, ...] = (
         signatures=(
             _sig([_LOG, _EXEC], r"OOMKilled|exited 137|out of memory|status FAILED"),
         ),
+        evidence_queries=(
+            _query([_LOG, _EXEC], "OOMKilled"),
+            _query([_LOG, _EXEC], "exited 137"),
+            _query([_LOG, _EXEC], "out of memory"),
+            _query([_LOG, _EXEC], "status FAILED"),
+        ),
         action="configuration",
         change="Raise the memory limit of {component} or reduce its batch size, then rerun the failed batch",
         risks=("Higher memory cost per run", "Smaller batches run longer"),
@@ -116,6 +145,12 @@ PLAYBOOKS: tuple[Playbook, ...] = (
                 [_CHANGE, _LOG],
                 r"removed field|KeyError|schema (?:mismatch|violation|incompatible)|contract (?:violation|failed|broken)",
             ),
+        ),
+        evidence_queries=(
+            _query([_CHANGE, _LOG], "removed field"),
+            _query([_CHANGE, _LOG], "KeyError"),
+            _query([_CHANGE, _LOG], "schema mismatch"),
+            _query([_CHANGE, _LOG], "contract violation"),
         ),
         action="code",
         change="Restore or version the removed field in {component}",
@@ -134,6 +169,12 @@ PLAYBOOKS: tuple[Playbook, ...] = (
                 context=r"\b(?:was|previously|formerly|changed from)\b",
                 case_sensitive=True,
             ),
+        ),
+        evidence_queries=(
+            _query([_CODE], "WHERE"),
+            _query([_CODE], "JOIN"),
+            _query([_CODE], "GROUP BY"),
+            _query([_CODE], "HAVING"),
         ),
         action="code",
         change="Revert the changed filter or join in the {component} transformation",
@@ -154,6 +195,11 @@ PLAYBOOKS: tuple[Playbook, ...] = (
                 r"publish_errors(?:_per_min)?[\"\s:=]+(?:[1-9]\d*|0\.\d*[1-9])",
             ),
         ),
+        evidence_queries=(
+            _query([_LOG], "ServiceUnavailable"),
+            _query([_LOG], "googleapis"),
+            _query([_METRIC], "publish_errors"),
+        ),
         action="wait",
         change="Wait for the cloud service behind {component} to recover, then replay the backlog",
         risks=("Ingestion stays delayed until the service recovers",),
@@ -167,6 +213,12 @@ PLAYBOOKS: tuple[Playbook, ...] = (
             _sig([_LOG], r"invalid_grant|PERMISSION_DENIED|token expired"),
             _sig([_CONFIG], r"key_expires", corroborating=True),
         ),
+        evidence_queries=(
+            _query([_LOG], "invalid_grant"),
+            _query([_LOG], "PERMISSION_DENIED"),
+            _query([_LOG], "token expired"),
+            _query([_CONFIG], "key_expires"),
+        ),
         action="permission",
         change="Rotate the expired credential used by {component}",
         risks=("Rotation may break other consumers that share the key",),
@@ -179,6 +231,10 @@ PLAYBOOKS: tuple[Playbook, ...] = (
         signatures=(
             _sig([_LOG], r"timed out after"),
             _sig([_CONFIG], r"timeout_seconds=\d", corroborating=True),
+        ),
+        evidence_queries=(
+            _query([_LOG], "timed out after"),
+            _query([_CONFIG], "timeout_seconds"),
         ),
         action="configuration",
         change="Restore the previous timeout setting in {component}",
@@ -196,6 +252,11 @@ PLAYBOOKS: tuple[Playbook, ...] = (
                 r"http_429(?:_ratio|_count)?[\"\s:=]+(?:count\s+)?(?:[1-9]\d*|0\.\d*[1-9])",
             ),
         ),
+        evidence_queries=(
+            _query([_LOG], "Too Many Requests"),
+            _query([_LOG], "429"),
+            _query([_METRIC], "http_429"),
+        ),
         action="configuration",
         change="Add backoff for calls to {component} and request a higher quota if needed",
         risks=("Enrichment runs slower while backoff is active",),
@@ -206,6 +267,10 @@ PLAYBOOKS: tuple[Playbook, ...] = (
         failure_class=FailureClass.DATA_QUALITY,
         summary="Source data is missing required values",
         signatures=(_sig([_DATA], r"\bnull\b|missing values"),),
+        evidence_queries=(
+            _query([_DATA], "null"),
+            _query([_DATA], "missing values"),
+        ),
         action="data",
         change="Restore the required field in the {component} export or quarantine affected rows",
         risks=("Quarantined rows delay downstream models",),
@@ -216,6 +281,12 @@ PLAYBOOKS: tuple[Playbook, ...] = (
         failure_class=FailureClass.APPLICATION,
         summary="Application code throws errors after a change",
         signatures=(_sig([_LOG], r"TypeError|ReferenceError|NullPointer|cannot read"),),
+        evidence_queries=(
+            _query([_LOG], "TypeError"),
+            _query([_LOG], "ReferenceError"),
+            _query([_LOG], "NullPointer"),
+            _query([_LOG], "cannot read"),
+        ),
         action="code",
         change="Roll back {component} to the previous release or fix the failing handler",
         risks=("A rollback removes the release's other changes",),
