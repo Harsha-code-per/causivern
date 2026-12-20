@@ -43,6 +43,7 @@ from causivern_contracts.models import (
 from pydantic import ValidationError
 
 from .detect import CORRELATION_WINDOW, SeverityInputs, assess_severity, group_signals
+from .feedback import run_feedback_searches
 from .playbooks import (
     PLAYBOOKS,
     Playbook,
@@ -169,6 +170,7 @@ def investigate(
     clock: Callable[[], datetime] = _utc_now,
     allowed_sources: Iterable[SourceKind] = tuple(SourceKind),
     sequence_start: int = 0,
+    feedback: str | None = None,
 ) -> InvestigationResult:
     """Run one bounded investigation.
 
@@ -351,6 +353,28 @@ def investigate(
         missing.append("Some records were withheld by the source access policy")
         complete_read = False
     refuted = search_refutations(complete_read)
+    if feedback and feedback.strip():
+        fb = run_feedback_searches(
+            tools,
+            feedback,
+            run_id=run_id,
+            sequence_start=sequence_start + len(events),
+            remaining_budget=max(0, budget.max_tool_calls - len(tool_events)),
+            occurred_at=clock(),
+        )
+        for item in fb.evidence:
+            evidence[item.id] = item
+        tool_events.extend(fb.tool_events)
+        events.extend(fb.run_events)
+        flagged.update(fb.flagged_record_ids)
+        if fb.incomplete_queries:
+            missing.append(
+                f"{len(fb.incomplete_queries)} feedback-guided search(es) did not complete"
+            )
+        if fb.budget_exhausted:
+            missing.append(
+                "Tool budget ended feedback-guided searches before all terms were checked"
+            )
 
     if flagged:
         flagged_ids = sorted(flagged, key=str)

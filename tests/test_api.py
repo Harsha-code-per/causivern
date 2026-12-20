@@ -627,3 +627,24 @@ def test_list_incidents_and_runs_require_auth_and_paginate(client: TestClient) -
     md = client.get(f"/runs/{run_id}/package.md", headers=AUTH)
     assert md.status_code == 200
     assert md.headers["cache-control"] == "no-store"
+
+
+def test_request_investigation_runs_feedback_guided_search(client: TestClient) -> None:
+    incident = _ingest(client, "pipeline-oom")
+    run_id = _start(client, incident).json()["id"]
+    review = client.post(
+        f"/runs/{run_id}/review",
+        json={
+            "revision": 1,
+            "idempotency_key": str(uuid4()),
+            "decision": "request_investigation",
+            "feedback": "Please check 'OOMKilled' logs",
+        },
+        headers=AUTH,
+    )
+    assert review.status_code == 201
+    trace = client.get(f"/runs/{run_id}/trace?revision=2", headers=AUTH)
+    assert trace.status_code == 200
+    events = trace.json()["events"]
+    assert any("Feedback-guided read-only search" in e["summary"] for e in events)
+    assert trace.json()["run"]["tool_calls"] == len(trace.json()["tool_events"])
