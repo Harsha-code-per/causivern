@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   PROVIDER_LABEL,
   type CatalogModel,
@@ -30,6 +30,21 @@ function ProviderCard({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [discovered, setDiscovered] = useState<CatalogModel[] | null>(null);
+  const deleteTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const confirmDeleteRef = useRef<HTMLButtonElement | null>(null);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const shouldRestoreDeleteFocus = useRef(false);
+
+  useEffect(() => {
+    if (confirmDelete) {
+      if (!busy) confirmDeleteRef.current?.focus();
+      return;
+    }
+    if (shouldRestoreDeleteFocus.current) {
+      shouldRestoreDeleteFocus.current = false;
+      deleteTriggerRef.current?.focus();
+    }
+  }, [confirmDelete, busy]);
 
   const callPct = quotaPercent(item.daily_calls, item.daily_calls_limit);
   const tokenPct = quotaPercent(item.daily_tokens_reserved, item.daily_tokens_limit);
@@ -122,9 +137,11 @@ function ProviderCard({
         setError(formatErrorDetail(data, `Delete failed (${res.status}).`));
         return;
       }
+      shouldRestoreDeleteFocus.current = false;
       setConfirmDelete(false);
       setDiscovered(null);
       setNotice("Credential removed from server vault.");
+      headingRef.current?.focus();
       router.refresh();
     } catch {
       setError("Network error while deleting credential.");
@@ -161,10 +178,20 @@ function ProviderCard({
   }
 
   return (
-    <article className="provider-card" aria-labelledby={`prov-${item.provider}`}>
+    <article
+      className="provider-card"
+      aria-labelledby={`prov-${item.provider}`}
+      aria-busy={busy}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && confirmDelete && !busy) {
+          event.preventDefault();
+          setConfirmDelete(false);
+        }
+      }}
+    >
       <header className="provider-head">
         <div>
-          <h2 id={`prov-${item.provider}`} className="provider-title">
+          <h2 id={`prov-${item.provider}`} ref={headingRef} tabIndex={-1} className="provider-title">
             {PROVIDER_LABEL[item.provider]}
           </h2>
           <p className="provider-sub">
@@ -317,17 +344,29 @@ function ProviderCard({
             )}
             {item.credential.configured && !confirmDelete && (
               <button
+                ref={(node) => {
+                  if (node) deleteTriggerRef.current = node;
+                }}
                 type="button"
                 className="btn btn-danger"
                 disabled={busy}
-                onClick={() => setConfirmDelete(true)}
+                onClick={() => {
+                  shouldRestoreDeleteFocus.current = true;
+                  setConfirmDelete(true);
+                }}
               >
                 Delete credential
               </button>
             )}
             {confirmDelete && (
-              <div className="confirm-inline" role="group" aria-label="Confirm delete">
+              <div
+                className="confirm-inline"
+                role="group"
+                aria-label={`Confirm deletion of ${PROVIDER_LABEL[item.provider]} credential`}
+                aria-describedby={`delete-desc-${item.provider}`}
+              >
                 <button
+                  ref={confirmDeleteRef}
                   type="button"
                   className="btn btn-danger"
                   disabled={busy}
@@ -343,6 +382,10 @@ function ProviderCard({
                 >
                   Cancel
                 </button>
+                <span id={`delete-desc-${item.provider}`} className="visually-hidden">
+                  Removes the stored credential for {PROVIDER_LABEL[item.provider]} from
+                  the server vault. Investigated systems are never modified.
+                </span>
               </div>
             )}
           </div>
