@@ -508,9 +508,11 @@ async def run_resumable_investigation(
             return ckpt
 
         def deadline_exceeded(step: StepName) -> bool:
+            nonlocal stopped_reason
+            if stopped_reason == "deadline_exceeded":
+                return True
             now = clock()
             if now >= deadline_at:
-                nonlocal stopped_reason
                 stopped_reason = "deadline_exceeded"
                 reason = f"Investigation deadline exceeded before step '{step}'"
                 if reason not in missing:
@@ -705,8 +707,7 @@ async def run_resumable_investigation(
                 return build_result(), ckpt
 
         # Step 4: finalize
-        if "finalize" not in completed:
-            deadline_exceeded("finalize")
+        if "finalize" not in completed and not deadline_exceeded("finalize"):
             _next_event(
                 run_id,
                 events,
