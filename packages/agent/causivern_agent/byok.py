@@ -37,6 +37,7 @@ from .model_config import (
     validate_endpoint,
 )
 from .model_pool import ModelPool, PoolAccount, PoolConfig, PoolModel
+from .quota_store import SqliteQuotaStore
 
 _WORKSPACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 _ENV_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,127}$")
@@ -643,8 +644,10 @@ class ByokSettingsService:
             [Provider], httpx.AsyncBaseTransport | None
         ]
         | None = None,
+        quota_store: SqliteQuotaStore | None = None,
     ) -> None:
         self._vault = vault
+        self._quota_store = quota_store
         self._workspace_env_vars = dict(workspace_env_vars or {})
         # Global allowlists cannot safely grant workspace keys. Kept for compatibility
         # only as an additional restriction on explicitly assigned references.
@@ -708,6 +711,8 @@ class ByokSettingsService:
             transport_factory=self._transport_factory,
             credential_resolver=self.credential_resolver_for(ws),
             trusted_custom_endpoints=self._trusted_custom_endpoints,
+            quota_store=self._quota_store,
+            quota_scope_prefix=ws,
         )
 
     def _to_pool_account(self, ws: str, settings: ProviderSettings) -> PoolAccount:
@@ -868,6 +873,8 @@ class ByokSettingsService:
         return meta
 
     def _recover_auth(self, workspace_id: str, provider: Provider) -> None:
+        if self._quota_store is not None:
+            self._quota_store.clear_auth_disable(f"{workspace_id}:{provider.value}")
         state = self._workspaces.get(workspace_id)
         pool = state.pool if state else None
         if pool and provider in pool.accounts:

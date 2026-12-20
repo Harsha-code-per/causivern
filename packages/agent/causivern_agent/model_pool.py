@@ -4,6 +4,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from threading import RLock
 from time import monotonic
+from time import time as wall_time
 from typing import Annotated, Literal, Self
 
 import httpx
@@ -25,6 +26,7 @@ from .model_gateway import (
     ModelGateway,
     RetryableGatewayError,
 )
+from .quota_store import DurableAccountQuota, SqliteQuotaStore
 
 TaskTier = Literal["fast", "balanced", "deep"]
 Positive = Annotated[int, Field(gt=0)]
@@ -149,6 +151,8 @@ class ModelPool:
         | None = None,
         credential_resolver: Callable[[ModelProfile], str] | None = None,
         trusted_custom_endpoints: tuple[str, ...] = (),
+        quota_store: SqliteQuotaStore | None = None,
+        quota_scope_prefix: str = "default",
     ) -> None:
         self.config = PoolConfig.model_validate(config.model_dump())
         self._selection_lock = RLock()
@@ -156,8 +160,20 @@ class ModelPool:
         self.accounts: dict[Provider, _AccountState] = {}
         self.routes: list[_Route] = []
         for account in self.config.accounts:
-            quota = AccountQuota(
-                account.calls_per_minute, account.daily_calls, account.daily_tokens
+            quota: AccountQuota = (
+                DurableAccountQuota(
+                    quota_store,
+                    f"{quota_scope_prefix}:{account.provider.value}",
+                    account.calls_per_minute,
+                    account.daily_calls,
+                    account.daily_tokens,
+                )
+                if quota_store is not None
+                else AccountQuota(
+                    account.calls_per_minute,
+                    account.daily_calls,
+                    account.daily_tokens,
+                )
             )
             self.accounts[account.provider] = _AccountState(quota)
             for model in account.models:
@@ -296,23 +312,25 @@ class ModelPool:
             except RetryableGatewayError as exc:
                 route.last_error = str(exc)
                 if str(exc) == "provider_http_429":
-                    account.cooldown_until = max(
-                        account.cooldown_until,
-                        monotonic()
-                        + max(
-                            self.config.rate_limit_cooldown_seconds, exc.wait_seconds
-                        ),
+                    wait = max(
+                        self.config.rate_limit_cooldown_seconds, exc.wait_seconds
                     )
+                    account.cooldown_until = max(
+                        account.cooldown_until, monotonic() + wait
+                    )
+                    if isinstance(account.quota, DurableAccountQuota):
+                        account.quota.set_cooldown(wait)
                 elif (
                     str(exc) == "provider_timeout_or_network"
                     or str(exc).startswith("provider_http_5")
                     or str(exc) == "provider_http_408"
                 ):
+                    wait = max(self.config.transient_cooldown_seconds, exc.wait_seconds)
                     account.cooldown_until = max(
-                        account.cooldown_until,
-                        monotonic()
-                        + max(self.config.transient_cooldown_seconds, exc.wait_seconds),
+                        account.cooldown_until, monotonic() + wait
                     )
+                    if isinstance(account.quota, DurableAccountQuota):
+                        account.quota.set_cooldown(wait)
                 else:
                     route.cooldown_until = monotonic() + max(
                         self.config.transient_cooldown_seconds, exc.wait_seconds
@@ -326,6 +344,8 @@ class ModelPool:
                 ):
                     account.disabled = True
                     account.disabled_reason = str(exc)
+                    if isinstance(account.quota, DurableAccountQuota):
+                        account.quota.disable(str(exc))
                 elif str(exc) in (
                     "provider_http_404",
                     "provider_http_400",
@@ -337,10 +357,12 @@ class ModelPool:
                     "provider_dns_failed",
                     "configured model credential is unavailable",
                 ):
+                    wait = float(self.config.transient_cooldown_seconds)
                     account.cooldown_until = max(
-                        account.cooldown_until,
-                        monotonic() + self.config.transient_cooldown_seconds,
+                        account.cooldown_until, monotonic() + wait
                     )
+                    if isinstance(account.quota, DurableAccountQuota):
+                        account.quota.set_cooldown(wait)
                 elif str(exc) == "provider_completion_incomplete":
                     route.cooldown_until = (
                         monotonic() + self.config.transient_cooldown_seconds
@@ -351,6 +373,8 @@ class ModelPool:
                     if str(exc) == "provider_reported_nonzero_cost":
                         account.disabled = True
                         account.disabled_reason = str(exc)
+                        if isinstance(account.quota, DurableAccountQuota):
+                            account.quota.disable(str(exc))
                     raise
             finally:
                 with self._selection_lock:
@@ -364,14 +388,29 @@ class ModelPool:
         """Safe runtime status for future authenticated settings UI; no keys."""
 
         now = monotonic()
+        now_epoch = wall_time()
         result: list[dict[str, object]] = []
         for provider, account in self.accounts.items():
             account_available = account.quota.available()
+            durable_snap = (
+                account.quota.snapshot()
+                if isinstance(account.quota, DurableAccountQuota)
+                else None
+            )
+            disabled = account.disabled or (
+                durable_snap.disabled if durable_snap is not None else False
+            )
+            durable_cd = (
+                max(0, round(durable_snap.cooldown_until - now_epoch))
+                if durable_snap is not None
+                else 0
+            )
+            cooldown_seconds = max(0, round(account.cooldown_until - now), durable_cd)
             result.append(
                 {
                     "provider": provider.value,
-                    "disabled": account.disabled,
-                    "cooldown_seconds": max(0, round(account.cooldown_until - now)),
+                    "disabled": disabled,
+                    "cooldown_seconds": cooldown_seconds,
                     "daily_calls": account.quota.daily_calls,
                     "daily_tokens_reserved": account.quota.daily_tokens,
                     "daily_calls_limit": account.quota.max_daily_calls,
@@ -388,10 +427,10 @@ class ModelPool:
                             "eligible": route.model.enabled
                             and route.gateway.profile.free_access_confirmed
                             and not route.disabled
-                            and not account.disabled
+                            and not disabled
                             and account_available
                             and route.gateway.quota.available()
-                            and account.cooldown_until <= now
+                            and cooldown_seconds == 0
                             and route.cooldown_until <= now,
                             "latency_ms": round(route.latency_ms)
                             if route.latency_ms is not None

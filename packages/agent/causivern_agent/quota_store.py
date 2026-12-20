@@ -12,11 +12,12 @@ import os
 import sqlite3
 import stat
 import threading
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .budget import DailyQuotaExceeded, QuotaExceeded
+from .budget import AccountQuota, DailyQuotaExceeded, QuotaExceeded
 
 _WINDOW_SECONDS = 60.0
 _AUTH_DISABLE_REASONS = frozenset({"provider_http_401", "provider_http_403"})
@@ -384,3 +385,68 @@ class SqliteQuotaStore:
                 disabled=disabled,
                 disabled_reason=reason,
             )
+
+
+class DurableAccountQuota(AccountQuota):
+    """AccountQuota backed by a shared cross-process SqliteQuotaStore."""
+
+    def __init__(
+        self,
+        store: SqliteQuotaStore,
+        scope_key: str,
+        calls_per_minute: int,
+        daily_calls: int,
+        daily_tokens: int,
+    ) -> None:
+        super().__init__(calls_per_minute, daily_calls, daily_tokens)
+        self.store = store
+        self.scope_key = scope_key
+
+    def _sync(self, snap: QuotaSnapshot) -> None:
+        self.day = datetime.fromisoformat(snap.day).date()
+        self.daily_calls = snap.daily_calls
+        self.daily_tokens = snap.daily_tokens
+
+    def refresh(self) -> None:
+        self._sync(self.store.snapshot(self.scope_key))
+
+    def snapshot(self) -> QuotaSnapshot:
+        snap = self.store.snapshot(self.scope_key)
+        self._sync(snap)
+        return snap
+
+    def available(self) -> bool:
+        snap = self.snapshot()
+        now_epoch = time.time()
+        return (
+            not snap.disabled
+            and snap.cooldown_until <= now_epoch
+            and snap.daily_calls < self.max_daily_calls
+            and snap.daily_tokens < self.max_daily_tokens
+            and snap.recent_calls_count < self.calls_per_minute
+        )
+
+    def reserve(self, tokens: int) -> None:
+        self.store.reserve(
+            self.scope_key,
+            tokens,
+            calls_per_minute=self.calls_per_minute,
+            max_daily_calls=self.max_daily_calls,
+            max_daily_tokens=self.max_daily_tokens,
+        )
+        self.refresh()
+
+    def cancel_reservation(self, tokens: int) -> None:
+        # Conservative accounting: never silently refund durable reservations.
+        self.refresh()
+
+    def charge_extra(self, tokens: int) -> None:
+        self.store.charge_extra(self.scope_key, tokens)
+        self.refresh()
+
+    def set_cooldown(self, wait_seconds: float) -> None:
+        if wait_seconds > 0:
+            self.store.set_cooldown(self.scope_key, time.time() + wait_seconds)
+
+    def disable(self, reason: str) -> None:
+        self.store.disable(self.scope_key, reason)
