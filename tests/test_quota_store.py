@@ -93,10 +93,20 @@ def test_restart_persistence_rollover_and_cooldowns(tmp_path: Path) -> None:
                 max_daily_tokens=2000,
                 now_utc=day1 + timedelta(minutes=2),
             )
+        with pytest.raises(QuotaExceeded, match="policy mismatch"):
+            reopened.reserve(
+                "ws-a:gemini",
+                10,
+                calls_per_minute=5,
+                max_daily_calls=5,
+                max_daily_tokens=2000,
+                now_utc=day2,
+            )
+        reopened.charge_extra("ws-a:gemini", 7, now_utc=day2)
         # UTC midnight rolls over daily counters cleanly.
         snap2 = reopened.snapshot("ws-a:gemini", now_utc=day2)
         assert snap2.daily_calls == 0
-        assert snap2.daily_tokens == 0
+        assert snap2.daily_tokens == 7
     finally:
         reopened.close()
 
