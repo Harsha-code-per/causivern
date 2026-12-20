@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
 import type { Completion, Decision, RunState } from "../lib/contracts.generated";
 import {
   EMPTY_REVIEW_FORM,
@@ -57,7 +57,7 @@ export function ReviewPanel({
     }
   }, [pendingDecision]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     dispatch({ type: "run_changed", sameRun: currentRun.current.runId === runId });
     currentRun.current = { runId, revision };
   }, [runId, revision]);
