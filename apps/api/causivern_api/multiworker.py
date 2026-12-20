@@ -8,6 +8,7 @@ without changing route handlers or domain logic.
 
 from __future__ import annotations
 
+import fcntl
 import hmac
 import json
 import os
@@ -34,11 +35,13 @@ from causivern_contracts.models import (
     ReviewRecord,
     ReviewRequest,
     Run,
+    RunEvent,
+    RunTrace,
     StartRunRequest,
 )
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
-from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from .settings_api import create_settings_router, install_safe_validation_handler
@@ -47,7 +50,7 @@ from .storage import decode_run, encode_run
 _WORKSPACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 
 _SCHEMA = """
-CREATE TABLE IF NOT EXISTS incidents (
+CREATE TABLE IF NOT EXISTS mw_incidents (
     workspace_id TEXT NOT NULL,
     id TEXT NOT NULL,
     digest TEXT NOT NULL,
@@ -55,7 +58,7 @@ CREATE TABLE IF NOT EXISTS incidents (
     incident TEXT NOT NULL,
     PRIMARY KEY (workspace_id, id)
 );
-CREATE TABLE IF NOT EXISTS runs (
+CREATE TABLE IF NOT EXISTS mw_runs (
     workspace_id TEXT NOT NULL,
     id TEXT NOT NULL,
     incident_id TEXT NOT NULL,
@@ -65,15 +68,15 @@ CREATE TABLE IF NOT EXISTS runs (
     PRIMARY KEY (workspace_id, id)
 );
 CREATE INDEX IF NOT EXISTS idx_mw_runs_ws_incident
-    ON runs (workspace_id, incident_id);
-CREATE TABLE IF NOT EXISTS start_keys (
+    ON mw_runs (workspace_id, incident_id);
+CREATE TABLE IF NOT EXISTS mw_start_keys (
     workspace_id TEXT NOT NULL,
     incident_id TEXT NOT NULL,
     idempotency_key TEXT NOT NULL,
     run_id TEXT NOT NULL,
     PRIMARY KEY (workspace_id, incident_id, idempotency_key)
 );
-CREATE TABLE IF NOT EXISTS active_runs (
+CREATE TABLE IF NOT EXISTS mw_active_runs (
     workspace_id TEXT NOT NULL,
     incident_id TEXT NOT NULL,
     run_id TEXT NOT NULL,
@@ -110,6 +113,12 @@ class StoreBackend(Protocol):
         self, workspace_id: str, *, limit: int = 100, offset: int = 0
     ) -> list[str]: ...
 
+    def incident_exists(self, workspace_id: str, incident_id: UUID) -> bool: ...
+
+    def run_for_key(
+        self, workspace_id: str, incident_id: UUID, key: UUID
+    ) -> RunRecord | None: ...
+
     def create_run_atomic(
         self,
         workspace_id: str,
@@ -138,7 +147,7 @@ class StoreBackend(Protocol):
     ) -> bool: ...
 
 
-def _ensure_owner_only_path(path: Path) -> bytes:
+def _check_owner_parent(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     for ancestor in (path.parent.absolute(), *path.parent.absolute().parents):
         if ancestor.is_symlink():
@@ -149,6 +158,10 @@ def _ensure_owner_only_path(path: Path) -> bytes:
     parent = path.parent.stat()
     if parent.st_uid != os.getuid() or parent.st_mode & 0o022:
         raise OSError("database parent must be owner-controlled")
+
+
+def _ensure_owner_only_path(path: Path) -> bytes:
+    _check_owner_parent(path)
     fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     try:
         mode = os.fstat(fd)
@@ -198,6 +211,12 @@ class _ScopedSizeLimit:
         if scope["type"] != "http" or scope["method"] not in ("POST", "PUT", "PATCH"):
             await self.app(scope, receive, send)
             return
+        limit = (
+            4096
+            if scope["method"] == "POST"
+            and re.fullmatch(r"/incidents/[^/]+/runs", scope["path"])
+            else self.limit_bytes
+        )
         declared = Request(scope).headers.get("content-length")
         if declared is not None and (not declared.isdigit() or len(declared) > 10):
             await JSONResponse(
@@ -206,7 +225,7 @@ class _ScopedSizeLimit:
                 headers={"Cache-Control": "no-store"},
             )(scope, receive, send)
             return
-        if declared is not None and int(declared) > self.limit_bytes:
+        if declared is not None and int(declared) > limit:
             await JSONResponse(
                 {"detail": "request exceeds the size limit"},
                 status_code=413,
@@ -221,7 +240,7 @@ class _ScopedSizeLimit:
                 return
             chunk = message.get("body", b"")
             received += len(chunk)
-            if received > self.limit_bytes:
+            if received > limit:
                 await JSONResponse(
                     {"detail": "request exceeds the size limit"},
                     status_code=413,
@@ -252,17 +271,32 @@ class SqliteWorkspaceStore:
 
     def __init__(self, path: Path) -> None:
         self._lock = threading.RLock()
-        self._fingerprint_key = _ensure_owner_only_path(path)
-        self._db = sqlite3.connect(
-            path,
-            timeout=5.0,
-            isolation_level=None,
-            check_same_thread=False,
-        )
-        self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=FULL")
-        self._db.execute("PRAGMA busy_timeout=5000")
-        self._db.executescript(_SCHEMA)
+        _check_owner_parent(path)
+        lock_path = path.with_name(path.name + ".startup.lock")
+        lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        try:
+            mode = os.fstat(lock_fd)
+            if (
+                not stat.S_ISREG(mode.st_mode)
+                or mode.st_uid != os.getuid()
+                or mode.st_mode & 0o077
+            ):
+                raise OSError("database startup lock must be owner-only")
+            fcntl.flock(lock_fd, fcntl.LOCK_EX)
+            self._fingerprint_key = _ensure_owner_only_path(path)
+            self._db = sqlite3.connect(
+                path,
+                timeout=5.0,
+                isolation_level=None,
+                check_same_thread=False,
+            )
+            self._db.execute("PRAGMA busy_timeout=5000")
+            self._db.execute("PRAGMA journal_mode=WAL")
+            self._db.execute("PRAGMA synchronous=FULL")
+            self._db.execute("PRAGMA busy_timeout=5000")
+            self._db.executescript(_SCHEMA)
+        finally:
+            os.close(lock_fd)
 
     def fingerprint(self, data: bytes) -> str:
         return hmac.digest(self._fingerprint_key, data, "sha256").hex()
@@ -286,7 +320,7 @@ class SqliteWorkspaceStore:
             self._begin_immediate()
             try:
                 row = self._db.execute(
-                    "SELECT digest, bundle, incident FROM incidents "
+                    "SELECT digest, bundle, incident FROM mw_incidents "
                     "WHERE workspace_id = ? AND id = ?",
                     (workspace_id, str(incident_id)),
                 ).fetchone()
@@ -294,7 +328,7 @@ class SqliteWorkspaceStore:
                     self._db.execute("COMMIT")
                     return False, row[0], bytes(row[1]), row[2]
                 self._db.execute(
-                    "INSERT INTO incidents (workspace_id, id, digest, bundle, incident) "
+                    "INSERT INTO mw_incidents (workspace_id, id, digest, bundle, incident) "
                     "VALUES (?, ?, ?, ?, ?)",
                     (workspace_id, str(incident_id), digest, bundle, incident_json),
                 )
@@ -310,7 +344,7 @@ class SqliteWorkspaceStore:
     ) -> tuple[str, bytes, str] | None:
         with self._lock:
             row = self._db.execute(
-                "SELECT digest, bundle, incident FROM incidents "
+                "SELECT digest, bundle, incident FROM mw_incidents "
                 "WHERE workspace_id = ? AND id = ?",
                 (workspace_id, str(incident_id)),
             ).fetchone()
@@ -321,11 +355,31 @@ class SqliteWorkspaceStore:
     ) -> list[str]:
         with self._lock:
             rows = self._db.execute(
-                "SELECT incident FROM incidents WHERE workspace_id = ? "
+                "SELECT incident FROM mw_incidents WHERE workspace_id = ? "
                 "ORDER BY rowid DESC LIMIT ? OFFSET ?",
                 (workspace_id, limit, offset),
             ).fetchall()
             return [row[0] for row in rows]
+
+    def incident_exists(self, workspace_id: str, incident_id: UUID) -> bool:
+        with self._lock:
+            return (
+                self._db.execute(
+                    "SELECT 1 FROM mw_incidents WHERE workspace_id = ? AND id = ?",
+                    (workspace_id, str(incident_id)),
+                ).fetchone()
+                is not None
+            )
+
+    def run_for_key(
+        self, workspace_id: str, incident_id: UUID, key: UUID
+    ) -> RunRecord | None:
+        with self._lock:
+            row = self._db.execute(
+                "SELECT r.document FROM mw_start_keys k JOIN mw_runs r ON r.workspace_id = k.workspace_id AND r.id = k.run_id WHERE k.workspace_id = ? AND k.incident_id = ? AND k.idempotency_key = ?",
+                (workspace_id, str(incident_id), str(key)),
+            ).fetchone()
+            return decode_run(row[0]) if row else None
 
     def create_run_atomic(
         self,
@@ -340,14 +394,14 @@ class SqliteWorkspaceStore:
             self._begin_immediate()
             try:
                 exists = self._db.execute(
-                    "SELECT 1 FROM incidents WHERE workspace_id = ? AND id = ?",
+                    "SELECT 1 FROM mw_incidents WHERE workspace_id = ? AND id = ?",
                     (workspace_id, str(incident_id)),
                 ).fetchone()
                 if exists is None:
                     raise StoreNotFoundError("incident not found")
                 prior = self._db.execute(
-                    "SELECT r.document FROM start_keys k "
-                    "JOIN runs r ON r.workspace_id = k.workspace_id AND r.id = k.run_id "
+                    "SELECT r.document FROM mw_start_keys k "
+                    "JOIN mw_runs r ON r.workspace_id = k.workspace_id AND r.id = k.run_id "
                     "WHERE k.workspace_id = ? AND k.incident_id = ? AND k.idempotency_key = ?",
                     (workspace_id, str(incident_id), str(idempotency_key)),
                 ).fetchone()
@@ -355,8 +409,8 @@ class SqliteWorkspaceStore:
                     self._db.execute("COMMIT")
                     return False, decode_run(prior[0])
                 active = self._db.execute(
-                    "SELECT r.state FROM active_runs a "
-                    "JOIN runs r ON r.workspace_id = a.workspace_id AND r.id = a.run_id "
+                    "SELECT r.state FROM mw_active_runs a "
+                    "JOIN mw_runs r ON r.workspace_id = a.workspace_id AND r.id = a.run_id "
                     "WHERE a.workspace_id = ? AND a.incident_id = ?",
                     (workspace_id, str(incident_id)),
                 ).fetchone()
@@ -365,17 +419,17 @@ class SqliteWorkspaceStore:
                         "an investigation for this incident is awaiting review"
                     )
                 self._db.execute(
-                    "INSERT INTO runs (workspace_id, id, incident_id, version, state, document) "
+                    "INSERT INTO mw_runs (workspace_id, id, incident_id, version, state, document) "
                     "VALUES (?, ?, ?, 1, ?, ?)",
                     (workspace_id, str(run_id), str(incident_id), state, document),
                 )
                 self._db.execute(
-                    "INSERT INTO start_keys (workspace_id, incident_id, idempotency_key, run_id) "
+                    "INSERT INTO mw_start_keys (workspace_id, incident_id, idempotency_key, run_id) "
                     "VALUES (?, ?, ?, ?)",
                     (workspace_id, str(incident_id), str(idempotency_key), str(run_id)),
                 )
                 self._db.execute(
-                    "INSERT INTO active_runs (workspace_id, incident_id, run_id) "
+                    "INSERT INTO mw_active_runs (workspace_id, incident_id, run_id) "
                     "VALUES (?, ?, ?) "
                     "ON CONFLICT(workspace_id, incident_id) DO UPDATE SET run_id = excluded.run_id",
                     (workspace_id, str(incident_id), str(run_id)),
@@ -390,7 +444,7 @@ class SqliteWorkspaceStore:
     def get_run(self, workspace_id: str, run_id: UUID) -> tuple[int, RunRecord] | None:
         with self._lock:
             row = self._db.execute(
-                "SELECT version, document FROM runs WHERE workspace_id = ? AND id = ?",
+                "SELECT version, document FROM mw_runs WHERE workspace_id = ? AND id = ?",
                 (workspace_id, str(run_id)),
             ).fetchone()
             return (int(row[0]), decode_run(row[1])) if row else None
@@ -400,7 +454,7 @@ class SqliteWorkspaceStore:
     ) -> list[RunRecord]:
         with self._lock:
             rows = self._db.execute(
-                "SELECT document FROM runs WHERE workspace_id = ? AND incident_id = ? "
+                "SELECT document FROM mw_runs WHERE workspace_id = ? AND incident_id = ? "
                 "ORDER BY rowid DESC LIMIT ?",
                 (workspace_id, str(incident_id), limit),
             ).fetchall()
@@ -418,7 +472,7 @@ class SqliteWorkspaceStore:
             self._begin_immediate()
             try:
                 cursor = self._db.execute(
-                    "UPDATE runs SET version = version + 1, state = ?, document = ? "
+                    "UPDATE mw_runs SET version = version + 1, state = ?, document = ? "
                     "WHERE workspace_id = ? AND id = ? AND version = ?",
                     (new_state, document, workspace_id, str(run_id), expected_version),
                 )
@@ -458,7 +512,7 @@ class WorkspaceAuthenticator:
         data = json.loads(raw)
         if not isinstance(data, dict):
             raise TypeError(f"{env_var} must be a JSON object")
-        return cls({str(k): str(v) for k, v in data.items()})
+        return cls(data)
 
     def authenticate(self, authorization: str | None) -> str:
         parts = (authorization or "").split()
@@ -596,29 +650,39 @@ def create_scoped_app(
         body = await request.body()
         if len(body) > MAX_BUNDLE_BYTES:
             raise HTTPException(413, "request exceeds the size limit")
-        try:
-            BundleAdapter.from_json(body)
-            safe_bundle = _sanitized_bundle(body, store)
-            adapter = BundleAdapter.from_json(safe_bundle)
-        except BundleError as exc:
-            raise HTTPException(422, str(exc)) from None
-        incident = adapter.project_incident(redact)
-        digest = _canonical_digest(body, store)
-        created, stored_digest, _, stored_json = store.put_incident(
-            workspace_id, incident.id, digest, safe_bundle, incident.model_dump_json()
-        )
-        if not created:
-            if stored_digest != digest:
-                raise HTTPException(409, "bundle id was reused with different contents")
-            response.status_code = 200
-        return Incident.model_validate_json(stored_json)
+
+        def ingest() -> Incident:
+            try:
+                BundleAdapter.from_json(body)
+                safe_bundle = _sanitized_bundle(body, store)
+                adapter = BundleAdapter.from_json(safe_bundle)
+            except BundleError as exc:
+                raise HTTPException(422, str(exc)) from None
+            incident = adapter.project_incident(redact)
+            digest = _canonical_digest(body, store)
+            created, stored_digest, _, stored_json = store.put_incident(
+                workspace_id,
+                incident.id,
+                digest,
+                safe_bundle,
+                incident.model_dump_json(),
+            )
+            if not created:
+                if stored_digest != digest:
+                    raise HTTPException(
+                        409, "bundle id was reused with different contents"
+                    )
+                response.status_code = 200
+            return Incident.model_validate_json(stored_json)
+
+        return await run_in_threadpool(ingest)
 
     @app.get("/incidents", response_model=list[Incident])
     def list_incidents(
         response: Response,
         workspace_id: str = Depends(require_workspace),
         limit: Annotated[int, Query(ge=1, le=200)] = 100,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Annotated[int, Query(ge=0, le=2**63 - 1)] = 0,
     ) -> list[Incident]:
         response.headers["Cache-Control"] = "no-store"
         return [
@@ -627,21 +691,17 @@ def create_scoped_app(
         ]
 
     @app.post("/incidents/{incident_id}/runs", status_code=202, response_model=Run)
-    async def start_run(
+    def start_run(
         incident_id: UUID,
-        request: Request,
+        body: StartRunRequest,
         response: Response,
         workspace_id: str = Depends(require_workspace),
     ) -> Run:
         response.headers["Cache-Control"] = "no-store"
-        # Strict validation rejects arbitrary endpoints, provider overrides and secrets.
-        raw = await request.body()
-        if len(raw) > 4096:
-            raise HTTPException(413, "run request exceeds size limit")
-        try:
-            body = StartRunRequest.model_validate_json(raw)
-        except ValidationError:
-            raise HTTPException(422, "invalid run request") from None
+        prior = store.run_for_key(workspace_id, incident_id, body.idempotency_key)
+        if prior is not None:
+            response.status_code = 200
+            return prior.run()
         stored = store.get_incident(workspace_id, incident_id)
         if stored is None:
             raise HTTPException(404, "incident not found")
@@ -675,7 +735,7 @@ def create_scoped_app(
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> list[Run]:
         response.headers["Cache-Control"] = "no-store"
-        if store.get_incident(workspace_id, incident_id) is None:
+        if not store.incident_exists(workspace_id, incident_id):
             raise HTTPException(404, "incident not found")
         return [
             record.run()
@@ -694,28 +754,73 @@ def create_scoped_app(
             raise HTTPException(404, "run not found")
         return found[1].run()
 
+    def result_for(record: RunRecord, revision: int | None) -> InvestigationResult:
+        result = record.result if revision is None else record.result_for(revision)
+        if result is None:
+            raise HTTPException(404, "revision not found")
+        return result
+
+    @app.get("/runs/{run_id}/trace", response_model=RunTrace)
+    def get_trace(
+        run_id: UUID,
+        workspace_id: str = Depends(require_workspace),
+        revision: Annotated[int | None, Query(ge=1)] = None,
+    ) -> RunTrace:
+        found = store.get_run(workspace_id, run_id)
+        if found is None:
+            raise HTTPException(404, "run not found")
+        record = found[1]
+        result = result_for(record, revision)
+        return (
+            result.trace.model_copy(update={"run": record.run()})
+            if result is record.result
+            else result.trace
+        )
+
+    @app.get("/runs/{run_id}/events", response_model=list[RunEvent])
+    def get_events(
+        run_id: UUID,
+        workspace_id: str = Depends(require_workspace),
+        after: Annotated[int, Query(ge=0)] = 0,
+    ) -> list[RunEvent]:
+        found = store.get_run(workspace_id, run_id)
+        if found is None:
+            raise HTTPException(404, "run not found")
+        record = found[1]
+        return [
+            event
+            for result in (*record.history, record.result)
+            for event in result.trace.events
+            if event.sequence > after
+        ]
+
     @app.get("/runs/{run_id}/package", response_model=ApprovalPackage)
     def get_package(
         run_id: UUID,
         response: Response,
         workspace_id: str = Depends(require_workspace),
+        revision: Annotated[int | None, Query(ge=1)] = None,
     ) -> ApprovalPackage:
         response.headers["Cache-Control"] = "no-store"
         found = store.get_run(workspace_id, run_id)
         if found is None:
             raise HTTPException(404, "run not found")
-        return found[1].result.package
+        return result_for(found[1], revision).package
 
-    @app.get("/runs/{run_id}/package.md", response_class=PlainTextResponse)
+    class MarkdownResponse(PlainTextResponse):
+        media_type = "text/markdown"
+
+    @app.get("/runs/{run_id}/package.md", response_class=MarkdownResponse)
     def get_package_md(
         run_id: UUID,
         workspace_id: str = Depends(require_workspace),
+        revision: Annotated[int | None, Query(ge=1)] = None,
     ) -> PlainTextResponse:
         found = store.get_run(workspace_id, run_id)
         if found is None:
             raise HTTPException(404, "run not found")
         return PlainTextResponse(
-            render_markdown(found[1].result.package),
+            render_markdown(result_for(found[1], revision).package),
             media_type="text/markdown",
             headers={"Cache-Control": "no-store"},
         )

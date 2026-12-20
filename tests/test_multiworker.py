@@ -214,3 +214,42 @@ def test_byok_settings_router_mounts_with_workspace_isolation(tmp_path: Path) ->
         assert vault.metadata("ws-alpha", Provider.GROQ).configured is True
     finally:
         store.close()
+
+
+def test_legacy_database_and_scoped_revision_endpoints(tmp_path):
+    from causivern_api.storage import Storage
+
+    path = tmp_path / "shared.sqlite3"
+    legacy = Storage(path)
+    legacy.close()
+    store = SqliteWorkspaceStore(path)
+    try:
+        client = TestClient(create_scoped_app(store, _auth()))
+        inc = client.post(
+            "/incidents", content=_bundle("scope-history"), headers=_HEAD_A
+        ).json()["id"]
+        run = client.post(
+            f"/incidents/{inc}/runs",
+            json={"idempotency_key": str(uuid4())},
+            headers=_HEAD_A,
+        ).json()["id"]
+        for endpoint in (
+            "trace",
+            "events",
+            "package?revision=1",
+            "package.md?revision=1",
+        ):
+            assert (
+                client.get(f"/runs/{run}/{endpoint}", headers=_HEAD_A).status_code
+                == 200
+            )
+            assert (
+                client.get(f"/runs/{run}/{endpoint}", headers=_HEAD_B).status_code
+                == 404
+            )
+        assert (
+            client.get(f"/runs/{run}/package?revision=2", headers=_HEAD_A).status_code
+            == 404
+        )
+    finally:
+        store.close()
