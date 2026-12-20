@@ -56,6 +56,7 @@ def test_run_feedback_searches_retrieves_evidence_and_respects_budget() -> None:
     assert outcome.queries == ("OOMKilled",)
     assert outcome.budget_exhausted is True
     assert len(outcome.tool_events) == 1
+    assert tools._calls == 1
     assert len(outcome.evidence) >= 1
     assert outcome.run_events[0].sequence == 11
     assert all(item.source == SourceKind.LOG for item in outcome.evidence)
@@ -76,4 +77,5 @@ def test_zero_budget_runs_no_tool_calls() -> None:
     )
     assert outcome.queries == ()
     assert outcome.tool_events == ()
+    assert tools._calls == 0
     assert outcome.budget_exhausted is True

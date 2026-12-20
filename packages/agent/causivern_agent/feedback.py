@@ -140,7 +140,6 @@ def run_feedback_searches(
     for offset, needle in enumerate(queries, start=1):
         outcome: ToolOutcome = tools.search(needle, limit=_RESULTS_PER_QUERY)
         executed.append(needle)
-        tool_events.append(outcome.event)
         ids = []
         if (
             len(outcome.evidence) >= _RESULTS_PER_QUERY
@@ -149,9 +148,13 @@ def run_feedback_searches(
             incomplete.append(needle)
         for item in outcome.evidence:
             canonical = evidence.setdefault((item.source, str(item.locator)), item)
-            ids.append(canonical.id)
+            if canonical.id == item.id:
+                ids.append(item.id)
             if item.id in outcome.flagged_record_ids:
                 flagged.add(canonical.id)
+        tool_events.append(
+            outcome.event.model_copy(update={"evidence_ids": tuple(ids)})
+        )
         run_events.append(
             RunEvent(
                 run_id=run_id,
