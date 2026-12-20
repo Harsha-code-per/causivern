@@ -12,6 +12,7 @@ every attempted usage record without falling back to paid models.
 
 from __future__ import annotations
 
+import math
 import os
 import stat
 import tempfile
@@ -64,6 +65,7 @@ class OrchestrationBudget:
     def __post_init__(self) -> None:
         if (
             self.max_tool_calls <= 0
+            or not math.isfinite(self.max_seconds)
             or self.max_seconds <= 0
             or self.max_model_calls <= 0
             or self.max_model_tokens <= 0
@@ -136,6 +138,9 @@ class FileCheckpointStore:
             self._dir.is_symlink() or not self._dir.is_dir()
         ):
             raise OrchestrationError("checkpoint directory must be symlink-free")
+        for ancestor in (self._dir.absolute(), *self._dir.absolute().parents):
+            if ancestor.is_symlink():
+                raise OrchestrationError("checkpoint directory must be symlink-free")
 
     def load(self, run_id: UUID, revision: int) -> WorkflowCheckpoint | None:
         with self._lock:
@@ -144,14 +149,21 @@ class FileCheckpointStore:
             if not path.exists() and not path.is_symlink():
                 return None
             st = os.lstat(path)
-            if not stat.S_ISREG(st.st_mode) or st.st_mode & 0o077:
+            if (
+                not stat.S_ISREG(st.st_mode)
+                or st.st_uid != os.getuid()
+                or st.st_mode & 0o077
+            ):
                 raise OrchestrationError("checkpoint file must be owner-only")
             try:
-                return WorkflowCheckpoint.model_validate_json(
+                ckpt = WorkflowCheckpoint.model_validate_json(
                     path.read_text(encoding="utf-8")
                 )
             except (OSError, ValidationError, ValueError):
                 raise OrchestrationError("checkpoint file is corrupt") from None
+            if ckpt.run_id != run_id or ckpt.revision != revision:
+                raise OrchestrationError("checkpoint identity mismatch")
+            return ckpt
 
     def save(self, checkpoint: WorkflowCheckpoint) -> None:
         with self._lock:
@@ -345,7 +357,7 @@ async def run_resumable_investigation(
     checkpoints: CheckpointStore | None = None,
     model_pool: ModelPool | None = None,
     task: TaskTier = "balanced",
-    data_kind: Literal["synthetic", "redacted"] = "synthetic",
+    data_kind: Literal["synthetic", "redacted"] = "redacted",
     allowed_sources: Iterable[SourceKind] = tuple(SourceKind),
     clock: Callable[[], datetime] = _utc_now,
     sequence_start: int = 0,
@@ -353,7 +365,9 @@ async def run_resumable_investigation(
     on_step_committed: Callable[[StepName, WorkflowCheckpoint], None] | None = None,
 ) -> tuple[InvestigationResult, WorkflowCheckpoint]:
     """Run or resume a bounded investigation with optional free ModelPool routing."""
-    store: CheckpointStore = checkpoints or MemoryCheckpointStore()
+    store: CheckpointStore = (
+        checkpoints if checkpoints is not None else MemoryCheckpointStore()
+    )
     existing = store.load(run_id, revision)
     started_at = clock()
     if existing is not None:
@@ -539,7 +553,7 @@ async def run_resumable_investigation(
                     sequence_start,
                     clock(),
                     "diagnosis",
-                    f"Model synthesis completed via {completion.usage.provider} {completion.usage.model}",
+                    f"Model synthesis ({completion.usage.provider} {completion.usage.model}): {model_summary}",
                     evidence_ids=verified_ids,
                 )
             except (PoolUnavailable, BudgetExceeded) as exc:

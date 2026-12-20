@@ -228,6 +228,10 @@ def test_model_pool_synthesis_drops_forged_evidence_ids_and_tracks_usage() -> No
         )
     )
     assert ckpt.stopped_reason is None
+    assert any(
+        event.kind == "diagnosis" and "OOM confirmed by exit 137." in event.summary
+        for event in result.trace.events
+    )
     assert str(forged_id) not in {str(i) for i in ckpt.model_cited_evidence_ids}
     assert seen_evidence_id[0] in {str(i) for i in ckpt.model_cited_evidence_ids}
     assert result.package.run.model_calls == 1
@@ -304,3 +308,31 @@ def test_file_checkpoint_store_permissions_restart_and_symlink_safety(
     link_dir.symlink_to(ckpt_dir)
     with pytest.raises(OrchestrationError, match="symlink-free"):
         FileCheckpointStore(link_dir).load(run_id, 1)
+
+    # Reject misplaced checkpoint whose embedded run_id doesn't match filename.
+    os.chmod(files[0], 0o600)
+    wrong_id = uuid4()
+    wrong_path = ckpt_dir / f"{wrong_id}.rev-1.json"
+    wrong_path.write_text(files[0].read_text(encoding="utf-8"), encoding="utf-8")
+    os.chmod(wrong_path, 0o600)
+    with pytest.raises(OrchestrationError, match="identity mismatch"):
+        FileCheckpointStore(ckpt_dir).load(wrong_id, 1)
+
+
+def test_non_finite_budget_and_default_redacted_data_kind_guard() -> None:
+    with pytest.raises(ValueError, match="positive"):
+        OrchestrationBudget(max_seconds=float("nan"))
+
+    # Default data_kind='redacted' blocks pools without external_redacted_data_approved.
+    pool = _pool(httpx.MockTransport(lambda _r: httpx.Response(200, json={})))
+    result, ckpt = asyncio.run(
+        run_resumable_investigation(
+            _adapter(),
+            redact,
+            run_id=uuid4(),
+            model_pool=pool,
+            task="fast",
+        )
+    )
+    assert ckpt.stopped_reason == "pool_unavailable"
+    assert result.package.completion == "partial"
