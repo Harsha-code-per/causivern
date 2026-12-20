@@ -267,9 +267,10 @@ def test_start_run_persists_resumable_checkpoints_when_configured(
         inc_id = client.post(
             "/incidents", content=_bundle("ckpt-inc"), headers=_HEAD_A
         ).json()["id"]
+        key = str(uuid4())
         run_res = client.post(
             f"/incidents/{inc_id}/runs",
-            json={"idempotency_key": str(uuid4())},
+            json={"idempotency_key": key},
             headers=_HEAD_A,
         )
         assert run_res.status_code == 202
@@ -282,6 +283,23 @@ def test_start_run_persists_resumable_checkpoints_when_configured(
             "model_synthesis",
             "finalize",
         )
+        replay = client.post(
+            f"/incidents/{inc_id}/runs", json={"idempotency_key": key}, headers=_HEAD_A
+        )
+        assert replay.status_code == 200
+        assert replay.json()["id"] == str(run_id)
+        review = client.post(
+            f"/runs/{run_id}/review",
+            json={
+                "revision": 1,
+                "idempotency_key": str(uuid4()),
+                "decision": "request_investigation",
+                "feedback": "Check execution evidence",
+            },
+            headers=_HEAD_A,
+        )
+        assert review.status_code == 201, review.text
+        assert checkpoints.load(run_id, 2) is not None
         trace = client.get(f"/runs/{run_id}/trace", headers=_HEAD_A)
         assert trace.status_code == 200
         assert trace.json()["run"]["model_calls"] == 0
