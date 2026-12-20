@@ -45,6 +45,43 @@ def test_label_isolation_check_catches_indirect_label_paths(tmp_path: Path) -> N
     assert len(issues) == 1
 
 
+def test_label_isolation_check_ignores_generated_build_directories(
+    tmp_path: Path,
+) -> None:
+    next_cache = tmp_path / "apps" / "web" / ".next" / "dev"
+    next_cache.mkdir(parents=True)
+    (next_cache / "generated.js").write_text(
+        'sourcemap = "evaluations/dataset/labels/held_out.json"\n', encoding="utf-8"
+    )
+    pycache = tmp_path / "packages" / "agent" / "__pycache__"
+    pycache.mkdir(parents=True)
+    (pycache / "cached.py").write_text(
+        'PATH = "evaluations/dataset/labels/held_out.json"\n', encoding="utf-8"
+    )
+    assert verify_submission._check_no_label_reads(tmp_path) == []
+
+
+def test_label_isolation_check_reports_unreadable_product_files(
+    tmp_path: Path, monkeypatch
+) -> None:
+    pkg = tmp_path / "packages" / "agent"
+    pkg.mkdir(parents=True)
+    unreadable = pkg / "secret.py"
+    unreadable.write_text("ok = True\n", encoding="utf-8")
+
+    original = Path.read_text
+
+    def deny(self: Path, *args, **kwargs):
+        if self == unreadable:
+            raise PermissionError("locked")
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", deny)
+    issues = verify_submission._check_no_label_reads(tmp_path)
+    assert len(issues) == 1
+    assert "could not be read" in issues[0]
+
+
 def test_preflight_refuses_a_foreign_checkout(tmp_path: Path) -> None:
     import pytest
 
@@ -58,3 +95,10 @@ def test_preflight_rejects_failed_gate(monkeypatch):
     metrics = SimpleNamespace(gates=lambda: {"root_cause": False})
     monkeypatch.setattr(verify_submission, "score", lambda *_: metrics)
     assert verify_submission.run_preflight()["ok"] is False
+
+
+def test_authored_build_directory_is_scanned(tmp_path):
+    path = tmp_path / "packages" / "agent" / "build"
+    path.mkdir(parents=True)
+    (path / "authored.py").write_text("held_out.json")
+    assert len(verify_submission._check_no_label_reads(tmp_path)) == 1
