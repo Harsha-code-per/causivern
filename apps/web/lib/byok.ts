@@ -23,10 +23,15 @@ export type SettingsLoadResult =
 export function isSameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
   if (!origin) return true;
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  const host = request.headers.get("host");
   if (!host) return false;
   try {
-    return new URL(origin).host === host;
+    const parsedOrigin = new URL(origin);
+    const expected = new URL(request.url);
+    return (
+      parsedOrigin.host === host &&
+      parsedOrigin.protocol === expected.protocol
+    );
   } catch {
     return false;
   }

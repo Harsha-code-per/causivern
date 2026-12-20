@@ -17,10 +17,13 @@ export async function POST(
     return noStoreJson({ detail: "live API is not configured" }, 503);
   }
 
+  const reqUrl = new URL(request.url);
+  const confirmed = reqUrl.searchParams.get("free_access_confirmed") === "true";
+
   try {
     const upstream = await apiFetch(
       config,
-      `/settings/providers/${encodeURIComponent(provider)}/discover`,
+      `/settings/providers/${encodeURIComponent(provider)}/discover?free_access_confirmed=${confirmed ? "true" : "false"}`,
       { method: "POST" },
       20_000,
     );

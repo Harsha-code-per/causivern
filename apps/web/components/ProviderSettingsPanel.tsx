@@ -64,13 +64,14 @@ function ProviderCard({
         setError(formatErrorDetail(data, `Key update failed (${res.status}).`));
         return;
       }
-      // Clear input immediately so no plaintext key lingers in component state.
-      setApiKey("");
+      setDiscovered(null);
       setNotice("Key encrypted and saved server-side. Plaintext is never returned.");
       router.refresh();
     } catch {
       setError("Network error while saving credential.");
     } finally {
+      // Always clear plaintext key input even if the request fails.
+      setApiKey("");
       setBusy(false);
     }
   }
@@ -96,6 +97,7 @@ function ProviderCard({
         return;
       }
       setEnvVar("");
+      setDiscovered(null);
       setNotice("Allowlisted environment reference bound server-side.");
       router.refresh();
     } catch {
@@ -138,7 +140,7 @@ function ProviderCard({
     setNotice(null);
     try {
       const res = await fetch(
-        `/api/settings/providers/${encodeURIComponent(item.provider)}/discover`,
+        `/api/settings/providers/${encodeURIComponent(item.provider)}/discover?free_access_confirmed=${item.free_access_confirmed ? "true" : "false"}`,
         { method: "POST" },
       );
       const data = (await res.json().catch(() => null)) as
@@ -307,7 +309,7 @@ function ProviderCard({
               <button
                 type="button"
                 className="btn btn-secondary"
-                disabled={busy || !item.credential.configured}
+                disabled={busy || !item.credential.configured || !item.free_access_confirmed}
                 onClick={handleDiscover}
               >
                 Discover models
