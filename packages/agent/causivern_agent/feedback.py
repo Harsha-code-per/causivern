@@ -131,7 +131,7 @@ def run_feedback_searches(
         return FeedbackSearchOutcome((), (), (), (), budget_exhausted=bool(all_queries))
     limit = min(max_queries, remaining_budget)
     queries = extract_feedback_queries(feedback, max_queries=limit)
-    evidence: dict[tuple[str, str], Evidence] = {}
+    evidence: dict[UUID, Evidence] = {}
     flagged: set[UUID] = set()
     incomplete: list[str] = []
     tool_events: list[ToolEvent] = []
@@ -148,11 +148,10 @@ def run_feedback_searches(
         ):
             incomplete.append(needle)
         for item in outcome.evidence:
-            canonical = evidence.setdefault((item.source, str(item.locator)), item)
-            # Cite the canonical record so repeated hits keep their provenance.
-            ids.append(canonical.id)
+            evidence[item.id] = item
+            ids.append(item.id)
             if item.id in outcome.flagged_record_ids:
-                flagged.add(canonical.id)
+                flagged.add(item.id)
         tool_events.append(
             outcome.event.model_copy(update={"evidence_ids": tuple(ids)})
         )

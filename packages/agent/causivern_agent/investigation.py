@@ -415,6 +415,10 @@ def investigate(
         and item.id not in flagged
         and item.locator not in context_locators
     )
+    # Preserve all per-search provenance while preventing repeated hits from weighting the diagnosis.
+    usable = tuple(
+        {(item.source, item.locator): item for item in reversed(usable)}.values()
+    )[::-1]
     known_ids = frozenset(item.id for item in all_items if item.id not in flagged)
     related, first_signal = group_signals(incident)
 
