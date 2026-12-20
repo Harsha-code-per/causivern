@@ -656,6 +656,11 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   // Desktop placement is set in CSS, so the visual order stays inbox, answer, evidence.
   return (
     <Shell mode={result.mode}>
+      {result.notice && (
+        <p role="status" className="review-notice">
+          {result.notice}
+        </p>
+      )}
       <SummaryStrip pkg={selected} run={selectedRun} mode={result.mode} />
       <div className="workspace">
         <main id="main" className="investigation" tabIndex={-1}>

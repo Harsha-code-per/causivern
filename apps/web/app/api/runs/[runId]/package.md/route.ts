@@ -33,26 +33,26 @@ export async function GET(
     query = `?revision=${revParam}`;
   }
 
-  let upstream: Response;
+  let markdown: string;
   try {
-    upstream = await apiFetch(
+    const upstream = await apiFetch(
       config,
       `/runs/${encodeURIComponent(runId)}/package.md${query}`,
       { headers: { Accept: "text/markdown" } },
     );
+    if (!upstream.ok) {
+      return NextResponse.json(
+        { detail: "Markdown report unavailable" },
+        { status: upstream.status, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    markdown = await upstream.text();
   } catch {
     return NextResponse.json(
       { detail: "could not reach the Causivern API" },
       { status: 502, headers: { "Cache-Control": "no-store" } },
     );
   }
-  if (!upstream.ok) {
-    return NextResponse.json(
-      { detail: "Markdown report unavailable" },
-      { status: upstream.status, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-  const markdown = await upstream.text();
   return new Response(markdown, {
     status: 200,
     headers: {

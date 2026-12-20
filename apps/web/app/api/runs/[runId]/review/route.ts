@@ -17,10 +17,68 @@ function noStoreJson(body: unknown, status: number): NextResponse {
   });
 }
 
+async function readBoundedText(
+  request: Request,
+  limitBytes: number,
+): Promise<{ ok: true; text: string } | { ok: false; status: number; detail: string }> {
+  const declared = request.headers.get("content-length");
+  if (declared !== null) {
+    if (!/^[0-9]+$/.test(declared)) {
+      return { ok: false, status: 400, detail: "invalid content-length" };
+    }
+    if (Number(declared) > limitBytes) {
+      return { ok: false, status: 413, detail: "review request exceeds size limit" };
+    }
+  }
+  const stream = request.body;
+  if (!stream) {
+    return { ok: true, text: "" };
+  }
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limitBytes) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false, status: 413, detail: "review request exceeds size limit" };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false, status: 400, detail: "could not read request body" };
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder("utf-8").decode(merged) };
+}
+
+function isSameOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (!host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(
   request: Request,
   context: { params: Promise<{ runId: string }> },
 ): Promise<NextResponse> {
+  if (!isSameOrigin(request)) {
+    return noStoreJson({ detail: "cross-origin review request denied" }, 403);
+  }
   const { runId } = await context.params;
   if (!isUuid(runId)) {
     return noStoreJson({ detail: "invalid run identifier" }, 400);
@@ -33,19 +91,14 @@ export async function POST(
     );
   }
 
-  let rawBody: string;
-  try {
-    rawBody = await request.text();
-  } catch {
-    return noStoreJson({ detail: "could not read request body" }, 400);
-  }
-  if (Buffer.byteLength(rawBody, "utf8") > MAX_BODY_BYTES) {
-    return noStoreJson({ detail: "review request exceeds size limit" }, 413);
+  const read = await readBoundedText(request, MAX_BODY_BYTES);
+  if (!read.ok) {
+    return noStoreJson({ detail: read.detail }, read.status);
   }
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(rawBody);
+    parsed = JSON.parse(read.text);
   } catch {
     return noStoreJson({ detail: "invalid JSON body" }, 400);
   }
@@ -82,9 +135,11 @@ export async function POST(
   const trimmedFeedback =
     typeof feedback === "string" && feedback.trim().length > 0 ? feedback.trim() : null;
 
-  let upstream: Response;
+  let status: number;
+  let ok: boolean;
+  let text: string;
   try {
-    upstream = await apiFetch(
+    const upstream = await apiFetch(
       config,
       `/runs/${encodeURIComponent(runId)}/review`,
       {
@@ -99,17 +154,19 @@ export async function POST(
       },
       10_000,
     );
+    status = upstream.status;
+    ok = upstream.ok;
+    text = await upstream.text();
   } catch {
     return noStoreJson({ detail: "could not reach the Causivern API" }, 502);
   }
 
-  const text = await upstream.text();
   try {
-    return noStoreJson(JSON.parse(text), upstream.status);
+    return noStoreJson(JSON.parse(text), status);
   } catch {
     return noStoreJson(
-      { detail: upstream.ok ? "unexpected API response" : "review request rejected" },
-      upstream.ok ? 502 : upstream.status,
+      { detail: ok ? "unexpected API response" : "review request rejected" },
+      ok ? 502 : status,
     );
   }
 }

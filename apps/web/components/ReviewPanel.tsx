@@ -54,7 +54,7 @@ export function ReviewPanel({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [attemptKey, setAttemptKey] = useState<string | null>(null);
 
-  const eligibility = reviewEligibility(mode, state, completion);
+  const eligibility = reviewEligibility(mode, state, completion, revision);
   const anyAction =
     eligibility.canApprove || eligibility.canReject || eligibility.canRequestMore;
 

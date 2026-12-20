@@ -233,6 +233,11 @@ class Storage:
     def all_runs(self) -> list[RunRecord]:
         return [decode_run(row[0]) for row in self._read("SELECT document FROM runs")]
 
+    def incident_exists(self, incident_id: UUID) -> bool:
+        return bool(
+            self._read("SELECT 1 FROM incidents WHERE id = ?", (str(incident_id),))
+        )
+
     def list_incidents(self, *, limit: int = 100, offset: int = 0) -> list[str]:
         rows = self._read(
             "SELECT incident FROM incidents ORDER BY rowid DESC LIMIT ? OFFSET ?",

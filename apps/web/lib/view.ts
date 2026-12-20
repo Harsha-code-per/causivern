@@ -100,11 +100,14 @@ export type ReviewEligibility = {
   reason: string | null;
 };
 
+export const MAX_REVISIONS = 3;
+
 /** Compute honest review control states matching backend ReviewStore rules. */
 export function reviewEligibility(
   mode: "live" | "fixture",
   state: RunState,
   completion: Completion,
+  revision = 1,
 ): ReviewEligibility {
   if (mode === "fixture") {
     return {
@@ -124,13 +127,23 @@ export function reviewEligibility(
     };
   }
   const canApprove = completion === "complete" || completion === "false_alarm";
+  const canRequestMore = revision < MAX_REVISIONS;
+  const reasons: string[] = [];
+  if (!canApprove) {
+    reasons.push(
+      "Approval is disabled because evidence is incomplete. Reject or request more investigation instead.",
+    );
+  }
+  if (!canRequestMore) {
+    reasons.push(
+      `Maximum revision limit (${MAX_REVISIONS}) reached; approve or reject this run.`,
+    );
+  }
   return {
     canApprove,
     canReject: true,
-    canRequestMore: true,
-    reason: canApprove
-      ? null
-      : "Approval is disabled because evidence is incomplete. Reject or request more investigation instead.",
+    canRequestMore,
+    reason: reasons.length > 0 ? reasons.join(" ") : null,
   };
 }
 

@@ -120,6 +120,12 @@ test("reviewEligibility enforces fixture read-only, terminal state and partial g
   assert.equal(approved.canApprove, false);
   assert.equal(approved.canReject, false);
   assert.equal(approved.canRequestMore, false);
+
+  const maxRev = reviewEligibility("live", "awaiting_review", "complete", 3);
+  assert.equal(maxRev.canApprove, true);
+  assert.equal(maxRev.canReject, true);
+  assert.equal(maxRev.canRequestMore, false);
+  assert.ok(maxRev.reason?.includes("Maximum revision limit"));
 });
 
 test("failureClassLabel formats snake_case cleanly", () => {

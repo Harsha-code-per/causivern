@@ -15,8 +15,9 @@ export type WorkspaceResult =
       mode: WorkspaceMode;
       packages: ApprovalPackage[];
       latestRuns: Record<string, Run>;
+      notice?: string;
     }
-  | { status: "empty"; mode: WorkspaceMode }
+  | { status: "empty"; mode: WorkspaceMode; message?: string }
   | { status: "error"; mode: WorkspaceMode; message: string };
 
 export async function loadWorkspace(view: string | undefined): Promise<WorkspaceResult> {
@@ -36,13 +37,31 @@ export async function loadWorkspace(view: string | undefined): Promise<Workspace
     try {
       const snapshot = await fetchLiveWorkspace(config);
       if (snapshot.packages.length === 0) {
-        return { status: "empty", mode: "live" };
+        if (snapshot.totalIncidents === 0) {
+          return { status: "empty", mode: "live" };
+        }
+        return {
+          status: "error",
+          mode: "live",
+          message:
+            snapshot.skippedCount > 0
+              ? `${snapshot.totalIncidents} incident(s) exist, but none could be loaded right now.`
+              : `${snapshot.totalIncidents} incident(s) exist, but none have started an investigation run yet.`,
+        };
+      }
+      const notes: string[] = [];
+      if (snapshot.skippedCount > 0) {
+        notes.push(`${snapshot.skippedCount} incident(s) could not be loaded.`);
+      }
+      if (snapshot.unstartedCount > 0) {
+        notes.push(`${snapshot.unstartedCount} incident(s) have no run yet.`);
       }
       return {
         status: "ready",
         mode: "live",
         packages: snapshot.packages,
         latestRuns: snapshot.latestRuns,
+        notice: notes.length > 0 ? notes.join(" ") : undefined,
       };
     } catch {
       return {

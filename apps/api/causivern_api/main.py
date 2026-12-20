@@ -362,12 +362,15 @@ def start_run(
     return record.run()
 
 
+_SQLITE_MAX_INT = 9_223_372_036_854_775_807
+
+
 @app.get("/incidents", response_model=list[Incident])
 def list_incidents(
     response: Response,
     _: Auth,
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=_SQLITE_MAX_INT)] = 0,
 ) -> list[Incident]:
     response.headers["Cache-Control"] = "no-store"
     svc = _svc()
@@ -386,7 +389,9 @@ def list_incident_runs(
 ) -> list[Run]:
     response.headers["Cache-Control"] = "no-store"
     svc = _svc()
-    if _incident(svc, incident_id) is None:
+    if incident_id not in svc.incidents and not svc.storage.incident_exists(
+        incident_id
+    ):
         raise HTTPException(404, "incident not found")
     return [
         record.run()

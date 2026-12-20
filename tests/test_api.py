@@ -613,6 +613,10 @@ def test_list_incidents_and_runs_require_auth_and_paginate(client: TestClient) -
     assert [row["id"] for row in second.json()] == [inc_a]
 
     assert client.get("/incidents?limit=201", headers=AUTH).status_code == 422
+    assert (
+        client.get("/incidents?offset=9223372036854775808", headers=AUTH).status_code
+        == 422
+    )
 
     run_id = _start(client, inc_a).json()["id"]
     runs = client.get(f"/incidents/{inc_a}/runs", headers=AUTH)
