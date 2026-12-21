@@ -3,14 +3,17 @@
 Usage:
     CAUSIVERN_E2E_LIVE=1 uv run python scripts/verify_fullstack.py
 
-Starts uvicorn (scoped multiworker factory + temp SQLite DB + temp vault + checkpoints)
-and Next.js production server (`apps/web`) on free loopback ports, exercises:
-  1. API /health & unauthenticated 401 enforcement
-  2. Incident ingestion + run start + package + trace + events + Markdown export
-  3. Authenticated live SSR HTML at `/` and `/settings` with zero token leakage
-  4. Live Next.js proxy review POST (request_investigation with feedback -> approve)
-  5. Stale revision 409 & Markdown attachment header check
-Stops both subprocesses cleanly on exit and deletes temporary state.
+Builds `apps/web` if `.next/BUILD_ID` is absent, starts multi-worker uvicorn
+(scoped multiworker factory + temp SQLite DB + temp vault + checkpoints) and
+the Next.js production server (`apps/web`) on free loopback ports, exercises:
+  1. API /health (200) & unauthenticated 401 enforcement
+  2. Incident ingestion + run start + checkpoint persistence + Markdown export
+  3. Unauthenticated 401 on `/` and `/settings`; authenticated live SSR data
+     with zero leakage of API token, vault key, or web Basic Auth password
+  4. Cross-origin CSRF 403; live Next.js proxy review POST
+     (request_investigation with feedback -> stale 409 -> approve)
+  5. Revision 2 trace check for feedback-guided read-only search
+Stops both process groups cleanly on exit and deletes temporary state.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ import json
 import os
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -31,33 +35,101 @@ from uuid import uuid4
 import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
+WEB_DIR = ROOT / "apps" / "web"
 SAMPLE_BUNDLE = ROOT / "evaluations" / "dataset" / "scenarios" / "pipeline-oom.json"
 
 
-def _free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
+def _check(condition: bool, message: str) -> None:
+    """Explicit runtime assertion that is never stripped by `python -O`."""
+    if not condition:
+        raise RuntimeError(message)
+
+
+def _free_port(*, exclude: set[int] | None = None) -> int:
+    blocked = exclude or set()
+    for _ in range(16):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = int(sock.getsockname()[1])
+        if port not in blocked:
+            return port
+    raise RuntimeError("Could not allocate a distinct loopback port")
+
+
+def _tail(path: Path, max_chars: int = 2000) -> str:
+    if not path.exists():
+        return "(no log output)"
+    text = path.read_text(encoding="utf-8", errors="replace").strip()
+    return text[-max_chars:] if text else "(empty log)"
 
 
 def _wait_ready(
-    url: str, *, timeout_s: float = 20.0, headers: dict[str, str] | None = None
+    client: httpx.Client,
+    url: str,
+    *,
+    proc: subprocess.Popen[bytes],
+    log_path: Path,
+    expected_statuses: set[int],
+    timeout_s: float = 25.0,
 ) -> None:
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            raise RuntimeError(
+                f"Service exited early (code {proc.returncode}) for {url}:\n{_tail(log_path)}"
+            )
         try:
-            res = httpx.get(url, headers=headers or {}, timeout=2.0)
-            if res.status_code < 500:
+            res = client.get(url, timeout=2.0)
+            if res.status_code in expected_statuses:
                 return
         except httpx.HTTPError:
             pass
         time.sleep(0.25)
-    raise TimeoutError(f"Service did not become ready: {url}")
+    raise TimeoutError(f"Service did not become ready: {url}\n{_tail(log_path)}")
+
+
+def _stop_group(proc: subprocess.Popen[bytes] | None) -> None:
+    if proc is None:
+        return
+    try:
+        pgid = os.getpgid(proc.pid)
+    except ProcessLookupError:
+        return
+    try:
+        if proc.poll() is None:
+            os.killpg(pgid, signal.SIGTERM)
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait(timeout=5)
+    except ProcessLookupError:
+        pass
+
+
+def _ensure_web_build(pnpm_bin: str) -> None:
+    if (WEB_DIR / ".next" / "BUILD_ID").exists():
+        return
+    # Static executable & argument list (no shell interpolation).
+    result = subprocess.run(
+        [pnpm_bin, "--filter", "@causivern/web", "build"],
+        cwd=str(ROOT),
+        env={**os.environ, "NEXT_TELEMETRY_DISABLED": "1"},
+        check=False,
+    )
+    _check(result.returncode == 0, "Failed to build @causivern/web production bundle")
 
 
 def _verify() -> dict[str, object]:
+    pnpm_bin = shutil.which("pnpm")
+    if pnpm_bin is None:
+        raise RuntimeError("pnpm executable not found on PATH")
+    _ensure_web_build(pnpm_bin)
+
     api_port = _free_port()
-    web_port = _free_port()
+    web_port = _free_port(exclude={api_port})
     api_url = f"http://127.0.0.1:{api_port}"
     web_url = f"http://127.0.0.1:{web_port}"
     token = secrets.token_urlsafe(32)
@@ -66,195 +138,286 @@ def _verify() -> dict[str, object]:
     api_headers = {"Authorization": f"Bearer {token}"}
 
     tmp = Path(tempfile.mkdtemp(prefix="causivern-e2e-"))
+    api_log = tmp / "api.log"
+    web_log = tmp / "web.log"
     api_proc: subprocess.Popen[bytes] | None = None
     web_proc: subprocess.Popen[bytes] | None = None
+
     try:
-        api_env = {
-            **os.environ,
-            "CAUSIVERN_WORKSPACE_TOKENS": json.dumps({"demo-ws": token}),
-            "CAUSIVERN_DB_PATH": str(tmp / "mw.sqlite3"),
-            "CAUSIVERN_QUOTA_DB_PATH": str(tmp / "quotas.sqlite3"),
-            "CAUSIVERN_VAULT_KEY": vault_key,
-            "CAUSIVERN_VAULT_PATH": str(tmp / "vault.json"),
-            "CAUSIVERN_CHECKPOINT_DIR": str(tmp / "ckpts"),
-        }
-        api_proc = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "uvicorn",
-                "causivern_api.multiworker:create_scoped_app_from_env",
-                "--factory",
-                "--app-dir",
-                "apps/api",
-                "--host",
-                "127.0.0.1",
-                "--port",
-                str(api_port),
-            ],
-            cwd=str(ROOT),
-            env=api_env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+        api_env = dict(os.environ)
+        # Strip inherited policy/principal overrides that could block clean startup.
+        for key in ("CAUSIVERN_POOL_POLICY_FILE", "CAUSIVERN_PRINCIPALS"):
+            api_env.pop(key, None)
+        api_env.update(
+            {
+                "CAUSIVERN_WORKSPACE_TOKENS": json.dumps({"demo-ws": token}),
+                "CAUSIVERN_DB_PATH": str(tmp / "mw.sqlite3"),
+                "CAUSIVERN_QUOTA_DB_PATH": str(tmp / "quotas.sqlite3"),
+                "CAUSIVERN_VAULT_KEY": vault_key,
+                "CAUSIVERN_VAULT_PATH": str(tmp / "vault.json"),
+                "CAUSIVERN_CHECKPOINT_DIR": str(tmp / "ckpts"),
+            }
         )
-        _wait_ready(f"{api_url}/health")
+        with api_log.open("wb") as api_fh:
+            # All arguments are internal constants or generated loopback ports; shell=False.
+            api_proc = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "uvicorn",
+                    "causivern_api.multiworker:create_scoped_app_from_env",
+                    "--factory",
+                    "--app-dir",
+                    "apps/api",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    str(api_port),
+                    "--workers",
+                    "2",
+                ],
+                cwd=str(ROOT),
+                env=api_env,
+                stdout=api_fh,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
 
-        # 1. API auth + ingestion + run
-        assert httpx.get(f"{api_url}/incidents", timeout=5.0).status_code == 401
-        inc = httpx.post(
-            f"{api_url}/incidents",
-            content=SAMPLE_BUNDLE.read_bytes(),
-            headers=api_headers,
-            timeout=10.0,
-        )
-        assert inc.status_code == 201, inc.text
-        inc_id = inc.json()["id"]
-        run = httpx.post(
-            f"{api_url}/incidents/{inc_id}/runs",
-            json={"idempotency_key": str(uuid4())},
-            headers=api_headers,
-            timeout=10.0,
-        )
-        assert run.status_code == 202, run.text
-        run_id = run.json()["id"]
-        assert list((tmp / "ckpts").glob("*.json"))
+        with httpx.Client(trust_env=False) as client:
+            _wait_ready(
+                client,
+                f"{api_url}/health",
+                proc=api_proc,
+                log_path=api_log,
+                expected_statuses={200},
+            )
+            health = client.get(f"{api_url}/health", timeout=5.0)
+            _check(
+                health.status_code == 200, f"API /health returned {health.status_code}"
+            )
+            _check(
+                health.json().get("status") == "ok",
+                f"Unexpected /health payload: {health.text}",
+            )
 
-        # 2. Start production Next.js server against the live API
-        web_env = {
-            **os.environ,
-            "CAUSIVERN_API_URL": api_url,
-            "CAUSIVERN_API_TOKEN": token,
-            "CAUSIVERN_WEB_ACCESS_TOKEN": web_pass,
-            "CAUSIVERN_WEB_ORIGIN": web_url,
-            "NEXT_TELEMETRY_DISABLED": "1",
-        }
-        web_proc = subprocess.Popen(
-            [
-                "pnpm",
-                "--filter",
-                "@causivern/web",
-                "exec",
-                "next",
-                "start",
-                "--hostname",
-                "127.0.0.1",
-                "--port",
-                str(web_port),
-            ],
-            cwd=str(ROOT),
-            env=web_env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        _wait_ready(f"{web_url}/")
+            # 1. API auth + ingestion + run
+            _check(
+                client.get(f"{api_url}/incidents", timeout=5.0).status_code == 401,
+                "Unauthenticated /incidents did not return 401",
+            )
+            inc = client.post(
+                f"{api_url}/incidents",
+                content=SAMPLE_BUNDLE.read_bytes(),
+                headers=api_headers,
+                timeout=10.0,
+            )
+            _check(inc.status_code == 201, f"Incident ingest failed: {inc.text}")
+            inc_id = str(inc.json()["id"])
 
-        # 3. Unauthenticated web access fails closed; authenticated renders live data
-        assert httpx.get(f"{web_url}/", timeout=5.0).status_code == 401
-        web_auth = ("reviewer", web_pass)
-        home = httpx.get(f"{web_url}/", auth=web_auth, timeout=10.0)
-        assert home.status_code == 200
-        assert "Live API" in home.text
-        assert token not in home.text
-        assert vault_key not in home.text
+            run = client.post(
+                f"{api_url}/incidents/{inc_id}/runs",
+                json={"idempotency_key": str(uuid4())},
+                headers=api_headers,
+                timeout=10.0,
+            )
+            _check(run.status_code == 202, f"Run start failed: {run.text}")
+            run_id = str(run.json()["id"])
+            _check(
+                bool(list((tmp / "ckpts").glob("*.json"))),
+                "Expected checkpoint files after run start",
+            )
 
-        settings = httpx.get(f"{web_url}/settings", auth=web_auth, timeout=10.0)
-        assert settings.status_code == 200
-        assert "Model providers" in settings.text
-        assert token not in settings.text
-        assert vault_key not in settings.text
+            # 2. Start production Next.js server against the live multi-worker API
+            web_env = {
+                **os.environ,
+                "CAUSIVERN_API_URL": api_url,
+                "CAUSIVERN_API_TOKEN": token,
+                "CAUSIVERN_WEB_ACCESS_TOKEN": web_pass,
+                "CAUSIVERN_WEB_ORIGIN": web_url,
+                "NEXT_TELEMETRY_DISABLED": "1",
+            }
+            with web_log.open("wb") as web_fh:
+                # Static executable & argument list (no shell interpolation).
+                web_proc = subprocess.Popen(
+                    [
+                        pnpm_bin,
+                        "--filter",
+                        "@causivern/web",
+                        "exec",
+                        "next",
+                        "start",
+                        "--hostname",
+                        "127.0.0.1",
+                        "--port",
+                        str(web_port),
+                    ],
+                    cwd=str(ROOT),
+                    env=web_env,
+                    stdout=web_fh,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=True,
+                )
+            _wait_ready(
+                client,
+                f"{web_url}/",
+                proc=web_proc,
+                log_path=web_log,
+                expected_statuses={401},
+            )
 
-        # 4. Markdown export through web proxy
-        md = httpx.get(
-            f"{web_url}/api/runs/{run_id}/package.md?revision=1",
-            auth=web_auth,
-            timeout=10.0,
-        )
-        assert md.status_code == 200
-        assert md.headers.get("x-content-type-options") == "nosniff"
-        assert f"# Approval package for run {run_id}" in md.text
+            # 3. Unauthenticated web access fails closed; authenticated renders live data
+            _check(
+                client.get(f"{web_url}/", timeout=5.0).status_code == 401,
+                "Unauthenticated / did not return 401",
+            )
+            _check(
+                client.get(f"{web_url}/settings", timeout=5.0).status_code == 401,
+                "Unauthenticated /settings did not return 401",
+            )
+            web_auth = ("reviewer", web_pass)
+            home = client.get(f"{web_url}/", auth=web_auth, timeout=10.0)
+            _check(
+                home.status_code == 200, f"Authenticated / returned {home.status_code}"
+            )
+            _check(
+                "Live API (read-only sources)" in home.text,
+                "Home SSR did not report live API mode",
+            )
+            _check(
+                inc_id in home.text or run_id in home.text,
+                "Home SSR did not render live incident/run data from the API",
+            )
+            for secret_name, secret_val in (
+                ("API token", token),
+                ("vault key", vault_key),
+                ("web password", web_pass),
+            ):
+                _check(secret_val not in home.text, f"Home SSR leaked {secret_name}")
 
-        # 5. Live feedback-guided rerun + stale 409 + approve through web proxy
-        # 5. Cross-origin CSRF blocked; live feedback-guided rerun + stale 409 + approve
-        csrf = httpx.post(
-            f"{web_url}/api/runs/{run_id}/review",
-            auth=web_auth,
-            headers={"Origin": "https://evil.example"},
-            json={
-                "revision": 1,
-                "idempotency_key": str(uuid4()),
-                "decision": "approve",
-            },
-            timeout=10.0,
-        )
-        assert csrf.status_code == 403
-        origin_headers = {"Origin": web_url}
-        r1 = httpx.post(
-            f"{web_url}/api/runs/{run_id}/review",
-            auth=web_auth,
-            headers=origin_headers,
-            json={
-                "revision": 1,
-                "idempotency_key": str(uuid4()),
-                "decision": "request_investigation",
-                "feedback": "Please check 'OOMKilled' logs",
-            },
-            timeout=10.0,
-        )
-        assert r1.status_code == 201, r1.text
+            settings = client.get(f"{web_url}/settings", auth=web_auth, timeout=10.0)
+            _check(
+                settings.status_code == 200,
+                f"Authenticated /settings returned {settings.status_code}",
+            )
+            _check(
+                "Live API (server-side vault)" in settings.text
+                and "Not configured" in settings.text,
+                "Settings SSR did not render live provider state from the API",
+            )
+            for secret_name, secret_val in (
+                ("API token", token),
+                ("vault key", vault_key),
+                ("web password", web_pass),
+            ):
+                _check(
+                    secret_val not in settings.text,
+                    f"Settings SSR leaked {secret_name}",
+                )
 
-        stale = httpx.post(
-            f"{web_url}/api/runs/{run_id}/review",
-            auth=web_auth,
-            headers=origin_headers,
-            json={
-                "revision": 1,
-                "idempotency_key": str(uuid4()),
-                "decision": "approve",
-            },
-            timeout=10.0,
-        )
-        assert stale.status_code == 409
+            # 4. Markdown export through web proxy
+            md = client.get(
+                f"{web_url}/api/runs/{run_id}/package.md?revision=1",
+                auth=web_auth,
+                timeout=10.0,
+            )
+            _check(md.status_code == 200, f"Markdown export returned {md.status_code}")
+            _check(
+                md.headers.get("x-content-type-options") == "nosniff",
+                "Markdown export missing X-Content-Type-Options: nosniff",
+            )
+            _check(
+                f"# Approval package for run {run_id}" in md.text,
+                "Markdown export missing expected package header",
+            )
 
-        r2 = httpx.post(
-            f"{web_url}/api/runs/{run_id}/review",
-            auth=web_auth,
-            headers=origin_headers,
-            json={
-                "revision": 2,
-                "idempotency_key": str(uuid4()),
-                "decision": "approve",
-            },
-            timeout=10.0,
-        )
-        assert r2.status_code == 201, r2.text
+            # 5. Cross-origin CSRF blocked; live feedback-guided rerun + stale 409 + approve
+            csrf = client.post(
+                f"{web_url}/api/runs/{run_id}/review",
+                auth=web_auth,
+                headers={"Origin": "https://evil.example"},
+                json={
+                    "revision": 1,
+                    "idempotency_key": str(uuid4()),
+                    "decision": "approve",
+                },
+                timeout=10.0,
+            )
+            _check(csrf.status_code == 403, f"CSRF test returned {csrf.status_code}")
+            origin_headers = {"Origin": web_url}
+            r1 = client.post(
+                f"{web_url}/api/runs/{run_id}/review",
+                auth=web_auth,
+                headers=origin_headers,
+                json={
+                    "revision": 1,
+                    "idempotency_key": str(uuid4()),
+                    "decision": "request_investigation",
+                    "feedback": "Please check 'OOMKilled' logs",
+                },
+                timeout=10.0,
+            )
+            _check(r1.status_code == 201, f"Review rerun failed: {r1.text}")
 
-        trace2 = httpx.get(
-            f"{api_url}/runs/{run_id}/trace?revision=2",
-            headers=api_headers,
-            timeout=10.0,
-        ).json()
-        assert any(
-            "Feedback-guided read-only search" in e["summary"] for e in trace2["events"]
-        )
+            stale = client.post(
+                f"{web_url}/api/runs/{run_id}/review",
+                auth=web_auth,
+                headers=origin_headers,
+                json={
+                    "revision": 1,
+                    "idempotency_key": str(uuid4()),
+                    "decision": "approve",
+                },
+                timeout=10.0,
+            )
+            _check(
+                stale.status_code == 409, f"Stale review returned {stale.status_code}"
+            )
 
-        return {
-            "ok": True,
-            "api_url": api_url,
-            "web_url": web_url,
-            "incident_id": inc_id,
-            "run_id": run_id,
-            "feedback_search_verified": True,
-            "stale_409_verified": True,
-            "secret_leak_check": "clean",
-        }
+            r2 = client.post(
+                f"{web_url}/api/runs/{run_id}/review",
+                auth=web_auth,
+                headers=origin_headers,
+                json={
+                    "revision": 2,
+                    "idempotency_key": str(uuid4()),
+                    "decision": "approve",
+                },
+                timeout=10.0,
+            )
+            _check(r2.status_code == 201, f"Approval failed: {r2.text}")
+
+            trace2_res = client.get(
+                f"{api_url}/runs/{run_id}/trace?revision=2",
+                headers=api_headers,
+                timeout=10.0,
+            )
+            _check(
+                trace2_res.status_code == 200,
+                f"Trace rev 2 returned {trace2_res.status_code}",
+            )
+            trace2 = trace2_res.json()
+            _check(
+                any(
+                    "Feedback-guided read-only search" in e["summary"]
+                    for e in trace2["events"]
+                ),
+                "Revision 2 trace missing feedback-guided read-only search event",
+            )
+
+            return {
+                "ok": True,
+                "api_url": api_url,
+                "web_url": web_url,
+                "workers": 2,
+                "incident_id": inc_id,
+                "run_id": run_id,
+                "feedback_search_verified": True,
+                "stale_409_verified": True,
+                "secret_leak_check": "clean",
+            }
     finally:
-        for proc in (web_proc, api_proc):
-            if proc is not None and proc.poll() is None:
-                proc.terminate()
-                try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
+        _stop_group(web_proc)
+        _stop_group(api_proc)
         shutil.rmtree(tmp, ignore_errors=True)
 
 

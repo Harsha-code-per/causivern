@@ -72,7 +72,7 @@ Run the opt-in local smoke verifier against a real `uvicorn` scoped multi-worker
 CAUSIVERN_E2E_LIVE=1 uv run python scripts/verify_fullstack.py
 ```
 
-The verifier automatically configures ephemeral `CAUSIVERN_WEB_ACCESS_TOKEN`, `CAUSIVERN_WEB_ORIGIN`, and SQLite/vault/checkpoint paths, and tears both servers down on exit.
+The verifier builds `@causivern/web` if `.next/BUILD_ID` is absent, runs 2 uvicorn workers, configures ephemeral `CAUSIVERN_WEB_ACCESS_TOKEN`, `CAUSIVERN_WEB_ORIGIN`, and SQLite/vault/checkpoint paths, and terminates both process groups on exit.
 
 Set CAUSIVERN_QUOTA_DB_PATH to a protected SQLite path shared by all API workers (defaults to causivern-quotas.sqlite3 alongside the run database). Keep the same per-account policy on all workers.
 
