@@ -18,6 +18,7 @@ import sqlite3
 import stat
 import tempfile
 import threading
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -56,6 +57,7 @@ from causivern_contracts.models import (
 )
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
+from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -514,27 +516,87 @@ class SqliteWorkspaceStore:
                 raise
 
 
-class WorkspaceAuthenticator:
-    """Constant-time bearer authenticator mapping tokens to workspace scopes."""
+@dataclass(frozen=True)
+class Principal:
+    """Authenticated caller identity with separate workspace scope and actor ID."""
 
-    def __init__(self, tokens_by_workspace: dict[str, str]) -> None:
-        if not tokens_by_workspace:
-            raise ValueError("at least one workspace token is required")
-        entries: list[tuple[bytes, str]] = []
-        for workspace_id, token in tokens_by_workspace.items():
-            if not _WORKSPACE_RE.fullmatch(workspace_id) or ".." in workspace_id:
-                raise ValueError("invalid workspace identifier")
-            if not isinstance(token, str) or len(token) < 12 or not token.isascii():
-                raise ValueError("workspace token must be at least 12 ASCII characters")
-            entries.append((token.encode("ascii"), workspace_id))
+    workspace_id: str
+    actor_id: str
+
+
+class WorkspaceAuthenticator:
+    """Constant-time bearer authenticator mapping tokens to workspace/actor identities."""
+
+    def __init__(
+        self,
+        tokens_by_workspace: dict[str, str] | None = None,
+        *,
+        principals: list[dict[str, str]] | None = None,
+    ) -> None:
+        entries: list[tuple[bytes, Principal]] = []
+        if principals is not None:
+            if not principals:
+                raise ValueError("at least one principal is required")
+            for item in principals:
+                if not isinstance(item, dict):
+                    raise TypeError("each principal must be an object")
+                ws = item.get("workspace_id", "")
+                actor = item.get("actor_id", "")
+                token = item.get("token", "")
+                if (
+                    not isinstance(ws, str)
+                    or not _WORKSPACE_RE.fullmatch(ws)
+                    or ".." in ws
+                ):
+                    raise ValueError("invalid workspace identifier")
+                if (
+                    not isinstance(actor, str)
+                    or not _WORKSPACE_RE.fullmatch(actor)
+                    or ".." in actor
+                    or redact(actor) != actor
+                ):
+                    raise ValueError("invalid actor identifier")
+                if not isinstance(token, str) or len(token) < 12 or not token.isascii():
+                    raise ValueError(
+                        "principal token must be at least 12 ASCII characters"
+                    )
+                entries.append((token.encode("ascii"), Principal(ws, actor)))
+        else:
+            if not tokens_by_workspace:
+                raise ValueError("at least one workspace token is required")
+            for workspace_id, token in tokens_by_workspace.items():
+                if not _WORKSPACE_RE.fullmatch(workspace_id) or ".." in workspace_id:
+                    raise ValueError("invalid workspace identifier")
+                if not isinstance(token, str) or len(token) < 12 or not token.isascii():
+                    raise ValueError(
+                        "workspace token must be at least 12 ASCII characters"
+                    )
+                entries.append(
+                    (token.encode("ascii"), Principal(workspace_id, workspace_id))
+                )
         if len({t for t, _ in entries}) != len(entries):
             raise ValueError("workspace tokens must be distinct")
         self._entries = tuple(entries)
 
     @classmethod
-    def from_env(
-        cls, env_var: str = "CAUSIVERN_WORKSPACE_TOKENS"
+    def from_principals(
+        cls, principals: list[dict[str, str]]
     ) -> WorkspaceAuthenticator:
+        return cls(principals=principals)
+
+    @classmethod
+    def from_env(
+        cls,
+        env_var: str = "CAUSIVERN_WORKSPACE_TOKENS",
+        *,
+        principals_env_var: str = "CAUSIVERN_PRINCIPALS",
+    ) -> WorkspaceAuthenticator:
+        raw_principals = os.environ.get(principals_env_var, "")
+        if raw_principals:
+            parsed = json.loads(raw_principals)
+            if not isinstance(parsed, list):
+                raise TypeError(f"{principals_env_var} must be a JSON array")
+            return cls(principals=parsed)
         raw = os.environ.get(env_var, "")
         if not raw:
             raise ValueError(f"{env_var} is not configured")
@@ -543,19 +605,22 @@ class WorkspaceAuthenticator:
             raise TypeError(f"{env_var} must be a JSON object")
         return cls(data)
 
-    def authenticate(self, authorization: str | None) -> str:
+    def authenticate_principal(self, authorization: str | None) -> Principal:
         parts = (authorization or "").split()
         if len(parts) != 2 or parts[0].lower() != "bearer":
             raise HTTPException(401, "missing or invalid token")
         candidate = parts[1].encode("utf-8")
-        matched: str | None = None
+        matched: Principal | None = None
         # Compare every entry without early return to avoid token timing leaks.
-        for token_bytes, workspace_id in self._entries:
+        for token_bytes, principal in self._entries:
             if hmac.compare_digest(candidate, token_bytes):
-                matched = workspace_id
+                matched = principal
         if matched is None:
             raise HTTPException(401, "missing or invalid token")
         return matched
+
+    def authenticate(self, authorization: str | None) -> str:
+        return self.authenticate_principal(authorization).workspace_id
 
 
 def _safe_id(value: str, store: StoreBackend) -> str:
@@ -901,72 +966,86 @@ def create_scoped_app(
         )
 
     @app.post("/runs/{run_id}/review", status_code=201, response_model=ReviewRecord)
-    def review_run(
+    async def review_run(
         run_id: UUID,
-        body: ReviewRequest,
+        request: Request,
         response: Response,
-        workspace_id: str = Depends(require_workspace),
+        authorization: Annotated[str | None, Header()] = None,
     ) -> ReviewRecord:
+        principal = authenticator.authenticate_principal(authorization)
+        workspace_id = principal.workspace_id
+        actor_id = principal.actor_id
         response.headers["Cache-Control"] = "no-store"
+        try:
+            payload = await request.json()
+            body = ReviewRequest.model_validate(payload)
+        except (ValueError, ValidationError):
+            raise HTTPException(422, "invalid request") from None
         if body.feedback is not None and redact(body.feedback) != body.feedback:
             raise HTTPException(422, "remove sensitive data from review feedback")
-        found = store.get_run(workspace_id, run_id)
-        if found is None:
-            raise HTTPException(404, "run not found")
-        version, current = found
 
-        def rerun(
-            revision: int, incident_id: UUID, sequence_start: int
-        ) -> InvestigationResult:
-            inc = store.get_incident(workspace_id, incident_id)
-            if inc is None:
-                raise ReviewError(404, "incident not found")
-            if checkpoints is not None:
-                result, _ = asyncio.run(
-                    run_resumable_investigation(
-                        BundleAdapter.from_json(inc[1]),
-                        redact,
-                        run_id=run_id,
-                        revision=revision,
-                        checkpoints=checkpoints,
-                        model_pool=byok_service.durable_pool_for(workspace_id)
-                        if byok_service
-                        else None,
-                        data_kind="redacted",
-                        clock=_now,
-                        sequence_start=sequence_start,
-                        feedback=body.feedback,
+        def _apply_review() -> ReviewRecord:
+            found = store.get_run(workspace_id, run_id)
+            if found is None:
+                raise HTTPException(404, "run not found")
+            version, current = found
+
+            def rerun(
+                revision: int, incident_id: UUID, sequence_start: int
+            ) -> InvestigationResult:
+                inc = store.get_incident(workspace_id, incident_id)
+                if inc is None:
+                    raise ReviewError(404, "incident not found")
+                if checkpoints is not None:
+                    result, _ = asyncio.run(
+                        run_resumable_investigation(
+                            BundleAdapter.from_json(inc[1]),
+                            redact,
+                            run_id=run_id,
+                            revision=revision,
+                            checkpoints=checkpoints,
+                            model_pool=byok_service.durable_pool_for(workspace_id)
+                            if byok_service
+                            else None,
+                            data_kind="redacted",
+                            clock=_now,
+                            sequence_start=sequence_start,
+                            feedback=body.feedback,
+                        )
                     )
+                    return result
+                return investigate(
+                    BundleAdapter.from_json(inc[1]),
+                    redact,
+                    run_id=run_id,
+                    revision=revision,
+                    clock=_now,
+                    sequence_start=sequence_start,
+                    feedback=body.feedback,
                 )
-                return result
-            return investigate(
-                BundleAdapter.from_json(inc[1]),
-                redact,
-                run_id=run_id,
-                revision=revision,
-                clock=_now,
-                sequence_start=sequence_start,
-                feedback=body.feedback,
-            )
 
-        staged = ReviewStore()
-        staged.add(decode_run(encode_run(current)))
-        try:
-            review = staged.decide(run_id, body, workspace_id, _now(), rerun)
-        except ReviewError as exc:
-            raise HTTPException(exc.status, exc.message) from None
-        updated = staged.get(run_id)
-        if not store.update_run_cas(
-            workspace_id, run_id, version, updated.state, encode_run(updated)
-        ):
-            # Another worker committed concurrently; preserve idempotency replay if exact.
-            latest = store.get_run(workspace_id, run_id)
-            if latest is not None and body.idempotency_key in latest[1].keys:
-                prior = latest[1].keys[body.idempotency_key]
-                if prior.request == body:
-                    return prior
-            raise HTTPException(409, "run was updated concurrently; reload and retry")
-        return review
+            staged = ReviewStore()
+            staged.add(decode_run(encode_run(current)))
+            try:
+                review = staged.decide(run_id, body, actor_id, _now(), rerun)
+            except ReviewError as exc:
+                raise HTTPException(exc.status, exc.message) from None
+            updated = staged.get(run_id)
+            if not store.update_run_cas(
+                workspace_id, run_id, version, updated.state, encode_run(updated)
+            ):
+                # Another worker committed concurrently; preserve idempotency replay if exact.
+                latest = store.get_run(workspace_id, run_id)
+                if latest is not None and body.idempotency_key in latest[1].keys:
+                    prior = latest[1].keys[body.idempotency_key]
+                    if prior.request == body and prior.actor_id == actor_id:
+                        return prior
+                raise HTTPException(
+                    409, "run was updated concurrently; reload and retry"
+                )
+            return review
+
+        return await run_in_threadpool(_apply_review)
 
     return app
 
