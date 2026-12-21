@@ -21,6 +21,7 @@ SCRIPTS_DIR = ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from causivern_contracts.models import ApprovalPackage, RunTrace
 from demo_replay import DEFAULT_SCENARIOS, replay
 
 REQUIRED_DELIVERABLES = (
@@ -71,6 +72,8 @@ def _check_replay(out_dir: Path, manifest: dict[str, object]) -> list[str]:
         except json.JSONDecodeError:
             issues.append("exported manifest.json is not valid JSON")
         else:
+            if loaded != manifest:
+                issues.append("exported manifest differs from replay result")
             if EXPECTED_LABEL not in str(loaded.get("label", "")):
                 issues.append("exported manifest.json is missing the offline label")
 
@@ -97,10 +100,33 @@ def _check_replay(out_dir: Path, manifest: dict[str, object]) -> list[str]:
             continue
         for key in ARTIFACT_KEYS:
             filename = files.get(key)
-            if not isinstance(filename, str) or not (out_dir / filename).is_file():
+            if (
+                not isinstance(filename, str)
+                or Path(filename).name != filename
+                or (out_dir / filename).is_symlink()
+                or not (out_dir / filename).is_file()
+            ):
                 issues.append(f"{name}: missing {key} export")
+        try:
+            package_path = out_dir / files["package_json"]
+            trace_path = out_dir / files["trace_json"]
+            if any(
+                path.parent != out_dir or path.is_symlink()
+                for path in (package_path, trace_path)
+            ):
+                raise ValueError("unsafe export path")
+            package = ApprovalPackage.model_validate_json(package_path.read_bytes())
+            trace = RunTrace.model_validate_json(trace_path.read_bytes())
+            if (
+                trace.run.id != package.run.id
+                or trace.run.revision != package.run.revision
+                or trace.evidence != package.evidence
+            ):
+                issues.append(f"{name}: package and trace mismatch")
+        except (OSError, KeyError, TypeError, ValueError):
+            issues.append(f"{name}: invalid package or trace export")
         markdown_name = files.get("package_md")
-        if isinstance(markdown_name, str):
+        if isinstance(markdown_name, str) and Path(markdown_name).name == markdown_name:
             markdown_path = out_dir / markdown_name
             if (
                 markdown_path.is_file()

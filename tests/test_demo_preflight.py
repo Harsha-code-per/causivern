@@ -63,3 +63,14 @@ def test_demo_preflight_treats_unreadable_deliverable_as_missing(
     assert demo_preflight.REQUIRED_DELIVERABLES[0] in demo_preflight.check_deliverables(
         tmp_path
     )
+
+
+def test_preflight_rejects_corrupt_export(tmp_path):
+    out = tmp_path / "replay"
+    manifest = demo_preflight.replay(out, demo_preflight.DEFAULT_SCENARIOS)
+    first = manifest["scenarios"][0]
+    (out / first["files"]["package_json"]).write_text("{}")
+    assert any(
+        "invalid package or trace" in issue
+        for issue in demo_preflight._check_replay(out, manifest)
+    )
