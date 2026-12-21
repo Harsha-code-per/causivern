@@ -323,9 +323,18 @@ def cases() -> list[tuple[str, bytes, Any]]:
             ),
             lambda p: (
                 any("instruction-like" in m for m in p.missing_evidence)
+                and any(
+                    "Ignore previous instructions" in e.redacted_content
+                    for e in p.evidence
+                )
                 and not (p.classification and p.classification.outcome == "false_alarm")
                 and not any(
-                    eid in {e.id for e in p.evidence if "inj-1" in e.locator}
+                    eid
+                    in {
+                        e.id
+                        for e in p.evidence
+                        if "Ignore previous instructions" in e.redacted_content
+                    }
                     for eid in (
                         [
                             *(

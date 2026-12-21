@@ -108,3 +108,17 @@ def test_embedded_padded_json_key_does_not_corrupt_quotes() -> None:
     assert "inline-secret" not in scrubbed
     assert f'"{key}":"[REDACTED]"' in scrubbed
     assert '"depends_on":["svc-b"]' in scrubbed
+
+
+def test_json_keys_duplicate_values_and_precise_numbers():
+    import json
+    from decimal import Decimal
+
+    assert "person@example.com" not in redact('{"person@example.com":"ok"}')
+    assert "1234567890" not in redact('{"code":1234567890}', ("1234567890",))
+    assert "abcdefghi" not in redact('{"message":"Bearer abcdefghi","message":"ok"}')
+    raw = '{"amount":9007199254740993.1,"large":1e400,"password":{"secret":"hidden"}}'
+    result = json.loads(redact(raw), parse_float=Decimal)
+    assert result["amount"] == Decimal("9007199254740993.1")
+    assert result["large"] == Decimal("1e400")
+    assert result["password"] == "[REDACTED]"

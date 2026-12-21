@@ -7,7 +7,10 @@ Every pattern does bounded work, so crafted input cannot force quadratic scans.
 
 import json
 import re
+from decimal import Decimal
 from typing import Any
+
+import simplejson
 
 _SECRET_WORD = r"(?:api[_-]?key|apikey|passwd|password|secret|token|credential|aws[_-]?secret[_-]?access[_-]?key)"
 # A key that contains a secret word as a whole word, e.g. db_password or access_token.
@@ -26,9 +29,46 @@ _KEYED = re.compile(
 _SENSITIVE_FIELD = re.compile(
     rf"(?i){_SECRET_WORD}s?(?![A-Za-z])|(?:^|[_.-])(?:phone|mobile)(?:$|[_.-])"
 )
-_LONG_JSON_KEY = re.compile(
-    r'(?i)("(?:[^"\\]|\\.){65,}"\s*:\s*)(?:"(?:[^"\\]|\\.)*"|[^\s,}\]]+)'
-)
+_QUOTED_TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"?', re.DOTALL)
+
+
+def _mask_embedded_json(content: str) -> str:
+    """Scan quoted tokens once; replace complete sensitive JSON values."""
+    pieces: list[str] = []
+    cursor = 0
+    position = 0
+    decoder = simplejson.JSONDecoder(parse_float=Decimal)
+    while match := _QUOTED_TOKEN.search(content, position):
+        position = match.end()
+        if not match.group().endswith('"'):
+            break
+        try:
+            key = json.loads(match.group())
+        except ValueError:
+            continue
+        if not isinstance(key, str) or not is_sensitive_field(key):
+            continue
+        separator = position
+        while separator < len(content) and content[separator].isspace():
+            separator += 1
+        if separator == len(content) or content[separator] != ":":
+            continue
+        value_start = separator + 1
+        while value_start < len(content) and content[value_start].isspace():
+            value_start += 1
+        try:
+            _, end = decoder.raw_decode(content, value_start)
+        except (ValueError, RecursionError):
+            # Malformed sensitive value cannot be safely delimited.
+            return (
+                content[:value_start] + '"[REDACTED]"' if not pieces else "[REDACTED]"
+            )
+        pieces.extend((content[cursor:value_start], '"[REDACTED]"'))
+        cursor = position = end
+    pieces.append(content[cursor:])
+    return "".join(pieces)
+
+
 _LONG_KEY = re.compile(
     r'(?i)(?<![A-Za-z0-9_."-])([A-Za-z0-9_.-]{65,})\s*[:=]\s*(?:\'[^\'\n]*\'|"(?:[^"\\\n]|\\.)*"|[^\s,;\]}]+)'
 )
@@ -62,14 +102,7 @@ def _redact_text(content: str, secrets: tuple[str, ...] = ()) -> str:
     for secret in secrets:
         if secret:
             content = content.replace(secret, "[REDACTED]")
-    content = _LONG_JSON_KEY.sub(
-        lambda match: (
-            match.group(1) + '"[REDACTED]"'
-            if is_sensitive_field(match.group(1))
-            else match.group(0)
-        ),
-        content,
-    )
+    content = _mask_embedded_json(content)
     content = _LONG_KEY.sub(
         lambda match: (
             "[REDACTED]" if is_sensitive_field(match.group(1)) else match.group(0)
@@ -88,15 +121,18 @@ def _scrub_json(value: Any, secrets: tuple[str, ...]) -> tuple[Any, bool]:
         changed = False
         out: dict[str, Any] = {}
         for key, item in value.items():
+            safe_key = _redact_text(key, secrets)
+            if safe_key != key:
+                changed = True
             if isinstance(key, str) and is_sensitive_field(key):
                 if item != "[REDACTED]":
                     changed = True
-                out[key] = "[REDACTED]"
+                out[safe_key] = "[REDACTED]"
             else:
                 scrubbed, item_changed = _scrub_json(item, secrets)
                 if item_changed:
                     changed = True
-                out[key] = scrubbed
+                out[safe_key] = scrubbed
         return out, changed
     if isinstance(value, list):
         changed = False
@@ -110,14 +146,34 @@ def _scrub_json(value: Any, secrets: tuple[str, ...]) -> tuple[Any, bool]:
     if isinstance(value, str):
         scrubbed = redact(value, secrets)
         return scrubbed, scrubbed != value
+    literal = simplejson.dumps(value, use_decimal=True)
+    if any(secret and secret in literal for secret in secrets):
+        return "[REDACTED]", True
     return value, False
+
+
+class _DuplicateKey(ValueError):
+    pass
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateKey("duplicate JSON key")
+        result[key] = value
+    return result
 
 
 def redact(content: str, secrets: tuple[str, ...] = ()) -> str:
     stripped = content.lstrip()
     if stripped[:1] in ("{", "["):
         try:
-            parsed = json.loads(content)
+            parsed = simplejson.loads(
+                content, use_decimal=True, object_pairs_hook=_unique_object
+            )
+        except _DuplicateKey:
+            return '"[REDACTED]"'
         except (ValueError, RecursionError):
             pass
         else:
@@ -125,8 +181,8 @@ def redact(content: str, secrets: tuple[str, ...] = ()) -> str:
                 try:
                     scrubbed, changed = _scrub_json(parsed, secrets)
                 except RecursionError:
-                    return _redact_text(content, secrets)
+                    return '"[REDACTED]"'
                 if not changed:
                     return content
-                return json.dumps(scrubbed, ensure_ascii=False)
+                return simplejson.dumps(scrubbed, ensure_ascii=False, use_decimal=True)
     return _redact_text(content, secrets)
