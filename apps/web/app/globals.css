@@ -940,3 +940,128 @@ code {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+.causal-graph {
+  margin-top: 1.25rem;
+  min-width: 0;
+}
+
+.causal-graph-canvas {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+}
+
+.causal-layer {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.causal-layer li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1 1 13rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.causal-layer-connector {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-left: 0.25rem;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.causal-node {
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  flex: 1;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.causal-node:hover {
+  background: var(--surface-muted);
+}
+
+.causal-node-selected {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.causal-node-linked {
+  border-left: 4px solid var(--supported);
+}
+
+.causal-node-statement {
+  font-size: 0.9375rem;
+}
+
+.causal-detail {
+  margin-top: 0.75rem;
+  padding: 0.875rem;
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--ink);
+  border-radius: 6px;
+  background: var(--surface);
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.causal-detail-statement {
+  font-weight: 600;
+}
+
+.causal-detail-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+
+.causal-link-group ul {
+  margin-top: 0.25rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+@media (min-width: 768px) {
+  .causal-layer li {
+    flex: 0 1 auto;
+    min-width: min(13rem, 100%);
+  }
+}
+
+.causal-node-connections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem .75rem;
+  padding: 0.3rem 0.65rem;
+  border-left: 2px solid var(--rule);
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+.causal-node-connections span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
