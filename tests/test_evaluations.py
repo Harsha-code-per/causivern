@@ -365,6 +365,7 @@ def test_live_mode_requires_explicit_opt_in(
 
 def test_report_rejects_extra_scenarios_and_preserves_unknown_model_usage():
     import asyncio
+
     import run_offline
 
     pool = _FakePool()
