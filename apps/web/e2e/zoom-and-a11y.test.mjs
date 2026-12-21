@@ -22,7 +22,9 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
   });
   try {
     const context = await browser.newContext({
-      httpCredentials: { username: "reviewer", password },
+      // Scope the reviewer token to the local server so redirects or
+      // subresources on other origins never receive it.
+      httpCredentials: { username: "reviewer", password, origin: url.origin },
       reducedMotion: "reduce",
     });
     const page = await context.newPage();
@@ -40,15 +42,61 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
         );
 
         const audit = await page.evaluate(() => {
-          const overflowX = document.documentElement.scrollWidth - window.innerWidth;
-          const h1Count = document.querySelectorAll("h1").length;
-          const mainCount = document.querySelectorAll("main").length;
+          const text = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+          // Resolve the name a screen reader would announce: labelledby
+          // references must exist and carry text; labels must not be empty.
+          const accessibleName = (el) => {
+            const ids = el.getAttribute("aria-labelledby")?.trim();
+            if (ids) {
+              return ids
+                .split(/\s+/)
+                .map((id) => text(document.getElementById(id)))
+                .join(" ")
+                .trim();
+            }
+            const aria = el.getAttribute("aria-label")?.trim();
+            if (aria) return aria;
+            const labels = [...(el.labels ?? [])].map(text).join(" ").trim();
+            if (labels) return labels;
+            if (el.tagName === "BUTTON") return text(el) || el.getAttribute("title")?.trim() || "";
+            return el.getAttribute("title")?.trim() ?? "";
+          };
+          const visible = (el) => {
+            const style = getComputedStyle(el);
+            return style.display !== "none" && style.visibility !== "hidden" && el.getClientRects().length > 0;
+          };
+
+          // Compare against the usable width (no scrollbar gutter) and look for
+          // visible elements that extend past it, so overflow clipped by
+          // `overflow-x: hidden` on html/body still fails. Content inside an
+          // intentional horizontal scroll container is allowed.
+          const usableWidth = document.documentElement.clientWidth;
+          const inScroller = (el) => {
+            for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+              if (/(auto|scroll)/.test(getComputedStyle(p).overflowX)) return true;
+            }
+            return false;
+          };
+          const clipped = [...document.body.querySelectorAll("*")]
+            .filter((el) => visible(el) && !inScroller(el))
+            .filter((el) => {
+              const r = el.getBoundingClientRect();
+              return r.width > 0 && (r.right > usableWidth + 1 || r.left < -1);
+            })
+            .slice(0, 3)
+            .map((el) => el.outerHTML.slice(0, 80));
+          const overflowX = Math.max(
+            document.documentElement.scrollWidth,
+            document.body.scrollWidth
+          ) - usableWidth;
+
+          const h1s = document.querySelectorAll("h1");
+          const mains = document.querySelectorAll("main");
+          const main = mains[0];
+          const mainHasContent = Boolean(main && text(main).length > 0);
+          const h1InMain = Boolean(main && h1s.length === 1 && main.contains(h1s[0]));
           const navWithoutName = [...document.querySelectorAll("nav")]
-            .filter(
-              (el) =>
-                !el.getAttribute("aria-label")?.trim() &&
-                !el.getAttribute("aria-labelledby")?.trim()
-            )
+            .filter((el) => !accessibleName(el))
             .map((el) => el.outerHTML.slice(0, 80));
 
           const ids = new Map();
@@ -61,49 +109,42 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
           }
 
           const unlabeledControls = [
-            ...document.querySelectorAll("input, textarea, select"),
+            ...document.querySelectorAll("input, textarea, select, button"),
           ]
-            .filter((el) => {
-              if (el.type === "hidden") return false;
-              const style = getComputedStyle(el);
-              if (style.display === "none" || style.visibility === "hidden") {
-                return false;
-              }
-              const hasLabel = el.labels && el.labels.length > 0;
-              const hasAria =
-                Boolean(el.getAttribute("aria-label")?.trim()) ||
-                Boolean(el.getAttribute("aria-labelledby")?.trim());
-              return !hasLabel && !hasAria;
-            })
+            .filter((el) => el.type !== "hidden" && visible(el) && !accessibleName(el))
             .map((el) => el.outerHTML.slice(0, 80));
 
           const missingAlt = [...document.querySelectorAll("img")]
             .filter((img) => !img.hasAttribute("alt"))
             .map((img) => img.outerHTML.slice(0, 80));
 
+          const maxDur = (raw) =>
+            Math.max(
+              0,
+              ...raw.split(",").map((part) => {
+                const v = parseFloat(part) || 0;
+                return part.trim().endsWith("ms") ? v / 1000 : v;
+              })
+            );
+          const moves = (s) =>
+            maxDur(s.transitionDuration) > 0.05 ||
+            (s.animationName !== "none" && maxDur(s.animationDuration) > 0.05);
+          // Pseudo-elements carry their own motion, so check them too.
           const longTransitions = [...document.querySelectorAll("*")]
-            .filter((el) => {
-              const s = getComputedStyle(el);
-              const maxDur = (raw) =>
-                Math.max(
-                  0,
-                  ...raw.split(",").map((part) => {
-                    const v = parseFloat(part) || 0;
-                    return part.trim().endsWith("ms") ? v / 1000 : v;
-                  })
-                );
-              return (
-                maxDur(s.transitionDuration) > 0.05 ||
-                maxDur(s.animationDuration) > 0.05
-              );
-            })
-            .slice(0, 3)
-            .map((el) => el.tagName.toLowerCase());
+            .flatMap((el) =>
+              [null, "::before", "::after"]
+                .filter((pseudo) => moves(getComputedStyle(el, pseudo)))
+                .map((pseudo) => el.tagName.toLowerCase() + (pseudo ?? ""))
+            )
+            .slice(0, 3);
 
           return {
             overflowX,
-            h1Count,
-            mainCount,
+            clipped,
+            h1Count: h1s.length,
+            mainCount: mains.length,
+            mainHasContent,
+            h1InMain,
             navWithoutName,
             duplicateIds,
             unlabeledControls,
@@ -117,8 +158,15 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
           audit.overflowX <= 1,
           `${route} at ${vp.name} overflows horizontally by ${audit.overflowX}px`
         );
+        assert.deepEqual(
+          audit.clipped,
+          [],
+          `${route} at ${vp.name}: content extends past the viewport`
+        );
         assert.equal(audit.h1Count, 1, `${route} at ${vp.name}: expected 1 h1`);
-        assert.ok(audit.mainCount >= 1, `${route} at ${vp.name}: missing <main>`);
+        assert.equal(audit.mainCount, 1, `${route} at ${vp.name}: expected 1 <main>`);
+        assert.ok(audit.mainHasContent, `${route} at ${vp.name}: <main> is empty`);
+        assert.ok(audit.h1InMain, `${route} at ${vp.name}: <h1> is outside <main>`);
         assert.deepEqual(
           audit.navWithoutName,
           [],
@@ -132,7 +180,7 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
         assert.deepEqual(
           audit.unlabeledControls,
           [],
-          `${route} at ${vp.name}: unlabeled form controls`
+          `${route} at ${vp.name}: controls without an accessible name`
         );
         assert.deepEqual(
           audit.missingAlt,
@@ -156,15 +204,33 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
         if (!active || active === document.body) {
           return { focused: false, tag: "body", indicator: false };
         }
-        const style = getComputedStyle(active);
-        const hasOutline =
-          style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0;
-        const hasShadow = style.boxShadow !== "none";
+        // An indicator counts only if it is painted (non-zero width, not
+        // transparent) and differs from the element's unfocused look.
+        const transparent = (color) =>
+          color === "transparent" || /rgba\([^)]*,\s*0\)$/.test(color);
+        const snapshot = () => {
+          const s = getComputedStyle(active);
+          const outline =
+            s.outlineStyle !== "none" &&
+            parseFloat(s.outlineWidth) > 0 &&
+            !transparent(s.outlineColor)
+              ? `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`
+              : "";
+          const shadow = s.boxShadow === "none" ? "" : s.boxShadow;
+          return { outline, shadow };
+        };
+        const focused = snapshot();
+        active.blur();
+        const blurred = snapshot();
+        active.focus({ focusVisible: true });
+        const visibleChange =
+          (focused.outline && focused.outline !== blurred.outline) ||
+          (focused.shadow && focused.shadow !== blurred.shadow);
         return {
           focused: true,
           tag: active.tagName.toLowerCase(),
           text: (active.textContent ?? "").trim().slice(0, 40),
-          indicator: hasOutline || hasShadow,
+          indicator: Boolean(visibleChange),
         };
       });
       assert.equal(focusCheck.focused, true, `${route}: Tab did not focus an element`);
