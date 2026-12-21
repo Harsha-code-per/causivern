@@ -62,17 +62,7 @@ function ProviderCard({
     }
   }, [confirmDelete, busy]);
 
-  useEffect(() => {
-    if (!confirmDelete) return;
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape" && !deleting) {
-        event.preventDefault();
-        setConfirmDelete(false);
-      }
-    }
-    window.addEventListener("keydown", handleEscape);
-    return () => window.removeEventListener("keydown", handleEscape);
-  }, [confirmDelete, deleting]);
+
 
   const callPct = quotaPercent(item.daily_calls, item.daily_calls_limit);
   const tokenPct = quotaPercent(item.daily_tokens_reserved, item.daily_tokens_limit);
@@ -214,6 +204,13 @@ function ProviderCard({
       className="provider-card"
       aria-labelledby={`prov-${item.provider}`}
       aria-busy={busy}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && confirmDelete && !deleting) {
+          event.preventDefault();
+          event.stopPropagation();
+          setConfirmDelete(false);
+        }
+      }}
     >
       <header className="provider-head">
         <div>
