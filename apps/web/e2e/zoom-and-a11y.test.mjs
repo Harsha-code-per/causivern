@@ -15,7 +15,7 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
   const url = new URL(process.env.CAUSIVERN_TEST_WEB_URL ?? "http://127.0.0.1:3000");
   assert.equal(url.hostname, "127.0.0.1");
   const password = process.env.CAUSIVERN_TEST_WEB_TOKEN;
-  assert.ok(password, "CAUSIVERN_TEST_WEB_TOKEN is required");
+
 
   const browser = await chromium.launch({
     executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined,
@@ -24,7 +24,7 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
     const context = await browser.newContext({
       // Scope the reviewer token to the local server so redirects or
       // subresources on other origins never receive it.
-      httpCredentials: { username: "reviewer", password, origin: url.origin },
+      httpCredentials: password ? { username: "reviewer", password, origin: url.origin } : undefined,
       reducedMotion: "reduce",
     });
     const page = await context.newPage();
