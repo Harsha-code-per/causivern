@@ -10,7 +10,15 @@ Run the credential-free offline preflight checker from the repository root:
 uv run python scripts/verify_submission.py
 ```
 
-This verifies required documentation, zero evaluator-label references inside `apps/` or `packages/`, contract validity across all 15 synthetic scenarios, 100% claim citation integrity, zero secret leaks, and the offline `>= 90%` root-cause gate. The label-isolation scan covers authored product source and skips generated dependency, build and cache directories such as `node_modules`, `.next` and `__pycache__`.
+This verifies all required deliverable documentation exists (including the design document, evaluation report, usage declaration, security verification report, demo runbook and deployment guide), zero evaluator-label references inside `apps/` or `packages/`, contract validity across all 15 synthetic scenarios, one valid matching `RunTrace` export per scenario, 100% claim citation integrity, zero secret leaks, and the offline `>= 90%` root-cause gate. The label-isolation scan covers authored product source and skips generated dependency, build and cache directories such as `node_modules`, `.next` and `__pycache__`.
+
+Latest local offline preflight on `main` (`6a7f090`, 2026-12-21): `ok: true`, 15 scenarios, 15 exported traces, 40/40 claims cited, 0 secret leaks, all gates passing. See [security-verification.md](security-verification.md) for the full release verification record.
+
+## Evidence and Trace Export
+
+- **Offline synthetic packages, traces and Markdown:** `uv run python scripts/demo_replay.py --out data/demo-replay` runs the deterministic investigator with zero credentials or network calls. Choose a new or empty output directory. It writes validated `.offline-replay.package.json`, `.offline-replay.trace.json` and `.offline-replay.package.md` files plus a labeled `manifest.json` (`OFFLINE SYNTHETIC REPLAY`).
+- **Live authenticated API:** `GET /runs/{run_id}/package` returns the validated `ApprovalPackage`, `GET /runs/{run_id}/trace` returns the exported `RunTrace`, and `GET /runs/{run_id}/package.md` returns the escaped Markdown report. Every request requires the configured bearer token; artifacts derive from the same validated contract and stay read-only.
+- **Demo readiness:** `uv run python scripts/demo_preflight.py` checks owner-ready deliverables and validates the labeled fallback replay in a temporary directory without modifying the repository.
 
 ## Checklist
 
@@ -24,7 +32,19 @@ This verifies required documentation, zero evaluator-label references inside `ap
 - [x] Authenticated Run API, durable SQLite store, Markdown export, human review state machine (`apps/api/`)
 - [x] Investigation workspace UI on validated contracts (`apps/web/`)
 - [x] Zero-cost multi-provider model gateway, free pool discovery/routing, and BYOK encrypted vault (`packages/agent/`)
-- [ ] **Owner action before Level 1 submission:** merge open PR stack (`#52–#56`), publish presentation link (URL), record any organizer-supplied unseen bundle evaluation results.
+- [ ] **Owner actions before Level 1 submission:** merge the remaining reviewed PRs and confirm `main` is green, publish the presentation link (URL), and record any organizer-supplied unseen bundle evaluation results when provided.
+
+## Verified Limitations
+
+- The 15 offline scenarios and generic playbook signatures were authored in the same repository; independent organizer/third-party unseen bundles are still required before claiming real-world generalization accuracy.
+- Offline deterministic latency is not live LLM inference latency; live free-pool smoke numbers are small synthetic probes and provider availability/quota can change.
+- Refutation matching is literal and generic, and dependency graphs use declared `depends_on` edges only (dangling upstream declarations are accepted and not reported separately).
+- Manual assistive-technology verification (screen reader) and 200% browser zoom checks remain pending; automated keyboard/reflow/reduced-motion/axe checks pass on synthetic workspaces.
+- The timed live rehearsal and published presentation link remain owner/team actions tracked by #24. See [demo-rehearsal.md](demo-rehearsal.md) for the detailed known-limitations list.
+
+## Demo Sequence (Summary)
+
+The full timed 7-minute script and fallback drill live in [demo-rehearsal.md](demo-rehearsal.md). The sequence is: problem and read-only/zero-cost guardrails; ingest an unfamiliar v1 bundle and start a run; review the evidence-grounded one-screen RCA with clickable citations; demonstrate ambiguity abstention, injection exclusion and secret masking; exercise the human review confirmation and Markdown export; show free-only pool configuration and offline replay fallback; close with measured evaluation results, security verification and explicit limitations.
 
 ## Presentation Slide Outline (Level 1)
 

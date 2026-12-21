@@ -18,11 +18,54 @@ def test_preflight_passes_offline_with_full_citation_integrity() -> None:
     assert report["missing_docs"] == []
     assert report["label_isolation_issues"] == []
     assert report["scenarios"] == 15
+    assert report["traces_exported"] == 15
     assert report["scenario_label_coverage"] is True
     assert report["claims_total"] > 0
     assert report["claims_cited"] == report["claims_total"]
     assert report["metrics"]["secret_leaks"] == 0  # type: ignore[index]
     assert all(report["metrics"]["gates"].values())  # type: ignore[index]
+
+
+def test_preflight_requires_final_deliverable_docs() -> None:
+    for name in (
+        "docs/design-document.md",
+        "docs/evaluation-report.md",
+        "docs/usage-declaration.md",
+        "docs/security-verification.md",
+        "docs/demo-rehearsal.md",
+        "docs/deployment.md",
+    ):
+        assert name in verify_submission.REQUIRED_DOCS
+
+
+def test_missing_docs_check_reports_missing_empty_and_unreadable(
+    tmp_path: Path, monkeypatch
+) -> None:
+    root = tmp_path
+    present = root / verify_submission.REQUIRED_DOCS[0]
+    present.parent.mkdir(parents=True, exist_ok=True)
+    present.write_text("# Present\n", encoding="utf-8")
+    missing = verify_submission._missing_required_docs(root)
+    assert verify_submission.REQUIRED_DOCS[0] not in missing
+    assert "docs/design-document.md" in missing
+
+    present.write_text("  \n", encoding="utf-8")
+    assert verify_submission.REQUIRED_DOCS[
+        0
+    ] in verify_submission._missing_required_docs(root)
+
+    present.write_text("# Present\n", encoding="utf-8")
+    original = Path.read_text
+
+    def deny(self: Path, *args, **kwargs):
+        if self == present:
+            raise PermissionError("locked")
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", deny)
+    assert verify_submission.REQUIRED_DOCS[
+        0
+    ] in verify_submission._missing_required_docs(root)
 
 
 def test_label_isolation_check_catches_leakage(tmp_path: Path) -> None:

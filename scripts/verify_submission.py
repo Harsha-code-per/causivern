@@ -41,6 +41,12 @@ REQUIRED_DOCS = (
     "docs/investigation.md",
     "docs/model-pool.md",
     "docs/level1-submission.md",
+    "docs/design-document.md",
+    "docs/evaluation-report.md",
+    "docs/usage-declaration.md",
+    "docs/security-verification.md",
+    "docs/demo-rehearsal.md",
+    "docs/deployment.md",
 )
 # Any spelling of the label location is forbidden in product code, not just the filename.
 FORBIDDEN_TOKENS = ("held_out.json", "dataset/labels", "dataset\\labels")
@@ -51,6 +57,19 @@ GENERATED_ROOTS = {
     Path("apps/web/.turbo"),
 }
 CACHE_NAMES = {"__pycache__", ".pytest_cache", ".mypy_cache"}
+
+
+def _missing_required_docs(root: Path = ROOT) -> list[str]:
+    missing: list[str] = []
+    for name in REQUIRED_DOCS:
+        path = root / name
+        try:
+            present = path.is_file() and bool(path.read_text(encoding="utf-8").strip())
+        except OSError:
+            present = False
+        if not present:
+            missing.append(name)
+    return missing
 
 
 def _check_no_label_reads(root: Path = ROOT) -> list[str]:
@@ -90,18 +109,14 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
     # checking any other root would mix that root's docs with this root's labels.
     if root.resolve() != ROOT.resolve():
         raise ValueError("preflight evaluates the checkout it lives in only")
-    missing = [
-        name
-        for name in REQUIRED_DOCS
-        if not (root / name).is_file()
-        or not (root / name).read_text(encoding="utf-8").strip()
-    ]
+    missing = _missing_required_docs(root)
     label_issues = _check_no_label_reads(root)
 
     labels = json.loads(LABEL_FILE.read_text(encoding="utf-8"))
     label_ids = {entry["id"] for entry in labels}
     predictions: dict[str, dict[str, object]] = {}
     valid_packages = 0
+    exported_traces = 0
     total_claims = 0
     cited_claims = 0
     for path in sorted(SCENARIO_DIR.glob("*.json")):
@@ -110,6 +125,8 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
         result = investigate(adapter, redact, run_id=run_id, clock=lambda: FIXED_CLOCK)
         pkg = result.package
         valid_packages += 1
+        if result.trace.run.id == pkg.run.id:
+            exported_traces += 1
         ev_ids = {item.id for item in pkg.evidence}
         if pkg.classification is not None:
             total_claims += 1
@@ -146,6 +163,7 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
         and not label_issues
         and coverage_ok
         and valid_packages == len(labels)
+        and exported_traces == len(labels)
         and total_claims > 0
         and cited_claims == total_claims
         and all(gates.values())
@@ -155,6 +173,7 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
         "missing_docs": missing,
         "label_isolation_issues": label_issues,
         "scenarios": valid_packages,
+        "traces_exported": exported_traces,
         "scenario_label_coverage": coverage_ok,
         "claims_cited": cited_claims,
         "claims_total": total_claims,
