@@ -57,6 +57,7 @@ from causivern_contracts.models import (
 )
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
+from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -956,9 +957,9 @@ def create_scoped_app(
         )
 
     @app.post("/runs/{run_id}/review", status_code=201, response_model=ReviewRecord)
-    def review_run(
+    async def review_run(
         run_id: UUID,
-        body: ReviewRequest,
+        request: Request,
         response: Response,
         authorization: Annotated[str | None, Header()] = None,
     ) -> ReviewRecord:
@@ -966,65 +967,76 @@ def create_scoped_app(
         workspace_id = principal.workspace_id
         actor_id = principal.actor_id
         response.headers["Cache-Control"] = "no-store"
+        try:
+            payload = await request.json()
+            body = ReviewRequest.model_validate(payload)
+        except (ValueError, ValidationError):
+            raise HTTPException(422, "invalid request") from None
         if body.feedback is not None and redact(body.feedback) != body.feedback:
             raise HTTPException(422, "remove sensitive data from review feedback")
-        found = store.get_run(workspace_id, run_id)
-        if found is None:
-            raise HTTPException(404, "run not found")
-        version, current = found
 
-        def rerun(
-            revision: int, incident_id: UUID, sequence_start: int
-        ) -> InvestigationResult:
-            inc = store.get_incident(workspace_id, incident_id)
-            if inc is None:
-                raise ReviewError(404, "incident not found")
-            if checkpoints is not None:
-                result, _ = asyncio.run(
-                    run_resumable_investigation(
-                        BundleAdapter.from_json(inc[1]),
-                        redact,
-                        run_id=run_id,
-                        revision=revision,
-                        checkpoints=checkpoints,
-                        model_pool=byok_service.durable_pool_for(workspace_id)
-                        if byok_service
-                        else None,
-                        data_kind="redacted",
-                        clock=_now,
-                        sequence_start=sequence_start,
-                        feedback=body.feedback,
+        def _apply_review() -> ReviewRecord:
+            found = store.get_run(workspace_id, run_id)
+            if found is None:
+                raise HTTPException(404, "run not found")
+            version, current = found
+
+            def rerun(
+                revision: int, incident_id: UUID, sequence_start: int
+            ) -> InvestigationResult:
+                inc = store.get_incident(workspace_id, incident_id)
+                if inc is None:
+                    raise ReviewError(404, "incident not found")
+                if checkpoints is not None:
+                    result, _ = asyncio.run(
+                        run_resumable_investigation(
+                            BundleAdapter.from_json(inc[1]),
+                            redact,
+                            run_id=run_id,
+                            revision=revision,
+                            checkpoints=checkpoints,
+                            model_pool=byok_service.durable_pool_for(workspace_id)
+                            if byok_service
+                            else None,
+                            data_kind="redacted",
+                            clock=_now,
+                            sequence_start=sequence_start,
+                            feedback=body.feedback,
+                        )
                     )
+                    return result
+                return investigate(
+                    BundleAdapter.from_json(inc[1]),
+                    redact,
+                    run_id=run_id,
+                    revision=revision,
+                    clock=_now,
+                    sequence_start=sequence_start,
+                    feedback=body.feedback,
                 )
-                return result
-            return investigate(
-                BundleAdapter.from_json(inc[1]),
-                redact,
-                run_id=run_id,
-                revision=revision,
-                clock=_now,
-                sequence_start=sequence_start,
-                feedback=body.feedback,
-            )
 
-        staged = ReviewStore()
-        staged.add(decode_run(encode_run(current)))
-        try:
-            review = staged.decide(run_id, body, actor_id, _now(), rerun)
-        except ReviewError as exc:
-            raise HTTPException(exc.status, exc.message) from None
-        updated = staged.get(run_id)
-        if not store.update_run_cas(
-            workspace_id, run_id, version, updated.state, encode_run(updated)
-        ):
-            # Another worker committed concurrently; preserve idempotency replay if exact.
-            latest = store.get_run(workspace_id, run_id)
-            if latest is not None and body.idempotency_key in latest[1].keys:
-                prior = latest[1].keys[body.idempotency_key]
-                if prior.request == body:
-                    return prior
-            raise HTTPException(409, "run was updated concurrently; reload and retry")
-        return review
+            staged = ReviewStore()
+            staged.add(decode_run(encode_run(current)))
+            try:
+                review = staged.decide(run_id, body, actor_id, _now(), rerun)
+            except ReviewError as exc:
+                raise HTTPException(exc.status, exc.message) from None
+            updated = staged.get(run_id)
+            if not store.update_run_cas(
+                workspace_id, run_id, version, updated.state, encode_run(updated)
+            ):
+                # Another worker committed concurrently; preserve idempotency replay if exact.
+                latest = store.get_run(workspace_id, run_id)
+                if latest is not None and body.idempotency_key in latest[1].keys:
+                    prior = latest[1].keys[body.idempotency_key]
+                    if prior.request == body and prior.actor_id == actor_id:
+                        return prior
+                raise HTTPException(
+                    409, "run was updated concurrently; reload and retry"
+                )
+            return review
+
+        return await run_in_threadpool(_apply_review)
 
     return app
 

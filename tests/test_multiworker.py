@@ -524,12 +524,20 @@ def test_individual_reviewer_principals_record_distinct_actors(
             headers=h_alice,
         ).json()["id"]
 
-        # Alice requests another revision; her individual actor_id is recorded.
+        # Unauthenticated malformed review bodies must return 401, not 422.
+        unauth_bad = client.post(
+            f"/runs/{run_id}/review",
+            json={"revision": "bad"},
+        )
+        assert unauth_bad.status_code == 401
+
+        # Bob reusing Alice's idempotency key with the same payload must conflict.
+        dup_key = str(uuid4())
         r1 = client.post(
             f"/runs/{run_id}/review",
             json={
                 "revision": 1,
-                "idempotency_key": str(uuid4()),
+                "idempotency_key": dup_key,
                 "decision": "request_investigation",
                 "feedback": "Check 'OOMKilled' logs",
             },
@@ -537,6 +545,32 @@ def test_individual_reviewer_principals_record_distinct_actors(
         )
         assert r1.status_code == 201
         assert r1.json()["actor_id"] == "alice"
+
+        reused_by_bob = client.post(
+            f"/runs/{run_id}/review",
+            json={
+                "revision": 1,
+                "idempotency_key": dup_key,
+                "decision": "request_investigation",
+                "feedback": "Check 'OOMKilled' logs",
+            },
+            headers=h_bob,
+        )
+        assert reused_by_bob.status_code == 409
+
+        # Same reviewer replaying their own key and payload succeeds idempotently.
+        replay_alice = client.post(
+            f"/runs/{run_id}/review",
+            json={
+                "revision": 1,
+                "idempotency_key": dup_key,
+                "decision": "request_investigation",
+                "feedback": "Check 'OOMKilled' logs",
+            },
+            headers=h_alice,
+        )
+        assert replay_alice.status_code == 201
+        assert replay_alice.json()["actor_id"] == "alice"
 
         # Bob shares ws-alpha and cannot spoof actor_id.
         spoof = client.post(

@@ -102,11 +102,15 @@ class ReviewStore:
 
             replay = record.keys.get(request.idempotency_key)
             if replay is not None:
-                if replay.request == request:
-                    return replay
-                raise ReviewError(
-                    409, "idempotency key was used with a different decision"
-                )
+                if replay.request != request:
+                    raise ReviewError(
+                        409, "idempotency key was used with a different decision"
+                    )
+                if replay.actor_id != actor_id:
+                    raise ReviewError(
+                        409, "idempotency key was already used by another reviewer"
+                    )
+                return replay
 
             if record.state != "awaiting_review":
                 raise ReviewError(409, "run is already final")

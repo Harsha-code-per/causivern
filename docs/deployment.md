@@ -64,6 +64,14 @@ uv run uvicorn causivern_api.multiworker:create_scoped_app_from_env --factory --
 
 `CAUSIVERN_POOL_POLICY_FILE` maps each workspace ID to a list of operator-approved `PoolAccount` objects (default empty, fail-closed). Keep `CAUSIVERN_WORKSPACE_TOKENS`, `CAUSIVERN_VAULT_KEY`, and policy files strictly server-side and outside Git.
 
+To record individual human reviewer identities on shared workspaces, configure `CAUSIVERN_PRINCIPALS` as a JSON array of `{workspace_id, actor_id, token}` objects (each token distinct and at least 12 ASCII characters):
+
+```bash
+export CAUSIVERN_PRINCIPALS='[{"workspace_id":"team-a","actor_id":"alice","token":"REPLACE_ALICE_TOKEN"},{"workspace_id":"team-a","actor_id":"bob","token":"REPLACE_BOB_TOKEN"}]'
+```
+
+When set, `CAUSIVERN_PRINCIPALS` takes full precedence over `CAUSIVERN_WORKSPACE_TOKENS`, and each review records the authenticated caller's `actor_id` (while workspace isolation remains scoped to `workspace_id`). During a rolling deploy from legacy workspace tokens to principals, include existing workspace tokens in `CAUSIVERN_PRINCIPALS` first so old and new workers accept overlapping credentials without 401s, then remove legacy tokens once all workers run the new version.
+
 Set CAUSIVERN_QUOTA_DB_PATH to a protected SQLite path shared by all API workers (defaults to causivern-quotas.sqlite3 alongside the run database). Keep the same per-account policy on all workers.
 
 For live reviewer access also set CAUSIVERN_WEB_ACCESS_TOKEN to a separate strong token and CAUSIVERN_WEB_ORIGIN to the exact browser origin. Authenticate using Basic auth username reviewer and that web token.
