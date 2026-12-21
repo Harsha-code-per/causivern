@@ -65,6 +65,8 @@ export function buildCausalGraph(pkg: ApprovalPackage): CausalGraph {
     );
   };
 
+  const rootCauseId = diagnosis.root_cause?.id;
+  const symptomId = diagnosis.symptom.id;
   const edges: CausalGraphEdge[] = (diagnosis.causal_chain ?? [])
     .map((link, index) => ({
       id: `edge-${index}`,
@@ -74,7 +76,13 @@ export function buildCausalGraph(pkg: ApprovalPackage): CausalGraph {
     }))
     .filter(
       (edge) =>
-        entries.has(edge.cause_claim_id) && entries.has(edge.effect_claim_id),
+        entries.has(edge.cause_claim_id) &&
+        entries.has(edge.effect_claim_id) &&
+        // Contract validation enforces acyclicity but not claim roles. Ignore
+        // links that would present the root cause downstream or the symptom as
+        // a cause, rather than contradicting the assigned roles.
+        edge.effect_claim_id !== rootCauseId &&
+        edge.cause_claim_id !== symptomId,
     );
 
   const adjacency = new Map<string, string[]>();

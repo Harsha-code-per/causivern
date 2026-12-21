@@ -1,4 +1,4 @@
-// Run with: pnpm --filter @causivern/web test (Node built-in test runner, no extra dependency).
+// Run with: pnpm --filter @causivern/web test (Node built-in test runner).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -7,6 +7,12 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import {
+  act,
+  create,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
 import ts from "typescript";
 import type { ApprovalPackage } from "./contracts.generated.ts";
 import {
@@ -141,6 +147,40 @@ test("buildCausalGraph places intermediate causes between root cause and symptom
   );
 });
 
+test("buildCausalGraph ignores role-inconsistent links into the root cause", () => {
+  const pkg = branchingPackage();
+  const diagnosis = pkg.diagnosis;
+  assert.ok(diagnosis?.root_cause);
+  const intermediate = diagnosis.causal_claims?.[0];
+  assert.ok(intermediate);
+  const rootId = diagnosis.root_cause.id;
+  const symptomId = diagnosis.symptom.id;
+  diagnosis.causal_chain = [
+    {
+      cause_claim_id: intermediate.id,
+      effect_claim_id: rootId,
+      evidence_ids: [...diagnosis.root_cause.evidence_ids],
+    },
+    {
+      cause_claim_id: rootId,
+      effect_claim_id: symptomId,
+      evidence_ids: [...diagnosis.symptom.evidence_ids],
+    },
+  ];
+
+  const graph = buildCausalGraph(pkg);
+  const rootNode = graph.nodes.find((node) => node.id === rootId);
+  assert.equal(rootNode?.layer, 0);
+  assert.equal(graph.edges.length, 1);
+  assert.equal(graph.edges[0].cause_claim_id, rootId);
+  assert.equal(graph.edges[0].effect_claim_id, symptomId);
+  assert.deepEqual(
+    graph.layers.map((layer) => layer.map((node) => node.role)),
+    [["Root cause", "Intermediate cause"], ["Symptom"]],
+  );
+  assert.equal(selectedNodeDetail(graph, rootId)?.incoming.length, 0);
+});
+
 test("selection toggles off when the active node is selected again", () => {
   const pkg = branchingPackage();
   const graph = buildCausalGraph(pkg);
@@ -181,6 +221,78 @@ test("interactive causal graph renders keyboard-operable nodes and a live detail
   assert.equal((html.match(/aria-describedby="causal-graph-help"/g) ?? []).length, 3);
   assert.match(html, /id="causal-detail" class="causal-detail" aria-live="polite"/);
   assert.match(html, /No claim selected\./);
+  assert.doesNotMatch(html, /leads to<\/p>/);
+  assert.match(html, /Layer 2/);
   assert.match(html, /Extract worker exceeded memory while buffering the batch/);
   assert.doesNotMatch(html, /role="alert"/);
+});
+
+test("clicking a claim node updates selection and detail, and clicking again clears it", () => {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  const pkg = branchingPackage();
+  const graph = buildCausalGraph(pkg);
+  const component = loadTsx(
+    join(here, "..", "components", "CausalGraph.tsx"),
+  ).InteractiveCausalGraph as React.ComponentType<{
+    graph: ReturnType<typeof buildCausalGraph>;
+    evidenceIndexes: Record<string, number>;
+  }>;
+  let renderer: ReactTestRenderer;
+  act(() => {
+    renderer = create(
+      React.createElement(component, {
+        graph,
+        evidenceIndexes: Object.fromEntries(
+          (pkg.evidence ?? []).map((item, index) => [item.id, index + 1]),
+        ),
+      }),
+    );
+  });
+
+  const buttons = renderer!.root.findAllByType("button");
+  assert.equal(buttons.length, 3);
+  const intermediateButton = buttons.find((button) =>
+    button
+      .findAllByType("span")
+      .some((span) =>
+        span.children.join("").includes("Intermediate cause"),
+      ),
+  );
+  assert.ok(intermediateButton);
+  const detailText = () => {
+    const textOf = (node: ReactTestInstance): string =>
+      node.children
+        .map((child) => (typeof child === "string" ? child : textOf(child)))
+        .join(" ");
+    return textOf(renderer!.root.findByProps({ id: "causal-detail" }));
+  };
+
+  assert.match(detailText(), /No claim selected\./);
+  act(() => {
+    intermediateButton.props.onClick();
+  });
+  assert.equal(
+    buttons.filter((button) => button.props["aria-pressed"] === true).length,
+    1,
+  );
+  assert.equal(intermediateButton.props["aria-pressed"], true);
+  assert.match(
+    detailText(),
+    /Extract worker exceeded memory while buffering the batch/,
+  );
+  assert.match(detailText(), /Caused by/);
+  assert.match(detailText(), /Leads to/);
+  assert.match(detailText(), /extract_orders exceeded its 2Gi memory limit/);
+  assert.match(detailText(), /orders-load failed in run 88/);
+
+  act(() => {
+    intermediateButton.props.onClick();
+  });
+  assert.equal(
+    buttons.filter((button) => button.props["aria-pressed"] === true).length,
+    0,
+  );
+  assert.match(detailText(), /No claim selected\./);
 });

@@ -66,7 +66,7 @@ export function InteractiveCausalGraph({ graph, evidenceIndexes }: Props) {
           <Fragment key={`layer-${layerIndex}`}>
             {layerIndex > 0 && (
               <p className="causal-layer-connector" aria-hidden="true">
-                <span>↓</span> leads to
+                Layer {layerIndex + 1}
               </p>
             )}
             <ol
