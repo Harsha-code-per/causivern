@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "playwright";
 
-// Run against a local authenticated server on 127.0.0.1.
+// Run against a local fixture or authenticated server on 127.0.0.1.
 // Verifies 200% zoom/reflow (640px and 320px CSS widths), reduced motion,
 // semantic landmarks, duplicate IDs, form labels, and visible keyboard focus.
 const VIEWPORTS = [
@@ -15,7 +15,6 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
   const url = new URL(process.env.CAUSIVERN_TEST_WEB_URL ?? "http://127.0.0.1:3000");
   assert.equal(url.hostname, "127.0.0.1");
   const password = process.env.CAUSIVERN_TEST_WEB_TOKEN;
-
 
   const browser = await chromium.launch({
     executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined,
@@ -41,6 +40,7 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
           `${route} at ${vp.name} returned ${response?.status()}`
         );
 
+        assert.equal(await page.getByRole("button", { name: "", exact: true }).count(), 0, `${route}: unnamed accessible button`);
         const audit = await page.evaluate(() => {
           const text = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
           // Resolve the name a screen reader would announce: labelledby
@@ -109,7 +109,7 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
           }
 
           const unlabeledControls = [
-            ...document.querySelectorAll("input, textarea, select, button"),
+            ...document.querySelectorAll("input, textarea, select"),
           ]
             .filter((el) => el.type !== "hidden" && visible(el) && !accessibleName(el))
             .map((el) => el.outerHTML.slice(0, 80));
@@ -199,69 +199,75 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(new URL(route, url).href, { waitUntil: "networkidle" });
       await page.keyboard.press("Tab");
-      const focusCheck = await page.evaluate(() => {
-        const active = document.activeElement;
-        if (!active || active === document.body) {
-          return { focused: false, tag: "body", indicator: false };
-        }
-        // An indicator counts only if it is painted (non-zero width, not
-        // transparent) and differs from the element's unfocused look.
-        const transparent = (color) =>
-          color === "transparent" || /rgba\([^)]*,\s*0\)$/.test(color);
-        const snapshot = () => {
-          const s = getComputedStyle(active);
-          const outline =
-            s.outlineStyle !== "none" &&
-            parseFloat(s.outlineWidth) > 0 &&
-            !transparent(s.outlineColor)
-              ? `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`
-              : "";
-          // A shadow counts only if some layer has a visible color.
-          const shadowColors = s.boxShadow.match(/rgba?\([^)]*\)/g) ?? [];
-          const shadow =
-            s.boxShadow !== "none" && shadowColors.some((c) => !transparent(c))
-              ? s.boxShadow
-              : "";
-          return { outline, shadow };
-        };
-        // The indicator must not be clipped: the element has to sit inside the
-        // viewport and inside every ancestor that clips its overflow.
-        const rect = active.getBoundingClientRect();
-        const within = (outer) =>
-          rect.left >= outer.left - 1 &&
-          rect.top >= outer.top - 1 &&
-          rect.right <= outer.right + 1 &&
-          rect.bottom <= outer.bottom + 1;
-        let unclipped =
-          rect.width > 0 &&
-          rect.height > 0 &&
-          within({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
-        for (let el = active.parentElement; el && unclipped; el = el.parentElement) {
-          const o = getComputedStyle(el);
-          if (o.overflow !== "visible" || o.clipPath !== "none") {
-            unclipped = within(el.getBoundingClientRect());
-          }
-        }
-        const focused = snapshot();
-        active.blur();
-        const blurred = snapshot();
-        active.focus({ focusVisible: true });
-        const visibleChange =
-          (focused.outline && focused.outline !== blurred.outline) ||
-          (focused.shadow && focused.shadow !== blurred.shadow);
-        return {
-          focused: true,
-          tag: active.tagName.toLowerCase(),
-          text: (active.textContent ?? "").trim().slice(0, 40),
-          indicator: Boolean(visibleChange) && unclipped,
-        };
-      });
+      const focusCheck = await page.evaluate(inspectFocus);
       assert.equal(focusCheck.focused, true, `${route}: Tab did not focus an element`);
       assert.equal(
         focusCheck.indicator,
         true,
         `${route}: first Tab target (${focusCheck.tag}) lacks visible focus indicator`
       );
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+// Conservative paint check for the first keyboard focus target. Reject clipping
+// paths/masks rather than attempting to approximate arbitrary shaped clips.
+function inspectFocus() {
+  const active = document.activeElement;
+  if (!active || active === document.body) return { focused: false, tag: "body", indicator: false };
+  const transparent = (color) => color === "transparent" || /rgba\([^)]*,\s*0(?:\.0+)?\)$/.test(color);
+  const snapshot = () => {
+    const style = getComputedStyle(active);
+    const width = parseFloat(style.outlineWidth);
+    const outline = style.outlineStyle !== "none" && width > 0 && !transparent(style.outlineColor) ? style.outline : "";
+    const layers = style.boxShadow.split(/,(?![^()]*\))/).filter(layer => {
+      const color = layer.match(/rgba?\([^)]*\)/)?.[0];
+      const geometry = (layer.replace(/rgba?\([^)]*\)/g, "").match(/-?[\d.]+px/g) ?? []).map(parseFloat);
+      return color && !transparent(color) && geometry.some(value => value !== 0);
+    });
+    const shadowExtent = Math.max(0, ...layers.map(layer => {
+      if (layer.includes("inset")) return 0;
+      const [x=0,y=0,blur=0,spread=0] = (layer.replace(/rgba?\([^)]*\)/g, "").match(/-?[\d.]+px/g) ?? []).map(parseFloat);
+      return Math.max(Math.abs(x),Math.abs(y)) + Math.max(0, blur + spread);
+    }));
+    return { outline, shadow: layers.join(","), extent: Math.max(outline ? width + parseFloat(style.outlineOffset) : 0, shadowExtent) };
+  };
+  const focused = snapshot();
+  const rect = active.getBoundingClientRect();
+  const within = (outer) =>
+    rect.left - focused.extent >= outer.left - 0.5 &&
+    rect.top - focused.extent >= outer.top - 0.5 &&
+    rect.right + focused.extent <= outer.right + 0.5 &&
+    rect.bottom + focused.extent <= outer.bottom + 0.5;
+  let unclipped = rect.width > 0 && rect.height > 0 && within({left:0,top:0,right:innerWidth,bottom:innerHeight});
+  for (let el = active; el && unclipped; el = el.parentElement) {
+    const style = getComputedStyle(el);
+    if (style.clipPath !== "none" || style.maskImage !== "none") unclipped = false;
+    if (el !== active && style.overflow !== "visible") unclipped = unclipped && within(el.getBoundingClientRect());
+  }
+  active.blur();
+  const blurred = snapshot();
+  active.focus({focusVisible:true});
+  return {focused:true, tag:active.tagName.toLowerCase(), indicator: unclipped && Boolean((focused.outline && focused.outline !== blurred.outline) || (focused.shadow && focused.shadow !== blurred.shadow))};
+}
+
+test("baseline checks reject unnamed buttons and nonpainted or clipped focus", async () => {
+  const browser = await chromium.launch({executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined});
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<button><span aria-hidden="true">Save</span></button><button aria-labelledby="named"></button><span id="named" hidden>Valid label</span>');
+    assert.equal(await page.getByRole("button", {name:"", exact:true}).count(), 1);
+    assert.equal(await page.getByRole("button", {name:"Valid label"}).count(), 1);
+    for (const css of [
+      "button:focus {outline:none;box-shadow:0 0 0 0 red}",
+      "button:focus {outline:2px solid red;clip-path:inset(50%)}",
+      "div {overflow:hidden} button:focus {outline:2px solid red;outline-offset:0}"
+    ]) {
+      await page.setContent(`<style>body {margin:30px} button {display:block;outline:none} ${css}</style><div><button>Focus</button></div>`);
+      await page.keyboard.press("Tab");
+      assert.equal((await page.evaluate(inspectFocus)).indicator, false, css);
     }
   } finally {
     await browser.close();
