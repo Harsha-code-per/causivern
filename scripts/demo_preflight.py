@@ -11,6 +11,9 @@ from __future__ import annotations
 import json
 import sys
 import tempfile
+
+sys.dont_write_bytecode = True
+
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,7 +42,11 @@ def check_deliverables(root: Path = ROOT) -> list[str]:
     missing: list[str] = []
     for name in REQUIRED_DELIVERABLES:
         path = root / name
-        if not path.is_file() or not path.read_text(encoding="utf-8").strip():
+        try:
+            present = path.is_file() and bool(path.read_text(encoding="utf-8").strip())
+        except OSError:
+            present = False
+        if not present:
             missing.append(name)
     return missing
 
@@ -108,6 +115,8 @@ def _check_replay(out_dir: Path, manifest: dict[str, object]) -> list[str]:
 
 def run_demo_preflight(root: Path = ROOT) -> dict[str, object]:
     """Check required deliverables and replay the offline fallback into temp storage."""
+    if root.resolve() != ROOT.resolve():
+        raise ValueError("demo preflight evaluates the checkout it lives in only")
     missing = check_deliverables(root)
     with tempfile.TemporaryDirectory(prefix="causivern-demo-preflight-") as scratch:
         out_dir = Path(scratch) / "replay"
