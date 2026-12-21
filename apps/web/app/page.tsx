@@ -2,7 +2,9 @@ import { headers } from "next/headers";
 import { getApiConfig, PAGE_SIZE } from "../lib/api";
 import { webAuthStatus } from "../lib/web-auth";
 import type { ReactNode } from "react";
+import { InteractiveCausalGraph } from "../components/CausalGraph";
 import { ReviewPanel } from "../components/ReviewPanel";
+import { buildCausalGraph } from "../lib/causal-graph";
 import type {
   ApprovalPackage,
   BlastRadius,
@@ -253,7 +255,13 @@ function Answer({
         </p>
       )}
       {diagnosis.causal_chain && diagnosis.causal_chain.length > 0 && (
-        <CausalChain pkg={pkg} positions={positions} />
+        <>
+          <InteractiveCausalGraph
+            graph={buildCausalGraph(pkg)}
+            evidenceIndexes={Object.fromEntries(positions)}
+          />
+          <CausalChain pkg={pkg} positions={positions} />
+        </>
       )}
       {pkg.missing_evidence && pkg.missing_evidence.length > 0 && (
         <MissingEvidence items={pkg.missing_evidence} />
