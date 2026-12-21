@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 
 # Keep the checker read-only: importing product code must not write .pyc caches.
 sys.dont_write_bytecode = True
@@ -25,6 +26,7 @@ if str(EVAL_DIR) not in sys.path:
 from causivern_agent.investigation import investigate
 from causivern_agent.redaction import redact
 from causivern_connectors.bundles import BundleAdapter
+from causivern_contracts.models import ApprovalPackage, RunTrace
 from generate import LABEL_FILE, SCENARIO_DIR
 from score import score
 
@@ -41,6 +43,12 @@ REQUIRED_DOCS = (
     "docs/investigation.md",
     "docs/model-pool.md",
     "docs/level1-submission.md",
+    "docs/design-document.md",
+    "docs/evaluation-report.md",
+    "docs/usage-declaration.md",
+    "docs/security-verification.md",
+    "docs/demo-rehearsal.md",
+    "docs/deployment.md",
 )
 # Any spelling of the label location is forbidden in product code, not just the filename.
 FORBIDDEN_TOKENS = ("held_out.json", "dataset/labels", "dataset\\labels")
@@ -51,6 +59,19 @@ GENERATED_ROOTS = {
     Path("apps/web/.turbo"),
 }
 CACHE_NAMES = {"__pycache__", ".pytest_cache", ".mypy_cache"}
+
+
+def _missing_required_docs(root: Path = ROOT) -> list[str]:
+    missing: list[str] = []
+    for name in REQUIRED_DOCS:
+        path = root / name
+        try:
+            present = path.is_file() and bool(path.read_text(encoding="utf-8").strip())
+        except (OSError, UnicodeDecodeError):
+            present = False
+        if not present:
+            missing.append(name)
+    return missing
 
 
 def _check_no_label_reads(root: Path = ROOT) -> list[str]:
@@ -85,31 +106,99 @@ def _check_no_label_reads(root: Path = ROOT) -> list[str]:
     return issues
 
 
+def _read_dataset_snapshot() -> tuple[bytes, dict[str, bytes]]:
+    labels = LABEL_FILE.read_bytes()
+    scenarios: dict[str, bytes] = {}
+    for path in sorted(SCENARIO_DIR.glob("*.json")):
+        scenarios[path.stem] = path.read_bytes()
+    return labels, scenarios
+
+
+def _consistent_dataset_snapshot(
+    attempts: int = 3,
+) -> tuple[bytes, dict[str, bytes] | None, list[str]]:
+    """Read dataset files twice and require identical snapshots.
+
+    The generator publishes a whole new dataset by swapping the directory, so
+    a single uncoordinated read can mix two generations. Identical consecutive
+    snapshots with matching scenario/label IDs indicate one coherent dataset.
+    """
+    issues: list[str] = []
+    for _ in range(attempts):
+        try:
+            first = _read_dataset_snapshot()
+            second = _read_dataset_snapshot()
+        except OSError as exc:
+            issues = [f"dataset snapshot could not be read: {exc}"]
+            time.sleep(0.05)
+            continue
+        if first != second:
+            issues = ["dataset changed while being read; retry when generation ends"]
+            time.sleep(0.05)
+            continue
+        try:
+            labels = json.loads(first[0])
+        except json.JSONDecodeError:
+            issues = ["dataset labels are not valid JSON"]
+            time.sleep(0.05)
+            continue
+        if not isinstance(labels, list) or not all(
+            isinstance(entry, dict) and isinstance(entry.get("id"), str)
+            for entry in labels
+        ):
+            issues = ["dataset labels have invalid structure"]
+            continue
+        label_ids = {entry["id"] for entry in labels}
+        if len(label_ids) != len(labels) or set(first[1]) != label_ids:
+            issues = ["dataset scenarios and labels do not match"]
+            time.sleep(0.05)
+            continue
+        return first[0], first[1], []
+    return b"", None, issues
+
+
 def run_preflight(root: Path = ROOT) -> dict[str, object]:
     # Labels and scenarios are resolved from this checkout's evaluations folder, so
     # checking any other root would mix that root's docs with this root's labels.
     if root.resolve() != ROOT.resolve():
         raise ValueError("preflight evaluates the checkout it lives in only")
-    missing = [
-        name
-        for name in REQUIRED_DOCS
-        if not (root / name).is_file()
-        or not (root / name).read_text(encoding="utf-8").strip()
-    ]
+    missing = _missing_required_docs(root)
     label_issues = _check_no_label_reads(root)
 
-    labels = json.loads(LABEL_FILE.read_text(encoding="utf-8"))
+    label_bytes, scenario_bytes, dataset_issues = _consistent_dataset_snapshot()
+    if scenario_bytes is None:
+        return {
+            "ok": False,
+            "missing_docs": missing,
+            "label_isolation_issues": label_issues,
+            "dataset_issues": dataset_issues,
+            "scenarios": 0,
+            "traces_validated": 0,
+            "scenario_label_coverage": False,
+            "claims_cited": 0,
+            "claims_total": 0,
+            "metrics": {},
+        }
+    labels = json.loads(label_bytes)
     label_ids = {entry["id"] for entry in labels}
     predictions: dict[str, dict[str, object]] = {}
     valid_packages = 0
+    validated_traces = 0
     total_claims = 0
     cited_claims = 0
-    for path in sorted(SCENARIO_DIR.glob("*.json")):
-        adapter = BundleAdapter.from_json(path.read_bytes())
-        run_id = uuid5(NAMESPACE_URL, f"causivern:preflight:{path.stem}")
+    for stem, raw_bundle in sorted(scenario_bytes.items()):
+        adapter = BundleAdapter.from_json(raw_bundle)
+        run_id = uuid5(NAMESPACE_URL, f"causivern:preflight:{stem}")
         result = investigate(adapter, redact, run_id=run_id, clock=lambda: FIXED_CLOCK)
-        pkg = result.package
+        pkg = ApprovalPackage.model_validate_json(result.package.model_dump_json())
+        trace = RunTrace.model_validate_json(result.trace.model_dump_json())
         valid_packages += 1
+        if (
+            trace.run.id == pkg.run.id
+            and trace.run.revision == pkg.run.revision
+            and trace.evidence == pkg.evidence
+        ):
+            validated_traces += 1
         ev_ids = {item.id for item in pkg.evidence}
         if pkg.classification is not None:
             total_claims += 1
@@ -130,7 +219,7 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
         diag = pkg.diagnosis
         is_incident = None if cls is None else cls.outcome != "false_alarm"
         root_loc = diag.root_cause_location if diag and diag.root_cause else None
-        predictions[path.stem] = {
+        predictions[stem] = {
             "is_incident": is_incident,
             "failure_class": cls.failure_class.value if cls else None,
             "root_cause_component": root_loc,
@@ -140,12 +229,13 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
 
     metrics = score(labels, predictions)
     gates = metrics.gates()
-    coverage_ok = {path.stem for path in SCENARIO_DIR.glob("*.json")} == label_ids
+    coverage_ok = set(scenario_bytes) == label_ids
     ok = (
         not missing
         and not label_issues
         and coverage_ok
         and valid_packages == len(labels)
+        and validated_traces == len(labels)
         and total_claims > 0
         and cited_claims == total_claims
         and all(gates.values())
@@ -155,6 +245,7 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
         "missing_docs": missing,
         "label_isolation_issues": label_issues,
         "scenarios": valid_packages,
+        "traces_validated": validated_traces,
         "scenario_label_coverage": coverage_ok,
         "claims_cited": cited_claims,
         "claims_total": total_claims,
