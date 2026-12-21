@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   PROVIDER_LABEL,
   type CatalogModel,
@@ -26,10 +26,43 @@ function ProviderCard({
   const [apiKey, setApiKey] = useState("");
   const [envVar, setEnvVar] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [discovered, setDiscovered] = useState<CatalogModel[] | null>(null);
+  const deleteTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const confirmDeleteRef = useRef<HTMLButtonElement | null>(null);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const shouldRestoreDeleteFocus = useRef(false);
+  const restoreConfirmFocus = useRef(false);
+
+  useEffect(() => {
+    if (confirmDelete) {
+      confirmDeleteRef.current?.focus();
+      return;
+    }
+    if (!busy && shouldRestoreDeleteFocus.current) {
+      shouldRestoreDeleteFocus.current = false;
+      deleteTriggerRef.current?.focus();
+    }
+    // Restore only when the confirmation opens or closes; unrelated busy changes
+    // must not pull focus back to the destructive button.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [confirmDelete]);
+
+  useEffect(() => {
+    if (busy) return;
+    if (confirmDelete && restoreConfirmFocus.current) {
+      restoreConfirmFocus.current = false;
+      confirmDeleteRef.current?.focus();
+    } else if (!confirmDelete && shouldRestoreDeleteFocus.current) {
+      shouldRestoreDeleteFocus.current = false;
+      deleteTriggerRef.current?.focus();
+    }
+  }, [confirmDelete, busy]);
+
+
 
   const callPct = quotaPercent(item.daily_calls, item.daily_calls_limit);
   const tokenPct = quotaPercent(item.daily_tokens_reserved, item.daily_tokens_limit);
@@ -110,6 +143,7 @@ function ProviderCard({
   async function handleDelete() {
     if (!editable) return;
     setBusy(true);
+    setDeleting(true);
     setError(null);
     setNotice(null);
     try {
@@ -119,16 +153,21 @@ function ProviderCard({
       );
       const data = await res.json().catch(() => null);
       if (!res.ok) {
+        restoreConfirmFocus.current = true;
         setError(formatErrorDetail(data, `Delete failed (${res.status}).`));
         return;
       }
+      shouldRestoreDeleteFocus.current = false;
       setConfirmDelete(false);
       setDiscovered(null);
       setNotice("Credential removed from server vault.");
+      headingRef.current?.focus();
       router.refresh();
     } catch {
+      restoreConfirmFocus.current = true;
       setError("Network error while deleting credential.");
     } finally {
+      setDeleting(false);
       setBusy(false);
     }
   }
@@ -161,10 +200,21 @@ function ProviderCard({
   }
 
   return (
-    <article className="provider-card" aria-labelledby={`prov-${item.provider}`}>
+    <article
+      className="provider-card"
+      aria-labelledby={`prov-${item.provider}`}
+      aria-busy={busy}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && confirmDelete && !deleting) {
+          event.preventDefault();
+          event.stopPropagation();
+          setConfirmDelete(false);
+        }
+      }}
+    >
       <header className="provider-head">
         <div>
-          <h2 id={`prov-${item.provider}`} className="provider-title">
+          <h2 id={`prov-${item.provider}`} ref={headingRef} tabIndex={-1} className="provider-title">
             {PROVIDER_LABEL[item.provider]}
           </h2>
           <p className="provider-sub">
@@ -317,17 +367,29 @@ function ProviderCard({
             )}
             {item.credential.configured && !confirmDelete && (
               <button
+                ref={(node) => {
+                  if (node) deleteTriggerRef.current = node;
+                }}
                 type="button"
                 className="btn btn-danger"
                 disabled={busy}
-                onClick={() => setConfirmDelete(true)}
+                onClick={() => {
+                  shouldRestoreDeleteFocus.current = true;
+                  setConfirmDelete(true);
+                }}
               >
                 Delete credential
               </button>
             )}
             {confirmDelete && (
-              <div className="confirm-inline" role="group" aria-label="Confirm delete">
+              <div
+                className="confirm-inline"
+                role="group"
+                aria-label={`Confirm deletion of ${PROVIDER_LABEL[item.provider]} credential`}
+                aria-describedby={`delete-desc-${item.provider}`}
+              >
                 <button
+                  ref={confirmDeleteRef}
                   type="button"
                   className="btn btn-danger"
                   disabled={busy}
@@ -338,11 +400,15 @@ function ProviderCard({
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  disabled={busy}
+                  disabled={deleting}
                   onClick={() => setConfirmDelete(false)}
                 >
                   Cancel
                 </button>
+                <span id={`delete-desc-${item.provider}`} className="visually-hidden">
+                  Removes the stored credential for {PROVIDER_LABEL[item.provider]} from
+                  the server vault. Investigated systems are never modified.
+                </span>
               </div>
             )}
           </div>
