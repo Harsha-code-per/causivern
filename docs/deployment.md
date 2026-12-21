@@ -72,6 +72,16 @@ export CAUSIVERN_PRINCIPALS='[{"workspace_id":"team-a","actor_id":"alice","token
 
 When set, `CAUSIVERN_PRINCIPALS` takes full precedence over `CAUSIVERN_WORKSPACE_TOKENS`, and each review records the authenticated caller's `actor_id` (while workspace isolation remains scoped to `workspace_id`). During a rolling deploy from legacy workspace tokens to principals, include existing workspace tokens in `CAUSIVERN_PRINCIPALS` first so old and new workers accept overlapping credentials without 401s, then remove legacy tokens once all workers run the new version.
 
+## 6. Automated Live Full-Stack Verification
+
+Run the opt-in local smoke verifier against a real `uvicorn` scoped multi-worker API and real Next.js production server (ephemeral loopback ports and temp directories, cleaned up on exit):
+
+```bash
+CAUSIVERN_E2E_LIVE=1 uv run python scripts/verify_fullstack.py
+```
+
+The verifier builds `@causivern/web` if `.next/BUILD_ID` is absent, runs 2 uvicorn workers, configures ephemeral `CAUSIVERN_WEB_ACCESS_TOKEN`, `CAUSIVERN_WEB_ORIGIN`, and SQLite/vault/checkpoint paths, and terminates both process groups on exit.
+
 Set CAUSIVERN_QUOTA_DB_PATH to a protected SQLite path shared by all API workers (defaults to causivern-quotas.sqlite3 alongside the run database). Keep the same per-account policy on all workers.
 
 For live reviewer access also set CAUSIVERN_WEB_ACCESS_TOKEN to a separate strong token and CAUSIVERN_WEB_ORIGIN to the exact browser origin. Authenticate using Basic auth username reviewer and that web token.
