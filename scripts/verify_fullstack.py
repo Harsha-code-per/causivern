@@ -45,15 +45,27 @@ def _check(condition: bool, message: str) -> None:
         raise RuntimeError(message)
 
 
-def _free_port(*, exclude: set[int] | None = None) -> int:
-    blocked = exclude or set()
-    for _ in range(16):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-            sock.bind(("127.0.0.1", 0))
-            port = int(sock.getsockname()[1])
-        if port not in blocked:
-            return port
-    raise RuntimeError("Could not allocate a distinct loopback port")
+def _reserve_port() -> socket.socket:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen(128)
+        return sock
+    except BaseException:
+        sock.close()
+        raise
+
+
+_NEXT_SERVER = """
+const next = require('next');
+const http = require('node:http');
+const fd = Number(process.argv[1]);
+const port = Number(process.argv[2]);
+const app = next({dev: false, hostname: '127.0.0.1', port});
+app.prepare().then(() => {
+  http.createServer(app.getRequestHandler()).listen({fd});
+}).catch(() => process.exit(1));
+"""
 
 
 def _tail(path: Path, max_chars: int = 2000) -> str:
@@ -128,8 +140,13 @@ def _verify() -> dict[str, object]:
         raise RuntimeError("pnpm executable not found on PATH")
     _ensure_web_build(pnpm_bin)
 
-    api_port = _free_port()
-    web_port = _free_port(exclude={api_port})
+    node_bin = shutil.which("node")
+    if node_bin is None:
+        raise RuntimeError("node executable not found on PATH")
+    api_socket = _reserve_port()
+    web_socket = _reserve_port()
+    api_port = int(api_socket.getsockname()[1])
+    web_port = int(web_socket.getsockname()[1])
     api_url = f"http://127.0.0.1:{api_port}"
     web_url = f"http://127.0.0.1:{web_port}"
     token = secrets.token_urlsafe(32)
@@ -169,10 +186,8 @@ def _verify() -> dict[str, object]:
                     "--factory",
                     "--app-dir",
                     "apps/api",
-                    "--host",
-                    "127.0.0.1",
-                    "--port",
-                    str(api_port),
+                    "--fd",
+                    str(api_socket.fileno()),
                     "--workers",
                     "2",
                 ],
@@ -181,7 +196,9 @@ def _verify() -> dict[str, object]:
                 stdout=api_fh,
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
+                pass_fds=(api_socket.fileno(),),
             )
+        api_socket.close()
 
         with httpx.Client(trust_env=False) as client:
             _wait_ready(
@@ -240,23 +257,20 @@ def _verify() -> dict[str, object]:
                 # Static executable & argument list (no shell interpolation).
                 web_proc = subprocess.Popen(
                     [
-                        pnpm_bin,
-                        "--filter",
-                        "@causivern/web",
-                        "exec",
-                        "next",
-                        "start",
-                        "--hostname",
-                        "127.0.0.1",
-                        "--port",
+                        node_bin,
+                        "-e",
+                        _NEXT_SERVER,
+                        str(web_socket.fileno()),
                         str(web_port),
                     ],
-                    cwd=str(ROOT),
+                    cwd=str(WEB_DIR),
                     env=web_env,
                     stdout=web_fh,
                     stderr=subprocess.STDOUT,
                     start_new_session=True,
+                    pass_fds=(web_socket.fileno(),),
                 )
+            web_socket.close()
             _wait_ready(
                 client,
                 f"{web_url}/",
@@ -416,6 +430,8 @@ def _verify() -> dict[str, object]:
                 "secret_leak_check": "clean",
             }
     finally:
+        api_socket.close()
+        web_socket.close()
         _stop_group(web_proc)
         _stop_group(api_proc)
         shutil.rmtree(tmp, ignore_errors=True)
