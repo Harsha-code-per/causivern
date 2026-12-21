@@ -553,6 +553,7 @@ class WorkspaceAuthenticator:
                     not isinstance(actor, str)
                     or not _WORKSPACE_RE.fullmatch(actor)
                     or ".." in actor
+                    or redact(actor) != actor
                 ):
                     raise ValueError("invalid actor identifier")
                 if not isinstance(token, str) or len(token) < 12 or not token.isascii():
