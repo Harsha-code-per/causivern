@@ -15,3 +15,15 @@ pnpm --filter @causivern/web test:browser
 ```
 
 The regression checks confirmation labels and descriptions, per-card Escape handling, cancel/focus restoration and mobile overflow. Every confirmation is cancelled. It uses synthetic local state and makes no provider calls. Manual assistive-technology verification remains a separate check.
+
+The same command runs `e2e/zoom-and-a11y.test.mjs`, which loads `/` and `/settings` at 1440×900, 640×360 (200% zoom of 1280×720) and 320×640 (WCAG 1.4.10 reflow). It fails on horizontal overflow or content clipped past the usable viewport width, anything other than one `<main>` containing the single `<h1>`, `<nav>` landmarks or controls (including buttons) without a resolvable accessible name, duplicate IDs, images without `alt`, transitions or animations over 50 ms (pseudo-elements included) under reduced motion, and a first Tab stop whose focus indicator is invisible or identical to its unfocused style. The reviewer token is scoped to the local origin. It needs only the local web access token: in fixture mode no API or provider credentials are required.
+
+Manual assistive-technology verification remains a separate check.
+
+The zoom/reflow browser test also supports a local credential-free fixture server. Start the fixture web server, omit CAUSIVERN_TEST_WEB_TOKEN, and run only the zoom test:
+
+```bash
+CAUSIVERN_TEST_WEB_URL=http://127.0.0.1:3000 pnpm --filter @causivern/web exec node --test e2e/zoom-and-a11y.test.mjs
+```
+
+The shared browser command above requires the seeded authenticated workspace.
