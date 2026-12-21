@@ -261,6 +261,7 @@ function Answer({
       {graph.nodes.length > 0 && (
         <>
           <InteractiveCausalGraph
+            key={pkg.run.id + ":" + pkg.run.revision}
             graph={graph}
             evidenceIndexes={Object.fromEntries(positions)}
           />
