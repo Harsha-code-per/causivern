@@ -803,6 +803,14 @@ def create_scoped_app(
         if stored is None:
             raise HTTPException(404, "incident not found")
         if await run_in_threadpool(store.awaiting_review, workspace_id, incident_id):
+            # Re-check idempotency key after observing awaiting_review to avoid racing
+            # a concurrent worker that just committed the same start request.
+            replay = await run_in_threadpool(
+                store.run_for_key, workspace_id, incident_id, body.idempotency_key
+            )
+            if replay is not None:
+                response.status_code = 200
+                return replay.run()
             raise HTTPException(
                 409, "an investigation for this incident is awaiting review"
             )

@@ -114,6 +114,55 @@ def test_two_workers_share_consistent_state_and_serialize_concurrency(
         worker2.close()
 
 
+def test_start_run_replays_when_key_commits_before_awaiting_review_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = SqliteWorkspaceStore(tmp_path / "race.sqlite3")
+    try:
+        client = TestClient(create_scoped_app(store, _auth()))
+        inc_id = client.post(
+            "/incidents", content=_bundle("race-inc"), headers=_HEAD_A
+        ).json()["id"]
+        key = str(uuid4())
+        first = client.post(
+            f"/incidents/{inc_id}/runs",
+            json={"idempotency_key": key},
+            headers=_HEAD_A,
+        )
+        assert first.status_code == 202
+
+        # Simulate Worker B observing run_for_key == None just before Worker A commits.
+        real_run_for_key = store.run_for_key
+        calls = 0
+
+        def racing_run_for_key(workspace_id: str, incident_id: UUID, idem_key: UUID):  # type: ignore[no-untyped-def]
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return None
+            return real_run_for_key(workspace_id, incident_id, idem_key)
+
+        monkeypatch.setattr(store, "run_for_key", racing_run_for_key)
+        second = client.post(
+            f"/incidents/{inc_id}/runs",
+            json={"idempotency_key": key},
+            headers=_HEAD_A,
+        )
+        assert second.status_code == 200
+        assert second.json()["id"] == first.json()["id"]
+        assert calls == 2
+
+        # A distinct key while awaiting review still returns 409.
+        other = client.post(
+            f"/incidents/{inc_id}/runs",
+            json={"idempotency_key": str(uuid4())},
+            headers=_HEAD_A,
+        )
+        assert other.status_code == 409
+    finally:
+        store.close()
+
+
 def test_cross_account_isolation_blocks_every_route(tmp_path: Path) -> None:
     store = SqliteWorkspaceStore(tmp_path / "iso.sqlite3")
     try:
