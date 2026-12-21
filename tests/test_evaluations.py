@@ -234,3 +234,47 @@ def test_offline_investigation_meets_the_gates() -> None:
     assert metrics.secret_leaks == 0
     assert metrics.incident_accuracy == 1.0
     assert metrics.abstention_accuracy == 1.0
+
+
+def test_a_crashing_case_is_reported_and_fails_the_gate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One case raising must not abort the run, leak its message, or pass the gate."""
+    import run_offline
+
+    real_predict = run_offline.predict
+    paths = sorted(SCENARIO_DIR.glob("*.json"))
+    broken = paths[0]
+
+    def flaky(path: Path) -> dict[str, object]:
+        if path == broken:
+            raise ValueError("bundle text sk-live-should-not-appear")
+        return real_predict(path)
+
+    monkeypatch.setattr(run_offline, "predict", flaky)
+    predictions = {path.stem: run_offline.safe_predict(path) for path in paths}
+    summary = run_offline.report(_labels(), predictions)
+
+    assert predictions[broken.stem] == {"error": "ValueError"}
+    assert summary["failed_cases"] == [broken.stem]
+    assert summary["gates"]["no_failed_cases"] is False
+    assert summary["schema_valid"] == len(paths) - 1
+    assert "sk-live-should-not-appear" not in json.dumps(summary)
+
+
+def test_report_sums_usage_and_tool_outcomes() -> None:
+    import run_offline
+
+    predictions = {
+        path.stem: run_offline.safe_predict(path)
+        for path in sorted(SCENARIO_DIR.glob("*.json"))
+    }
+    summary = run_offline.report(_labels(), predictions)
+    per_case = [pred["usage"][0]["tool_calls"] for pred in predictions.values()]
+
+    assert summary["failed_cases"] == []
+    assert all(summary["gates"].values())
+    assert summary["usage"]["tool_calls"] == sum(per_case) > 0
+    assert summary["usage"]["model_calls"] == 0
+    assert summary["usage"]["cost_microusd"] == 0
+    assert sum(summary["tool_events"].values()) == summary["usage"]["tool_calls"]
