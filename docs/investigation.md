@@ -42,7 +42,7 @@ The API stores incidents, runs, revisions, reviews and idempotency keys in a loc
 
 ## Evaluation
 
-`evaluations/run_offline.py` runs the pipeline over the held-out synthetic set and scores it with `evaluations/score.py`. `tests/test_evaluations.py` enforces the gates as a regression test. The scenarios were written alongside the playbook signatures, so the results are a sanity check, not evidence of generalization.
+`evaluations/run_offline.py` runs the orchestrator over the held-out synthetic set and scores it with `evaluations/score.py`. It reports citation integrity, latency, summed usage, tool outcomes and failed cases. `--live POOL.json` with `CAUSIVERN_LIVE_SMOKE=1` adds the free-pool model step (see `evaluations/README.md`). `tests/test_evaluations.py` enforces the gates as a regression test. The scenarios were written alongside the playbook signatures, so the results are a sanity check, not evidence of generalization.
 
 ## Resumable orchestration and model-pool routing (#46)
 
@@ -58,7 +58,6 @@ The API stores incidents, runs, revisions, reviews and idempotency keys in a loc
 - Full LLM-assisted hypothesis generation and playbook expansion.
 - Dependency inference beyond declared `depends_on`.
 - Multi-user authorization, a shared store for multiple workers and a live run queue (#13).
-- Live benchmark mode and latency or usage reporting against real models.
 - Re-ranking after a rejection (a tie with one rejected candidate still abstains), semantic or model-assisted contradiction detection, and per-playbook tunable refutation phrases or windows.
 
 All HTTP write bodies are capped before JSON parsing. Review feedback containing detectable secrets is rejected, and event polling includes retained revisions. Bundle conflict fingerprints preserve decimal precision.
