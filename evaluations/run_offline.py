@@ -6,7 +6,7 @@ Cases run through the same resumable orchestrator the API uses. Offline (default
 a fixed clock, the playbook registry and no model or network calls. Live (opt-in,
 `--live` plus CAUSIVERN_LIVE_SMOKE=1, confirmed free accounts only): the synthetic
 scenarios also go through the model-synthesis step of the free ModelPool, and the
-report adds model usage, verified summaries and why any model step stopped.
+report adds model usage, cited unverified summaries and why any model step stopped.
 Labels are read here, after investigation, and never passed to the investigator.
 
 A case that raises is recorded as a failure (exception type only, never its message,
@@ -89,7 +89,8 @@ async def predict_async(path: Path, pool: ModelPool | None = None) -> dict[str, 
         "usage": [item.model_dump(mode="json") for item in trace.usage],
         "tool_events": dict(Counter(event.status for event in trace.tool_events)),
         "model_stopped": checkpoint.stopped_reason,
-        "model_summary_verified": checkpoint.model_summary is not None,
+        "model_summary_cited": checkpoint.model_summary is not None
+        and bool(checkpoint.model_cited_evidence_ids),
     }
 
 
@@ -132,9 +133,25 @@ def report(
     tool_events: Counter[str] = Counter()
     for pred in done:
         tool_events.update(pred["tool_events"])
+    model_usage = [item for item in usage if item.model_calls]
+
+    def total(field):
+        values = [getattr(item, field) for item in model_usage]
+        return sum(values) if all(value is not None for value in values) else None
+
     return {
         **metrics.__dict__,
-        "gates": {**metrics.gates(), "no_failed_cases": not failed},
+        "gates": {
+            **metrics.gates(),
+            "no_failed_cases": not failed,
+            "scenario_coverage": {label["id"] for label in labels} == set(predictions),
+            "citation_integrity": bool(done)
+            and sum(pred["claims"] for pred in done) > 0
+            and all(
+                pred["schema_valid"] and pred["claims"] == pred["cited_claims"]
+                for pred in done
+            ),
+        },
         "failed_cases": failed,
         "schema_valid": sum(pred["schema_valid"] is True for pred in done),
         "claims": sum(cast(int, pred["claims"]) for pred in done),
@@ -144,14 +161,14 @@ def report(
         "usage": {
             "model_calls": sum(item.model_calls for item in usage),
             "tool_calls": sum(item.tool_calls for item in usage),
-            "input_tokens": sum(item.input_tokens or 0 for item in usage),
-            "output_tokens": sum(item.output_tokens or 0 for item in usage),
-            "cost_microusd": sum(item.cost_microusd or 0 for item in usage),
+            "input_tokens": total("input_tokens"),
+            "output_tokens": total("output_tokens"),
+            "cost_microusd": total("cost_microusd"),
             "models": sorted({f"{item.provider}/{item.model}" for item in usage}),
         },
         "tool_events": dict(sorted(tool_events.items())),
-        "model_summaries_verified": sum(
-            pred["model_summary_verified"] is True for pred in done
+        "model_summaries_cited": sum(
+            pred["model_summary_cited"] is True for pred in done
         ),
         "model_stopped": dict(
             sorted(

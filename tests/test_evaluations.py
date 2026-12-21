@@ -317,7 +317,7 @@ class _FakePool:
         return Completion(value, usage)
 
 
-def test_live_mode_reports_model_usage_and_verified_summaries() -> None:
+def test_live_mode_reports_model_usage_and_cited_summaries() -> None:
     """The model step runs on synthetic data only, and its usage is counted."""
     import asyncio
 
@@ -333,7 +333,7 @@ def test_live_mode_reports_model_usage_and_verified_summaries() -> None:
     assert summary["usage"]["model_calls"] == len(pool.data_kinds) > 0
     assert summary["usage"]["input_tokens"] == 7 * len(pool.data_kinds)
     assert "fixture/fake-pool-v1" in summary["usage"]["models"]
-    assert summary["model_summaries_verified"] == len(pool.data_kinds)
+    assert summary["model_summaries_cited"] == len(pool.data_kinds)
     assert summary["model_stopped"] == {}
     assert summary["root_cause_accuracy"] >= 0.9
 
@@ -350,7 +350,7 @@ def test_unavailable_pool_is_reported_not_crashed() -> None:
 
     assert summary["failed_cases"] == []
     assert summary["model_stopped"] == {"pool_unavailable": len(pool.data_kinds)}
-    assert summary["model_summaries_verified"] == 0
+    assert summary["model_summaries_cited"] == 0
 
 
 def test_live_mode_requires_explicit_opt_in(
@@ -361,3 +361,22 @@ def test_live_mode_requires_explicit_opt_in(
     monkeypatch.delenv("CAUSIVERN_LIVE_SMOKE", raising=False)
     with pytest.raises(SystemExit, match="CAUSIVERN_LIVE_SMOKE"):
         run_offline.main(["--live", str(tmp_path / "pool.json")])
+
+
+def test_report_rejects_extra_scenarios_and_preserves_unknown_model_usage():
+    import asyncio
+    import run_offline
+
+    pool = _FakePool()
+    predictions = asyncio.run(
+        run_offline.predict_all(sorted(SCENARIO_DIR.glob("*.json")), pool)
+    )
+    first = next(iter(predictions))
+    predictions[first]["usage"][-1]["input_tokens"] = None
+    report = run_offline.report(_labels(), predictions)
+    assert report["usage"]["input_tokens"] is None
+    predictions["unexpected"] = predictions[first]
+    assert (
+        run_offline.report(_labels(), predictions)["gates"]["scenario_coverage"]
+        is False
+    )
