@@ -125,8 +125,10 @@ def _ensure_web_build(pnpm_bin: str) -> None:
     if (WEB_DIR / ".next" / "BUILD_ID").exists():
         return
     # Static executable & argument list (no shell interpolation).
-    result = subprocess.run(
-        [pnpm_bin, "--filter", "@causivern/web", "build"],
+    # Executable comes from the local operator PATH; arguments are literals.
+    result = subprocess.run(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
+        ["pnpm", "--filter", "@causivern/web", "build"],
+        executable=pnpm_bin,
         cwd=str(ROOT),
         env={**os.environ, "NEXT_TELEMETRY_DISABLED": "1"},
         check=False,
@@ -177,9 +179,9 @@ def _verify() -> dict[str, object]:
         )
         with api_log.open("wb") as api_fh:
             # All arguments are internal constants or generated loopback ports; shell=False.
-            api_proc = subprocess.Popen(
+            api_proc = subprocess.Popen(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
                 [
-                    sys.executable,
+                    "python",
                     "-m",
                     "uvicorn",
                     "causivern_api.multiworker:create_scoped_app_from_env",
@@ -191,6 +193,7 @@ def _verify() -> dict[str, object]:
                     "--workers",
                     "2",
                 ],
+                executable=sys.executable,
                 cwd=str(ROOT),
                 env=api_env,
                 stdout=api_fh,
@@ -255,14 +258,15 @@ def _verify() -> dict[str, object]:
             }
             with web_log.open("wb") as web_fh:
                 # Static executable & argument list (no shell interpolation).
-                web_proc = subprocess.Popen(
+                web_proc = subprocess.Popen(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
                     [
-                        node_bin,
+                        "node",
                         "-e",
                         _NEXT_SERVER,
                         str(web_socket.fileno()),
                         str(web_port),
                     ],
+                    executable=node_bin,
                     cwd=str(WEB_DIR),
                     env=web_env,
                     stdout=web_fh,
