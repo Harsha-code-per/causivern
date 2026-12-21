@@ -1,8 +1,12 @@
-"""Run the offline investigation over the held-out scenarios and score it.
+"""Run the investigation over the held-out scenarios and score it.
 
-Usage: python3 evaluations/run_offline.py [PREDICTIONS_OUT.json]
+Usage: python3 evaluations/run_offline.py [PREDICTIONS_OUT.json] [--live POOL.json]
 
-Deterministic: a fixed clock and the playbook registry. No model or network calls.
+Cases run through the same resumable orchestrator the API uses. Offline (default):
+a fixed clock, the playbook registry and no model or network calls. Live (opt-in,
+`--live` plus CAUSIVERN_LIVE_SMOKE=1, confirmed free accounts only): the synthetic
+scenarios also go through the model-synthesis step of the free ModelPool, and the
+report adds model usage, verified summaries and why any model step stopped.
 Labels are read here, after investigation, and never passed to the investigator.
 
 A case that raises is recorded as a failure (exception type only, never its message,
@@ -11,8 +15,10 @@ adds summed usage, tool-event outcomes and a no-failures gate. Exit status is 1 
 any gate fails.
 """
 
+import argparse
+import asyncio
 import json
-import sys
+import os
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,7 +27,8 @@ from time import perf_counter
 from typing import Any, cast
 from uuid import NAMESPACE_URL, uuid5
 
-from causivern_agent.investigation import investigate
+from causivern_agent.model_pool import ModelPool, PoolConfig
+from causivern_agent.orchestrator import run_resumable_investigation
 from causivern_agent.redaction import redact
 from causivern_connectors.bundles import BundleAdapter
 from causivern_contracts.models import ApprovalPackage, RunTrace, Usage
@@ -31,11 +38,19 @@ from score import score
 FIXED_CLOCK = datetime(2026, 12, 18, 7, 0, tzinfo=UTC)
 
 
-def predict(path: Path) -> dict[str, object]:
+async def predict_async(path: Path, pool: ModelPool | None = None) -> dict[str, object]:
     adapter = BundleAdapter.from_json(path.read_bytes())
     run_id = uuid5(NAMESPACE_URL, f"causivern:eval:{path.stem}")
     started = perf_counter()
-    result = investigate(adapter, redact, run_id=run_id, clock=lambda: FIXED_CLOCK)
+    result, checkpoint = await run_resumable_investigation(
+        adapter,
+        redact,
+        run_id=run_id,
+        model_pool=pool,
+        data_kind="synthetic",
+        # Live runs need a real clock so the run deadline means something.
+        clock=(lambda: datetime.now(UTC)) if pool else (lambda: FIXED_CLOCK),
+    )
     elapsed = (perf_counter() - started) * 1000
     package = result.package
     ApprovalPackage.model_validate_json(package.model_dump_json())
@@ -73,14 +88,33 @@ def predict(path: Path) -> dict[str, object]:
         "latency_ms": elapsed,
         "usage": [item.model_dump(mode="json") for item in trace.usage],
         "tool_events": dict(Counter(event.status for event in trace.tool_events)),
+        "model_stopped": checkpoint.stopped_reason,
+        "model_summary_verified": checkpoint.model_summary is not None,
     }
 
 
-def safe_predict(path: Path) -> dict[str, object]:
+def predict(path: Path, pool: ModelPool | None = None) -> dict[str, object]:
+    return asyncio.run(predict_async(path, pool))
+
+
+async def safe_predict_async(
+    path: Path, pool: ModelPool | None = None
+) -> dict[str, object]:
     try:
-        return predict(path)
+        return await predict_async(path, pool)
     except Exception as error:  # noqa: BLE001 - one bad case must not hide the rest
         return {"error": type(error).__name__}
+
+
+def safe_predict(path: Path, pool: ModelPool | None = None) -> dict[str, object]:
+    return asyncio.run(safe_predict_async(path, pool))
+
+
+async def predict_all(
+    paths: list[Path], pool: ModelPool | None = None
+) -> dict[str, dict[str, object]]:
+    # One event loop for every case: a ModelPool keeps per-loop account state.
+    return {path.stem: await safe_predict_async(path, pool) for path in paths}
 
 
 def report(
@@ -116,16 +150,39 @@ def report(
             "models": sorted({f"{item.provider}/{item.model}" for item in usage}),
         },
         "tool_events": dict(sorted(tool_events.items())),
+        "model_summaries_verified": sum(
+            pred["model_summary_verified"] is True for pred in done
+        ),
+        "model_stopped": dict(
+            sorted(
+                Counter(
+                    cast(str, pred["model_stopped"])
+                    for pred in done
+                    if pred["model_stopped"]
+                ).items()
+            )
+        ),
     }
 
 
-def main(argv: list[str]) -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("predictions_out", nargs="?", type=Path)
+    parser.add_argument(
+        "--live", type=Path, metavar="POOL.json", help="free ModelPool config"
+    )
+    args = parser.parse_args(argv)
+    pool = None
+    if args.live:
+        if os.getenv("CAUSIVERN_LIVE_SMOKE") != "1":
+            raise SystemExit(
+                "Enable CAUSIVERN_LIVE_SMOKE=1 only for confirmed free accounts."
+            )
+        pool = ModelPool(PoolConfig.model_validate_json(args.live.read_text()))
     labels = json.loads(LABEL_FILE.read_text())
-    predictions = {
-        path.stem: safe_predict(path) for path in sorted(SCENARIO_DIR.glob("*.json"))
-    }
-    if len(argv) > 1:
-        Path(argv[1]).write_text(json.dumps(predictions, indent=2) + "\n")
+    predictions = asyncio.run(predict_all(sorted(SCENARIO_DIR.glob("*.json")), pool))
+    if args.predictions_out:
+        args.predictions_out.write_text(json.dumps(predictions, indent=2) + "\n")
     summary = report(labels, predictions)
     print(json.dumps(summary, indent=2))
     for label in labels:
@@ -152,4 +209,4 @@ def main(argv: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv)
+    main()

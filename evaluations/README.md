@@ -11,4 +11,10 @@ Fifteen synthetic incident bundles cover the nine official failure classes, two 
 
 Metric gates: root-cause accuracy >= 90% over eligible cases, zero secret leaks across the whole prediction set, and no failed cases.
 
-Offline mode only. The investigation pipeline is deterministic and makes no model calls, so there is no model-assisted path for a live benchmark to measure yet. Live free-model latency for single synthetic calls is covered separately by `scripts/model_smoke.py` and `scripts/benchmark_pool.py`.
+Cases run through `run_resumable_investigation`, the same orchestrator the API uses. Offline (the default, and what CI runs): fixed clock, no model or network calls. Live mode is opt-in and for confirmed free accounts only:
+
+```bash
+CAUSIVERN_LIVE_SMOKE=1 uv run python evaluations/run_offline.py --live POOL_CONFIG.json
+```
+
+The synthetic scenarios then also go through the free ModelPool's `model_synthesis` step (`data_kind="synthetic"`, real clock and deadline). The report adds model calls, tokens and cost under `usage`, `model_summaries_verified` (summaries kept because every citation was a retrieved evidence ID), and `model_stopped` (counts of `pool_unavailable`, `budget_exhausted` or gateway categories). A model summary is labeled unverified and never changes the diagnosis. If the model step stops, the package becomes `partial` and a false alarm is downgraded to `uncertain`, so live accuracy shows the cost of an unavailable or exhausted pool.
