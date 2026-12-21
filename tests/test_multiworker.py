@@ -538,3 +538,115 @@ def test_scoped_api_uses_shared_durable_pool(tmp_path):
     finally:
         store.close()
         quota.close()
+
+
+def test_individual_reviewer_principals_record_distinct_actors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tok_alice = "alice-reviewer-token-0001"
+    tok_bob = "bob-reviewer-token-00002"
+    tok_other = "other-ws-token-00000003"
+    monkeypatch.setenv(
+        "CAUSIVERN_PRINCIPALS",
+        json.dumps(
+            [
+                {"workspace_id": "ws-alpha", "actor_id": "alice", "token": tok_alice},
+                {"workspace_id": "ws-alpha", "actor_id": "bob", "token": tok_bob},
+                {"workspace_id": "ws-beta", "actor_id": "carol", "token": tok_other},
+            ]
+        ),
+    )
+    auth = WorkspaceAuthenticator.from_env()
+    store = SqliteWorkspaceStore(tmp_path / "principals.sqlite3")
+    try:
+        client = TestClient(create_scoped_app(store, auth))
+        h_alice = {"Authorization": f"Bearer {tok_alice}"}
+        h_bob = {"Authorization": f"Bearer {tok_bob}"}
+        h_carol = {"Authorization": f"Bearer {tok_other}"}
+
+        inc_id = client.post(
+            "/incidents", content=_bundle("principal-inc"), headers=h_alice
+        ).json()["id"]
+        run_id = client.post(
+            f"/incidents/{inc_id}/runs",
+            json={"idempotency_key": str(uuid4())},
+            headers=h_alice,
+        ).json()["id"]
+
+        # Unauthenticated malformed review bodies must return 401, not 422.
+        unauth_bad = client.post(
+            f"/runs/{run_id}/review",
+            json={"revision": "bad"},
+        )
+        assert unauth_bad.status_code == 401
+
+        # Bob reusing Alice's idempotency key with the same payload must conflict.
+        dup_key = str(uuid4())
+        r1 = client.post(
+            f"/runs/{run_id}/review",
+            json={
+                "revision": 1,
+                "idempotency_key": dup_key,
+                "decision": "request_investigation",
+                "feedback": "Check 'OOMKilled' logs",
+            },
+            headers=h_alice,
+        )
+        assert r1.status_code == 201
+        assert r1.json()["actor_id"] == "alice"
+
+        reused_by_bob = client.post(
+            f"/runs/{run_id}/review",
+            json={
+                "revision": 1,
+                "idempotency_key": dup_key,
+                "decision": "request_investigation",
+                "feedback": "Check 'OOMKilled' logs",
+            },
+            headers=h_bob,
+        )
+        assert reused_by_bob.status_code == 409
+
+        # Same reviewer replaying their own key and payload succeeds idempotently.
+        replay_alice = client.post(
+            f"/runs/{run_id}/review",
+            json={
+                "revision": 1,
+                "idempotency_key": dup_key,
+                "decision": "request_investigation",
+                "feedback": "Check 'OOMKilled' logs",
+            },
+            headers=h_alice,
+        )
+        assert replay_alice.status_code == 201
+        assert replay_alice.json()["actor_id"] == "alice"
+
+        # Bob shares ws-alpha and cannot spoof actor_id.
+        spoof = client.post(
+            f"/runs/{run_id}/review",
+            json={
+                "revision": 2,
+                "idempotency_key": str(uuid4()),
+                "decision": "approve",
+                "actor_id": "alice",
+            },
+            headers=h_bob,
+        )
+        assert spoof.status_code == 422
+
+        r2 = client.post(
+            f"/runs/{run_id}/review",
+            json={
+                "revision": 2,
+                "idempotency_key": str(uuid4()),
+                "decision": "approve",
+            },
+            headers=h_bob,
+        )
+        assert r2.status_code == 201
+        assert r2.json()["actor_id"] == "bob"
+
+        # Carol in ws-beta cannot access ws-alpha's run.
+        assert client.get(f"/runs/{run_id}", headers=h_carol).status_code == 404
+    finally:
+        store.close()
