@@ -64,6 +64,16 @@ uv run uvicorn causivern_api.multiworker:create_scoped_app_from_env --factory --
 
 `CAUSIVERN_POOL_POLICY_FILE` maps each workspace ID to a list of operator-approved `PoolAccount` objects (default empty, fail-closed). Keep `CAUSIVERN_WORKSPACE_TOKENS`, `CAUSIVERN_VAULT_KEY`, and policy files strictly server-side and outside Git.
 
+## 6. Automated Live Full-Stack Verification
+
+Run the opt-in local smoke verifier against a real `uvicorn` scoped multi-worker API and real Next.js production server (ephemeral loopback ports and temp directories, cleaned up on exit):
+
+```bash
+CAUSIVERN_E2E_LIVE=1 uv run python scripts/verify_fullstack.py
+```
+
+The verifier automatically configures ephemeral `CAUSIVERN_WEB_ACCESS_TOKEN`, `CAUSIVERN_WEB_ORIGIN`, and SQLite/vault/checkpoint paths, and tears both servers down on exit.
+
 Set CAUSIVERN_QUOTA_DB_PATH to a protected SQLite path shared by all API workers (defaults to causivern-quotas.sqlite3 alongside the run database). Keep the same per-account policy on all workers.
 
 For live reviewer access also set CAUSIVERN_WEB_ACCESS_TOKEN to a separate strong token and CAUSIVERN_WEB_ORIGIN to the exact browser origin. Authenticate using Basic auth username reviewer and that web token.
