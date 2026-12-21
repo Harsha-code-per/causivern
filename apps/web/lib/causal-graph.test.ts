@@ -151,6 +151,7 @@ test("buildCausalGraph places intermediate causes between root cause and symptom
       ["Symptom"],
     ],
   );
+  assert.deepEqual(graph.layers.map((layer) => layer.map((node) => node.id)), [[root.id, unrelated.id], [intermediate.id], [symptom.id]]);
   const detail = selectedNodeDetail(graph, intermediate.id);
   assert.equal(detail?.incoming.length, 1);
   assert.equal(detail?.outgoing.length, 1);
@@ -161,7 +162,7 @@ test("buildCausalGraph places intermediate causes between root cause and symptom
   assert.deepEqual(connected, [root.id, intermediate.id, symptom.id].sort());
 });
 
-test("buildCausalGraph ignores role-inconsistent links into the root cause", () => {
+test("buildCausalGraph preserves recorded links even when role ordering differs", () => {
   const pkg = branchingPackage();
   const diagnosis = pkg.diagnosis;
   assert.ok(diagnosis?.root_cause);
@@ -184,15 +185,15 @@ test("buildCausalGraph ignores role-inconsistent links into the root cause", () 
 
   const graph = buildCausalGraph(pkg);
   const rootNode = graph.nodes.find((node) => node.id === rootId);
-  assert.equal(rootNode?.layer, 0);
-  assert.equal(graph.edges.length, 1);
-  assert.equal(graph.edges[0].cause_claim_id, rootId);
-  assert.equal(graph.edges[0].effect_claim_id, symptomId);
+  assert.equal(rootNode?.layer, 1);
+  assert.equal(graph.edges.length, 2);
+  assert.equal(graph.edges[0].cause_claim_id, intermediate.id);
+  assert.equal(graph.edges[0].effect_claim_id, rootId);
   assert.deepEqual(
     graph.layers.map((layer) => layer.map((node) => node.role)),
-    [["Root cause", "Intermediate cause"], ["Symptom"]],
+    [["Intermediate cause"], ["Root cause"], ["Symptom"]],
   );
-  assert.equal(selectedNodeDetail(graph, rootId)?.incoming.length, 0);
+  assert.equal(selectedNodeDetail(graph, rootId)?.incoming.length, 1);
 });
 
 test("selection toggles off when the active node is selected again", () => {
@@ -237,6 +238,8 @@ test("interactive causal graph renders keyboard-operable nodes and a live detail
   assert.match(html, /No claim selected\./);
   assert.doesNotMatch(html, /leads to<\/p>/);
   assert.match(html, /Layer 2/);
+  assert.match(html, /To claim 2/);
+  assert.match(html, /From claim 1/);
   assert.match(html, /Extract worker exceeded memory while buffering the batch/);
   assert.doesNotMatch(html, /role="alert"/);
 });
@@ -298,6 +301,8 @@ test("clicking a claim node updates selection and detail, and clicking again cle
   );
   assert.match(detailText(), /Caused by/);
   assert.match(detailText(), /Leads to/);
+  const expectedEvidence = graph.nodes.find((node) => node.role === "Intermediate cause")!.evidence_ids[0];
+  assert.ok(renderer!.root.findByProps({id: "causal-detail"}).findAllByType("a").some((link) => link.props.href === "#ev-" + expectedEvidence));
   assert.match(detailText(), /extract_orders exceeded its 2Gi memory limit/);
   assert.match(detailText(), /orders-load failed in run 88/);
 

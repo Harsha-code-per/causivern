@@ -65,8 +65,6 @@ export function buildCausalGraph(pkg: ApprovalPackage): CausalGraph {
     );
   };
 
-  const rootCauseId = diagnosis.root_cause?.id;
-  const symptomId = diagnosis.symptom.id;
   const edges: CausalGraphEdge[] = (diagnosis.causal_chain ?? [])
     .map((link, index) => ({
       id: `edge-${index}`,
@@ -77,12 +75,7 @@ export function buildCausalGraph(pkg: ApprovalPackage): CausalGraph {
     .filter(
       (edge) =>
         entries.has(edge.cause_claim_id) &&
-        entries.has(edge.effect_claim_id) &&
-        // Contract validation enforces acyclicity but not claim roles. Ignore
-        // links that would present the root cause downstream or the symptom as
-        // a cause, rather than contradicting the assigned roles.
-        edge.effect_claim_id !== rootCauseId &&
-        edge.cause_claim_id !== symptomId,
+        entries.has(edge.effect_claim_id),
     );
 
   const adjacency = new Map<string, string[]>();
@@ -103,9 +96,9 @@ export function buildCausalGraph(pkg: ApprovalPackage): CausalGraph {
   const queue = sortedIds.filter((id) => (indegree.get(id) ?? 0) === 0);
   const layerById = new Map<string, number>(queue.map((id) => [id, 0]));
 
-  while (queue.length > 0) {
-    queue.sort(compare);
-    const id = queue.shift() as string;
+  // A deterministic FIFO in input order is sufficient for longest-path layers.
+  for (let index = 0; index < queue.length; index++) {
+    const id = queue[index];
     const currentLayer = layerById.get(id) ?? 0;
     for (const next of adjacency.get(id) ?? []) {
       layerById.set(next, Math.max(layerById.get(next) ?? 0, currentLayer + 1));

@@ -50,6 +50,17 @@ export function InteractiveCausalGraph({ graph, evidenceIndexes }: Props) {
   const detail = selectedNodeDetail(graph, selectedId);
   const connected = connectedNodeIds(graph, selectedId);
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
+  const claimNumber = new Map(graph.layers.flat().map((node, index) => [node.id, index + 1]));
+  const outgoing = new Map<string, string[]>();
+  const incoming = new Map<string, string[]>();
+  for (const edge of graph.edges) {
+    const next = outgoing.get(edge.cause_claim_id) ?? [];
+    next.push(edge.effect_claim_id);
+    outgoing.set(edge.cause_claim_id, next);
+    const previous = incoming.get(edge.effect_claim_id) ?? [];
+    previous.push(edge.cause_claim_id);
+    incoming.set(edge.effect_claim_id, previous);
+  }
 
   return (
     <section aria-labelledby="causal-graph-title" className="causal-graph">
@@ -90,11 +101,17 @@ export function InteractiveCausalGraph({ graph, evidenceIndexes }: Props) {
                         )
                       }
                     >
-                      <span className="chain-role">{node.role}</span>
+                      <span className="chain-role">Claim {claimNumber.get(node.id)} · {node.role}</span>
                       <span className="causal-node-statement">
                         {node.statement}
                       </span>
                     </button>
+                    {(outgoing.get(node.id)?.length || incoming.get(node.id)?.length) ? (
+                      <div className="causal-node-connections">
+                        {incoming.get(node.id)?.map((id) => <span key={id}>← From claim {claimNumber.get(id)}</span>)}
+                        {outgoing.get(node.id)?.map((id) => <span key={id}>→ To claim {claimNumber.get(id)}</span>)}
+                      </div>
+                    ) : null}
                   </li>
                 );
               })}
