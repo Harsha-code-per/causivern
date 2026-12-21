@@ -18,7 +18,7 @@ def test_preflight_passes_offline_with_full_citation_integrity() -> None:
     assert report["missing_docs"] == []
     assert report["label_isolation_issues"] == []
     assert report["scenarios"] == 15
-    assert report["traces_exported"] == 15
+    assert report["traces_validated"] == 15
     assert report["scenario_label_coverage"] is True
     assert report["claims_total"] > 0
     assert report["claims_cited"] == report["claims_total"]

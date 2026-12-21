@@ -26,6 +26,7 @@ if str(EVAL_DIR) not in sys.path:
 from causivern_agent.investigation import investigate
 from causivern_agent.redaction import redact
 from causivern_connectors.bundles import BundleAdapter
+from causivern_contracts.models import ApprovalPackage, RunTrace
 from generate import LABEL_FILE, SCENARIO_DIR
 from score import score
 
@@ -141,8 +142,14 @@ def _consistent_dataset_snapshot(
             issues = ["dataset labels are not valid JSON"]
             time.sleep(0.05)
             continue
+        if not isinstance(labels, list) or not all(
+            isinstance(entry, dict) and isinstance(entry.get("id"), str)
+            for entry in labels
+        ):
+            issues = ["dataset labels have invalid structure"]
+            continue
         label_ids = {entry["id"] for entry in labels}
-        if set(first[1]) != label_ids:
+        if len(label_ids) != len(labels) or set(first[1]) != label_ids:
             issues = ["dataset scenarios and labels do not match"]
             time.sleep(0.05)
             continue
@@ -166,7 +173,7 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
             "label_isolation_issues": label_issues,
             "dataset_issues": dataset_issues,
             "scenarios": 0,
-            "traces_exported": 0,
+            "traces_validated": 0,
             "scenario_label_coverage": False,
             "claims_cited": 0,
             "claims_total": 0,
@@ -176,17 +183,22 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
     label_ids = {entry["id"] for entry in labels}
     predictions: dict[str, dict[str, object]] = {}
     valid_packages = 0
-    exported_traces = 0
+    validated_traces = 0
     total_claims = 0
     cited_claims = 0
     for stem, raw_bundle in sorted(scenario_bytes.items()):
         adapter = BundleAdapter.from_json(raw_bundle)
         run_id = uuid5(NAMESPACE_URL, f"causivern:preflight:{stem}")
         result = investigate(adapter, redact, run_id=run_id, clock=lambda: FIXED_CLOCK)
-        pkg = result.package
+        pkg = ApprovalPackage.model_validate_json(result.package.model_dump_json())
+        trace = RunTrace.model_validate_json(result.trace.model_dump_json())
         valid_packages += 1
-        if result.trace.run.id == pkg.run.id:
-            exported_traces += 1
+        if (
+            trace.run.id == pkg.run.id
+            and trace.run.revision == pkg.run.revision
+            and trace.evidence == pkg.evidence
+        ):
+            validated_traces += 1
         ev_ids = {item.id for item in pkg.evidence}
         if pkg.classification is not None:
             total_claims += 1
@@ -223,7 +235,7 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
         and not label_issues
         and coverage_ok
         and valid_packages == len(labels)
-        and exported_traces == len(labels)
+        and validated_traces == len(labels)
         and total_claims > 0
         and cited_claims == total_claims
         and all(gates.values())
@@ -233,7 +245,7 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
         "missing_docs": missing,
         "label_isolation_issues": label_issues,
         "scenarios": valid_packages,
-        "traces_exported": exported_traces,
+        "traces_validated": validated_traces,
         "scenario_label_coverage": coverage_ok,
         "claims_cited": cited_claims,
         "claims_total": total_claims,

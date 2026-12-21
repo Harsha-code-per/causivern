@@ -12,7 +12,7 @@ uv run python scripts/verify_submission.py
 
 This verifies all required deliverable documentation exists (including the design document, evaluation report, usage declaration, security verification report, demo runbook and deployment guide), zero evaluator-label references inside `apps/` or `packages/`, contract validity across all 15 synthetic scenarios, one valid matching `RunTrace` export per scenario, 100% claim citation integrity, zero secret leaks, and the offline `>= 90%` root-cause gate. The label-isolation scan covers authored product source and skips generated dependency, build and cache directories such as `node_modules`, `.next` and `__pycache__`.
 
-Latest local offline preflight with this updated checker (based on `main` `6a7f090`, 2026-12-21): `ok: true`, 15 scenarios, 15 exported traces, 40/40 claims cited, 0 secret leaks, all gates passing. See [security-verification.md](security-verification.md) for the full release verification record.
+Latest local offline preflight with this updated checker (based on `main` `6a7f090`, 2026-12-21): `ok: true`, 15 scenarios, 15 validated traces, 40/40 claims cited, 0 secret leaks, all gates passing. See [security-verification.md](security-verification.md) for the full release verification record.
 
 ## Evidence and Trace Export
 
