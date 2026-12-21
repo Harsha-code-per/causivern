@@ -1,12 +1,22 @@
 # Offline Evaluation Report (#23)
 
-Measured on `main` (`6a7f090`, deterministic playbook registry `playbook-v1`, fixed clock `2026-12-18T07:00:00Z`, zero external model or network calls).
+Measured on `main` (`c5591f0`) in offline mode: each case runs through `run_resumable_investigation`, the same orchestrator the API uses, with the deterministic playbook registry `playbook-v1`, fixed clock `2026-12-18T07:00:00Z` and zero external model or network calls.
 
 ## Reproduction
 
 ```bash
 uv run python evaluations/run_offline.py
 ```
+
+The runner exits 1 when any gate fails. A case that raises is listed in `failed_cases`, recorded by exception type only, and scored as wrong; the remaining cases still run.
+
+An opt-in live smoke, for confirmed free accounts only, routes one generator-verified synthetic scenario through the free ModelPool's `model_synthesis` step and keeps every other case offline. It allows one model attempt and accepts only built-in provider credential variable names:
+
+```bash
+CAUSIVERN_LIVE_SMOKE=1 uv run python evaluations/run_offline.py --live POOL_CONFIG.json --live-scenario pipeline-oom
+```
+
+No live run is recorded in this report (see limitation 5).
 
 The dataset is generated from `evaluations/generate.py` (15 synthetic v1 bundles under `evaluations/dataset/scenarios/`) and scored against evaluator-only labels (`evaluations/dataset/labels/held_out.json`) by `evaluations/score.py`. Product code under `apps/` and `packages/` never reads `evaluations/dataset/labels/` (enforced by tests).
 
@@ -22,7 +32,13 @@ The dataset is generated from `evaluations/generate.py` (15 synthetic v1 bundles
 | Root-cause accuracy (eligible cases) | 1.00 (12 / 12) | >= 90% | Pass |
 | Abstention accuracy | 1.00 | — | Pass |
 | Secret leaks across full JSON predictions | 0 | 0 | Pass |
-| Offline median / max latency per scenario | 0.65 ms / 1.24 ms | Median < 2 min | Deterministic only |
+| Scenario coverage (every labeled case predicted) | 15 / 15 | All | Pass |
+| Failed cases (raised during investigation) | 0 | 0 | Pass |
+| Tool calls / tool-event outcomes | 39 / 39 `success` | — | Recorded |
+| Model calls / tokens / cost | 0 / 0 / `0` µUSD | Zero cost | Offline |
+| Offline median / max latency per scenario | 2.6 ms / 3.3 ms | Median < 2 min | Deterministic only |
+
+Latency is the range over three consecutive runs (median 2.54–2.56 ms, max 2.90–3.33 ms). It is higher than the 0.65 ms reported before #78 because each case now includes the orchestrator's checkpointing, not just `investigate()`.
 
 ## Per-Scenario Breakdown
 
@@ -52,7 +68,7 @@ An additional 10-case adversarial suite runs offline in CI via `tests/test_adver
 uv run python evaluations/adversarial.py
 ```
 
-Measured on `main` (`6a7f090`): **10 / 10 passed, 0 failed**.
+Measured on `main` (`c5591f0`): **10 / 10 passed, 0 failed**.
 
 | Case | Invariant Checked | Result |
 |---|---|---|
@@ -90,6 +106,6 @@ print(result.package.model_dump_json(indent=2))
 
 1. **Same-author sanity check, not generalization proof.** The 15 synthetic scenarios and the generic playbook signatures were authored within the same repository. Independent, organizer-provided or third-party held-out bundles are required before claiming >= 90% real-world accuracy.
 2. **Sample size is small (n = 15, 12 eligible root-cause cases).** A single misclassification shifts accuracy by 8.3 percentage points.
-3. **Offline deterministic latency only.** The measured 0.65 ms median excludes LLM network calls, provider rate limits, and multi-second inference latencies. Live synthetic single-call latencies for the free model pool are tracked separately in [model-pool.md](model-pool.md).
+3. **Offline deterministic latency only.** The measured 2.6 ms median excludes LLM network calls, provider rate limits, and multi-second inference latencies. Live synthetic single-call latencies for the free model pool are tracked separately in [model-pool.md](model-pool.md).
 4. **Literal refutation matching.** Contradiction phrases are generic and literal; semantic paraphrases may leave a competing hypothesis `open` until reviewed by a human or assisted by a live model pass.
-5. **No live incident benchmark in CI.** Automated checks block outbound Python network sockets to guarantee zero-cost reproducible runs.
+5. **No live incident benchmark in CI, and no live run recorded yet.** Automated checks block outbound Python network sockets to guarantee zero-cost reproducible runs. The opt-in live smoke above covers one scenario and one model attempt; it has not been run against a real provider for this report.
