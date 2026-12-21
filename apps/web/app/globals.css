@@ -787,6 +787,10 @@ code {
     animation: none !important;
     scroll-behavior: auto !important;
   }
+
+  .loading-bar {
+    animation: none !important;
+  }
 }
 
 .masthead-nav {
