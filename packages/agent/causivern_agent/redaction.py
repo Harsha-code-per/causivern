@@ -24,6 +24,9 @@ _KEYED = re.compile(
 _SENSITIVE_FIELD = re.compile(
     rf"(?i){_SECRET_WORD}s?(?![A-Za-z])|(?:^|[_.-])(?:phone|mobile)(?:$|[_.-])"
 )
+_LONG_JSON_KEY = re.compile(
+    r'(?i)("[A-Za-z0-9_.-]{65,}"\s*:\s*)(?:"(?:[^"\\]|\\.)*"|[^\s,}\]]+)'
+)
 _LONG_KEY = re.compile(
     r"(?i)(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]{65,})\s*[:=]\s*(?:'[^'\n]*'|\"(?:[^\"\\\n]|\\.)*\"|[^\s,;\]}]+)"
 )
@@ -57,6 +60,14 @@ def redact(content: str, secrets: tuple[str, ...] = ()) -> str:
     for secret in secrets:
         if secret:
             content = content.replace(secret, "[REDACTED]")
+    content = _LONG_JSON_KEY.sub(
+        lambda match: (
+            match.group(1) + '"[REDACTED]"'
+            if is_sensitive_field(match.group(1))
+            else match.group(0)
+        ),
+        content,
+    )
     content = _LONG_KEY.sub(
         lambda match: (
             "[REDACTED]" if is_sensitive_field(match.group(1)) else match.group(0)
