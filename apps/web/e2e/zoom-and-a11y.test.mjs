@@ -216,9 +216,32 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
             !transparent(s.outlineColor)
               ? `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`
               : "";
-          const shadow = s.boxShadow === "none" ? "" : s.boxShadow;
+          // A shadow counts only if some layer has a visible color.
+          const shadowColors = s.boxShadow.match(/rgba?\([^)]*\)/g) ?? [];
+          const shadow =
+            s.boxShadow !== "none" && shadowColors.some((c) => !transparent(c))
+              ? s.boxShadow
+              : "";
           return { outline, shadow };
         };
+        // The indicator must not be clipped: the element has to sit inside the
+        // viewport and inside every ancestor that clips its overflow.
+        const rect = active.getBoundingClientRect();
+        const within = (outer) =>
+          rect.left >= outer.left - 1 &&
+          rect.top >= outer.top - 1 &&
+          rect.right <= outer.right + 1 &&
+          rect.bottom <= outer.bottom + 1;
+        let unclipped =
+          rect.width > 0 &&
+          rect.height > 0 &&
+          within({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+        for (let el = active.parentElement; el && unclipped; el = el.parentElement) {
+          const o = getComputedStyle(el);
+          if (o.overflow !== "visible" || o.clipPath !== "none") {
+            unclipped = within(el.getBoundingClientRect());
+          }
+        }
         const focused = snapshot();
         active.blur();
         const blurred = snapshot();
@@ -230,7 +253,7 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
           focused: true,
           tag: active.tagName.toLowerCase(),
           text: (active.textContent ?? "").trim().slice(0, 40),
-          indicator: Boolean(visibleChange),
+          indicator: Boolean(visibleChange) && unclipped,
         };
       });
       assert.equal(focusCheck.focused, true, `${route}: Tab did not focus an element`);
