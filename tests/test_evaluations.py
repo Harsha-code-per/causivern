@@ -234,3 +234,201 @@ def test_offline_investigation_meets_the_gates() -> None:
     assert metrics.secret_leaks == 0
     assert metrics.incident_accuracy == 1.0
     assert metrics.abstention_accuracy == 1.0
+
+
+def test_a_crashing_case_is_reported_and_fails_the_gate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One case raising must not abort the run, leak its message, or pass the gate."""
+    import run_offline
+
+    real_predict = run_offline.predict_async
+    paths = sorted(SCENARIO_DIR.glob("*.json"))
+    broken = paths[0]
+
+    async def flaky(path: Path, pool: object = None, **kwargs) -> dict[str, object]:
+        if path == broken:
+            raise ValueError("bundle text sk-live-should-not-appear")
+        return await real_predict(path, **kwargs)
+
+    monkeypatch.setattr(run_offline, "predict_async", flaky)
+    predictions = {path.stem: run_offline.safe_predict(path) for path in paths}
+    summary = run_offline.report(_labels(), predictions)
+
+    assert predictions[broken.stem] == {"error": "ValueError"}
+    assert summary["failed_cases"] == [broken.stem]
+    assert summary["gates"]["no_failed_cases"] is False
+    assert summary["schema_valid"] == len(paths) - 1
+    assert "sk-live-should-not-appear" not in json.dumps(summary)
+
+
+def test_report_sums_usage_and_tool_outcomes() -> None:
+    import run_offline
+
+    predictions = {
+        path.stem: run_offline.safe_predict(path)
+        for path in sorted(SCENARIO_DIR.glob("*.json"))
+    }
+    summary = run_offline.report(_labels(), predictions)
+    per_case = [pred["usage"][0]["tool_calls"] for pred in predictions.values()]
+
+    assert summary["failed_cases"] == []
+    assert all(summary["gates"].values())
+    assert summary["usage"]["tool_calls"] == sum(per_case) > 0
+    assert summary["usage"]["model_calls"] == 0
+    assert summary["usage"]["cost_microusd"] == 0
+    assert sum(summary["tool_events"].values()) == summary["usage"]["tool_calls"]
+
+
+class _FakePool:
+    """Credential-free stand-in for ModelPool: cites the first offered evidence ID."""
+
+    def __init__(self, *, unavailable: bool = False) -> None:
+        self.unavailable = unavailable
+        self.data_kinds: list[str] = []
+
+    async def complete(self, messages, output, budget, **kwargs):  # type: ignore[no-untyped-def]
+        import re
+
+        from causivern_agent.model_gateway import Completion
+        from causivern_agent.model_pool import PoolUnavailable
+        from causivern_contracts.models import Usage
+
+        self.data_kinds.append(kwargs["data_kind"])
+        if self.unavailable:
+            raise PoolUnavailable("no free route")
+        budget.reserve(10)
+        usage = Usage(
+            provider="fixture",
+            model="fake-pool-v1",
+            prompt_version=kwargs["prompt_version"],
+            input_tokens=7,
+            output_tokens=3,
+            model_calls=1,
+            tool_calls=0,
+            cost_microusd=0,
+            elapsed_ms=0,
+        )
+        budget.usage.append(usage)
+        cited = re.findall(r"id=([0-9a-f-]{36})", messages[0].content)[:1]
+        value = output.model_validate(
+            {"summary": "Synthetic summary.", "cited_evidence_ids": cited}
+        )
+        return Completion(value, usage)
+
+
+def test_live_mode_reports_model_usage_and_cited_summaries() -> None:
+    """The model step runs on synthetic data only, and its usage is counted."""
+    import asyncio
+
+    import run_offline
+
+    pool = _FakePool()
+    paths = sorted(SCENARIO_DIR.glob("*.json"))
+    predictions = asyncio.run(run_offline.predict_all(paths, pool))  # type: ignore[arg-type]
+    summary = run_offline.report(_labels(), predictions)
+
+    assert pool.data_kinds == ["synthetic"]
+    assert summary["failed_cases"] == []
+    assert summary["usage"]["model_calls"] == len(pool.data_kinds) > 0
+    assert summary["usage"]["input_tokens"] == 7 * len(pool.data_kinds)
+    assert "fixture/fake-pool-v1" in summary["usage"]["models"]
+    assert summary["model_summaries_cited"] == len(pool.data_kinds)
+    assert summary["model_stopped"] == {}
+    assert summary["root_cause_accuracy"] >= 0.9
+
+
+def test_unavailable_pool_is_reported_not_crashed() -> None:
+    import asyncio
+
+    import run_offline
+
+    paths = sorted(SCENARIO_DIR.glob("*.json"))
+    pool = _FakePool(unavailable=True)
+    predictions = asyncio.run(run_offline.predict_all(paths, pool))  # type: ignore[arg-type]
+    summary = run_offline.report(_labels(), predictions)
+
+    assert summary["failed_cases"] == []
+    assert summary["model_stopped"] == {"pool_unavailable": len(pool.data_kinds)}
+    assert summary["model_summaries_cited"] == 0
+
+
+def test_live_mode_requires_explicit_opt_in(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import run_offline
+
+    monkeypatch.delenv("CAUSIVERN_LIVE_SMOKE", raising=False)
+    with pytest.raises(SystemExit, match="CAUSIVERN_LIVE_SMOKE"):
+        run_offline.main(["--live", str(tmp_path / "pool.json")])
+
+
+def test_report_rejects_extra_scenarios_and_preserves_unknown_model_usage():
+    import asyncio
+
+    import run_offline
+
+    pool = _FakePool()
+    predictions = asyncio.run(
+        run_offline.predict_all(sorted(SCENARIO_DIR.glob("*.json")), pool)
+    )
+    first = "pipeline-oom"
+    predictions[first]["usage"][-1]["input_tokens"] = None
+    report = run_offline.report(_labels(), predictions)
+    assert report["usage"]["input_tokens"] is None
+    predictions["unexpected"] = predictions[first]
+    assert (
+        run_offline.report(_labels(), predictions)["gates"]["scenario_coverage"]
+        is False
+    )
+
+
+def test_live_smoke_rejects_modified_bundle_and_wrong_key_env(tmp_path):
+    import run_offline
+    from causivern_agent.model_config import Provider
+    from causivern_agent.model_pool import PoolAccount, PoolConfig, PoolModel
+
+    path = tmp_path / "pipeline-oom.json"
+    path.write_bytes((SCENARIO_DIR / "pipeline-oom.json").read_bytes() + b" ")
+    pool = _FakePool()
+    assert run_offline.safe_predict(path, pool)["error"] == "ValueError"
+    assert pool.data_kinds == []
+    config = PoolConfig(
+        accounts=(
+            PoolAccount(
+                provider=Provider.GROQ,
+                key_env="CAUSIVERN_VAULT_KEY",
+                free_access_confirmed=True,
+                calls_per_minute=1,
+                daily_calls=1,
+                daily_tokens=10000,
+                models=(
+                    PoolModel(
+                        model="openai/gpt-oss-20b",
+                        tier="fast",
+                        context_tokens=8192,
+                        max_output_tokens=256,
+                    ),
+                ),
+            ),
+        )
+    )
+    with pytest.raises(ValueError, match="built-in provider credential"):
+        run_offline.live_pool(config)
+
+
+def test_failed_prediction_retains_committed_usage(monkeypatch):
+    import run_offline
+
+    original = run_offline.predict_async
+
+    async def fail_after_run(*args, **kwargs):
+        await original(*args, **kwargs)
+        raise RuntimeError("synthetic failure")
+
+    monkeypatch.setattr(run_offline, "predict_async", fail_after_run)
+    pool = _FakePool()
+    failed = run_offline.safe_predict(SCENARIO_DIR / "pipeline-oom.json", pool)
+    assert failed["error"] == "RuntimeError"
+    assert sum(item["model_calls"] for item in failed["usage"]) == 1
+    assert failed["usage_incomplete"] is False
