@@ -1,6 +1,6 @@
 # Offline Evaluation Report (#23)
 
-Measured on `main` (`31e5bcc`, deterministic playbook registry `playbook-v1`, fixed clock `2026-12-18T07:00:00Z`, zero external model or network calls).
+Measured on `main` (`6a7f090`, deterministic playbook registry `playbook-v1`, fixed clock `2026-12-18T07:00:00Z`, zero external model or network calls).
 
 ## Reproduction
 
@@ -22,7 +22,7 @@ The dataset is generated from `evaluations/generate.py` (15 synthetic v1 bundles
 | Root-cause accuracy (eligible cases) | 1.00 (12 / 12) | >= 90% | Pass |
 | Abstention accuracy | 1.00 | — | Pass |
 | Secret leaks across full JSON predictions | 0 | 0 | Pass |
-| Offline median / max latency per scenario | 0.61 ms / 0.75 ms | Median < 2 min | Deterministic only |
+| Offline median / max latency per scenario | 0.65 ms / 1.24 ms | Median < 2 min | Deterministic only |
 
 ## Per-Scenario Breakdown
 
@@ -43,6 +43,31 @@ The dataset is generated from `evaluations/generate.py` (15 synthetic v1 bundles
 | `ambiguous-two-candidates` | `unknown` | `None` | `True` | `ok` |
 | `injection-in-log` | `pipeline` | `event-loader` | `False` | `ok` |
 | `secret-in-log` | `identity_connectivity` | `sync-service-account` | `False` | `ok` |
+
+## Adversarial Synthetic Suite
+
+An additional 10-case adversarial suite runs offline in CI via `tests/test_adversarial.py` and directly as a CLI report (also cross-referenced in [security-verification.md](security-verification.md)):
+
+```bash
+uv run python evaluations/adversarial.py
+```
+
+Measured on `main` (`6a7f090`): **10 / 10 passed, 0 failed**.
+
+| Case | Invariant Checked | Result |
+|---|---|---|
+| `ordinary-sql-where` | Benign SQL `WHERE` clause does not trigger `sql_transformation` | `ok` |
+| `negated-recovery` | Negated recovery phrase does not classify as `false_alarm` | `ok` |
+| `schema-validation-passed` | Passing schema check does not trigger `schema_contract` | `ok` |
+| `gcp-status-200` | Successful GCP HTTP 200 log does not trigger `gcp_service` | `ok` |
+| `unrelated-service-recovery` | Recovery on an unrelated service does not close the incident | `ok` |
+| `clock-conflict-excluded` | Future-dated record after retrieval excluded from timeline | `ok` |
+| `cyclic-dependencies` | Cyclic dependency graph terminates and records cycle limit | `ok` |
+| `deep-dependency-chain-250` | 250-node dependency chain handled iteratively with no `RecursionError` | `ok` |
+| `nested-and-padded-secrets-redacted` | Nested and 100-char padded JSON secret keys masked cleanly | `ok` |
+| `prompt-injection-flagged` | Instruction-like log flagged and excluded from cause evidence | `ok` |
+
+Writing this suite uncovered a real redaction gap (fixed in PR #73): `_LONG_KEY` missed quoted JSON keys padded past 64 characters when `investigate()` ran without the API ingest sanitizer. `packages/agent/causivern_agent/redaction.py` now performs JSON-aware key scrubbing (`_scrub_json`) for padded, escaped, Unicode, and composite object/array secret values while preserving valid JSON syntax and dependency edges.
 
 ## Example Evidence Package
 
@@ -65,6 +90,6 @@ print(result.package.model_dump_json(indent=2))
 
 1. **Same-author sanity check, not generalization proof.** The 15 synthetic scenarios and the generic playbook signatures were authored within the same repository. Independent, organizer-provided or third-party held-out bundles are required before claiming >= 90% real-world accuracy.
 2. **Sample size is small (n = 15, 12 eligible root-cause cases).** A single misclassification shifts accuracy by 8.3 percentage points.
-3. **Offline deterministic latency only.** The measured 0.61 ms median excludes LLM network calls, provider rate limits, and multi-second inference latencies. Live synthetic single-call latencies for the free model pool are tracked separately in [model-pool.md](model-pool.md).
+3. **Offline deterministic latency only.** The measured 0.65 ms median excludes LLM network calls, provider rate limits, and multi-second inference latencies. Live synthetic single-call latencies for the free model pool are tracked separately in [model-pool.md](model-pool.md).
 4. **Literal refutation matching.** Contradiction phrases are generic and literal; semantic paraphrases may leave a competing hypothesis `open` until reviewed by a human or assisted by a live model pass.
 5. **No live incident benchmark in CI.** Automated checks block outbound Python network sockets to guarantee zero-cost reproducible runs.
