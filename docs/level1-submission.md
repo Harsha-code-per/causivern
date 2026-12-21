@@ -12,13 +12,12 @@ uv run python scripts/verify_submission.py
 
 This verifies all required deliverable documentation exists (including the design document, evaluation report, usage declaration, security verification report, demo runbook and deployment guide), zero evaluator-label references inside `apps/` or `packages/`, contract validity across all 15 synthetic scenarios, one valid matching `RunTrace` export per scenario, 100% claim citation integrity, zero secret leaks, and the offline `>= 90%` root-cause gate. The label-isolation scan covers authored product source and skips generated dependency, build and cache directories such as `node_modules`, `.next` and `__pycache__`.
 
-Latest local offline preflight on `main` (`6a7f090`, 2026-12-21): `ok: true`, 15 scenarios, 15 exported traces, 40/40 claims cited, 0 secret leaks, all gates passing. See [security-verification.md](security-verification.md) for the full release verification record.
+Latest local offline preflight with this updated checker (based on `main` `6a7f090`, 2026-12-21): `ok: true`, 15 scenarios, 15 exported traces, 40/40 claims cited, 0 secret leaks, all gates passing. See [security-verification.md](security-verification.md) for the full release verification record.
 
 ## Evidence and Trace Export
 
 - **Offline synthetic packages, traces and Markdown:** `uv run python scripts/demo_replay.py --out data/demo-replay` runs the deterministic investigator with zero credentials or network calls. Choose a new or empty output directory. It writes validated `.offline-replay.package.json`, `.offline-replay.trace.json` and `.offline-replay.package.md` files plus a labeled `manifest.json` (`OFFLINE SYNTHETIC REPLAY`).
 - **Live authenticated API:** `GET /runs/{run_id}/package` returns the validated `ApprovalPackage`, `GET /runs/{run_id}/trace` returns the exported `RunTrace`, and `GET /runs/{run_id}/package.md` returns the escaped Markdown report. Every request requires the configured bearer token; artifacts derive from the same validated contract and stay read-only.
-- **Demo readiness:** `uv run python scripts/demo_preflight.py` checks owner-ready deliverables and validates the labeled fallback replay in a temporary directory without modifying the repository.
 
 ## Checklist
 

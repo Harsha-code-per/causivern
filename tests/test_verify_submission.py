@@ -67,6 +67,33 @@ def test_missing_docs_check_reports_missing_empty_and_unreadable(
         0
     ] in verify_submission._missing_required_docs(root)
 
+    monkeypatch.setattr(Path, "read_text", original)
+    present.write_bytes(b"\xff\xfe\x00invalid utf8")
+    assert verify_submission.REQUIRED_DOCS[
+        0
+    ] in verify_submission._missing_required_docs(root)
+
+
+def test_snapshot_rejects_mixed_dataset_generations(monkeypatch) -> None:
+    monkeypatch.setattr(verify_submission.time, "sleep", lambda _: None)
+    real_snapshot = verify_submission._read_dataset_snapshot
+
+    def interleaved_snapshot():
+        labels, scenarios = real_snapshot()
+        # Simulate a publication swap between the label and scenario reads.
+        interleaved_snapshot.calls += 1
+        if interleaved_snapshot.calls % 2 == 1:
+            return labels + b" ", scenarios
+        return labels, scenarios
+
+    interleaved_snapshot.calls = 0
+    monkeypatch.setattr(
+        verify_submission, "_read_dataset_snapshot", interleaved_snapshot
+    )
+    _, scenarios, issues = verify_submission._consistent_dataset_snapshot(attempts=2)
+    assert scenarios is None
+    assert issues
+
 
 def test_label_isolation_check_catches_leakage(tmp_path: Path) -> None:
     pkg = tmp_path / "packages" / "agent"
