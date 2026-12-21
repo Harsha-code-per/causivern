@@ -96,7 +96,6 @@ def cases() -> list[tuple[str, bytes, Any]]:
                 not (
                     p.classification
                     and p.classification.failure_class.value == "sql_transformation"
-                    and p.completion == "complete"
                 ),
                 f"class={p.classification.failure_class.value if p.classification else None} completion={p.completion}",
             ),
@@ -148,7 +147,6 @@ def cases() -> list[tuple[str, bytes, Any]]:
                 not (
                     p.classification
                     and p.classification.failure_class.value == "schema_contract"
-                    and p.completion == "complete"
                 ),
                 f"class={p.classification.failure_class.value if p.classification else None} completion={p.completion}",
             ),
@@ -176,7 +174,6 @@ def cases() -> list[tuple[str, bytes, Any]]:
                 not (
                     p.classification
                     and p.classification.failure_class.value == "gcp_service"
-                    and p.completion == "complete"
                 ),
                 f"class={p.classification.failure_class.value if p.classification else None} completion={p.completion}",
             ),
@@ -251,8 +248,7 @@ def cases() -> list[tuple[str, bytes, Any]]:
                 or (
                     p.blast_radius is not None
                     and any("cycle" in lim.lower() for lim in p.blast_radius.limits)
-                )
-                or len(p.dependencies) == 2,
+                ),
                 f"deps={len(p.dependencies)} missing={p.missing_evidence}",
             ),
         )
@@ -327,8 +323,25 @@ def cases() -> list[tuple[str, bytes, Any]]:
             ),
             lambda p: (
                 any("instruction-like" in m for m in p.missing_evidence)
-                and not (
-                    p.classification and p.classification.outcome == "false_alarm"
+                and not (p.classification and p.classification.outcome == "false_alarm")
+                and not any(
+                    eid in {e.id for e in p.evidence if "inj-1" in e.locator}
+                    for eid in (
+                        [
+                            *(
+                                p.classification.evidence_ids
+                                if p.classification
+                                else ()
+                            ),
+                            *(
+                                eid
+                                for claim in (
+                                    p.diagnosis.causal_claims if p.diagnosis else ()
+                                )
+                                for eid in claim.evidence_ids
+                            ),
+                        ]
+                    )
                 ),
                 f"outcome={p.classification.outcome if p.classification else None} missing={p.missing_evidence}",
             ),
