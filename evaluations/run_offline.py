@@ -4,8 +4,8 @@ Usage: python3 evaluations/run_offline.py [PREDICTIONS_OUT.json] [--live POOL.js
 
 Cases run through the same resumable orchestrator the API uses. Offline (default):
 a fixed clock, the playbook registry and no model or network calls. Live (opt-in,
-`--live` plus CAUSIVERN_LIVE_SMOKE=1, confirmed free accounts only): the synthetic
-scenarios also go through the model-synthesis step of the free ModelPool, and the
+`--live` plus CAUSIVERN_LIVE_SMOKE=1, confirmed free accounts only): one verified synthetic
+scenario also goes through the model-synthesis step of the free ModelPool, and the
 report adds model usage, cited unverified summaries and why any model step stopped.
 Labels are read here, after investigation, and never passed to the investigator.
 
@@ -27,19 +27,53 @@ from time import perf_counter
 from typing import Any, cast
 from uuid import NAMESPACE_URL, uuid5
 
+from causivern_agent.model_config import DEFAULT_KEYS
 from causivern_agent.model_pool import ModelPool, PoolConfig
-from causivern_agent.orchestrator import run_resumable_investigation
+from causivern_agent.orchestrator import (
+    MemoryCheckpointStore,
+    OrchestrationBudget,
+    run_resumable_investigation,
+)
 from causivern_agent.redaction import redact
 from causivern_connectors.bundles import BundleAdapter
 from causivern_contracts.models import ApprovalPackage, RunTrace, Usage
-from generate import LABEL_FILE, SCENARIO_DIR
+from generate import LABEL_FILE, SCENARIO_DIR, build
 from score import score
 
 FIXED_CLOCK = datetime(2026, 12, 18, 7, 0, tzinfo=UTC)
 
 
-async def predict_async(path: Path, pool: ModelPool | None = None) -> dict[str, object]:
-    adapter = BundleAdapter.from_json(path.read_bytes())
+def verified_synthetic(path: Path, raw: bytes) -> None:
+    bundles, _ = build()
+    expected = bundles.get(path.stem)
+    if expected is None or raw != (
+        json.dumps(expected, indent=2, ensure_ascii=False) + "\n"
+    ).encode("utf-8"):
+        raise ValueError(
+            "live scenario does not match the committed synthetic generator"
+        )
+
+
+def live_pool(config: PoolConfig) -> ModelPool:
+    for account in config.accounts:
+        expected = DEFAULT_KEYS.get(account.provider)
+        if not expected or account.key_env not in (None, expected):
+            raise ValueError(
+                "live evaluation requires the built-in provider credential environment variable"
+            )
+    return ModelPool(config.model_copy(update={"max_attempts": 1}))
+
+
+async def predict_async(
+    path: Path,
+    pool: ModelPool | None = None,
+    *,
+    checkpoints: MemoryCheckpointStore | None = None,
+) -> dict[str, object]:
+    raw = path.read_bytes()
+    if pool is not None:
+        verified_synthetic(path, raw)
+    adapter = BundleAdapter.from_json(raw)
     run_id = uuid5(NAMESPACE_URL, f"causivern:eval:{path.stem}")
     started = perf_counter()
     result, checkpoint = await run_resumable_investigation(
@@ -47,6 +81,8 @@ async def predict_async(path: Path, pool: ModelPool | None = None) -> dict[str, 
         redact,
         run_id=run_id,
         model_pool=pool,
+        checkpoints=checkpoints,
+        budget=OrchestrationBudget(max_model_calls=1),
         data_kind="synthetic",
         # Live runs need a real clock so the run deadline means something.
         clock=(lambda: datetime.now(UTC)) if pool else (lambda: FIXED_CLOCK),
@@ -101,10 +137,33 @@ def predict(path: Path, pool: ModelPool | None = None) -> dict[str, object]:
 async def safe_predict_async(
     path: Path, pool: ModelPool | None = None
 ) -> dict[str, object]:
+    checkpoints = MemoryCheckpointStore()
     try:
-        return await predict_async(path, pool)
+        return await predict_async(path, pool, checkpoints=checkpoints)
     except Exception as error:  # noqa: BLE001 - one bad case must not hide the rest
-        return {"error": type(error).__name__}
+        failure: dict[str, object] = {"error": type(error).__name__}
+        checkpoint = checkpoints.load(
+            uuid5(NAMESPACE_URL, f"causivern:eval:{path.stem}"), 1
+        )
+        if checkpoint is not None:
+            trace = (
+                RunTrace.model_validate_json(checkpoint.trace_json)
+                if checkpoint.trace_json
+                else None
+            )
+            usage = (
+                (*trace.usage, *checkpoint.model_usage)
+                if trace
+                else checkpoint.model_usage
+            )
+            failure["usage"] = [item.model_dump(mode="json") for item in usage]
+            failure["tool_events"] = (
+                dict(Counter(event.status for event in trace.tool_events))
+                if trace
+                else {}
+            )
+            failure["usage_incomplete"] = checkpoint.pending_step is not None
+        return failure
 
 
 def safe_predict(path: Path, pool: ModelPool | None = None) -> dict[str, object]:
@@ -112,10 +171,18 @@ def safe_predict(path: Path, pool: ModelPool | None = None) -> dict[str, object]
 
 
 async def predict_all(
-    paths: list[Path], pool: ModelPool | None = None
+    paths: list[Path],
+    pool: ModelPool | None = None,
+    *,
+    live_scenario: str = "pipeline-oom",
 ) -> dict[str, dict[str, object]]:
     # One event loop for every case: a ModelPool keeps per-loop account state.
-    return {path.stem: await safe_predict_async(path, pool) for path in paths}
+    return {
+        path.stem: await safe_predict_async(
+            path, pool if path.stem == live_scenario else None
+        )
+        for path in paths
+    }
 
 
 def report(
@@ -129,10 +196,14 @@ def report(
         if "error" in predictions.get(case, {"error": "missing"})
     )
     latencies = [cast(float, pred["latency_ms"]) for pred in done]
-    usage = [Usage.model_validate(item) for pred in done for item in pred["usage"]]
+    usage = [
+        Usage.model_validate(item)
+        for pred in predictions.values()
+        for item in pred.get("usage", [])
+    ]
     tool_events: Counter[str] = Counter()
-    for pred in done:
-        tool_events.update(pred["tool_events"])
+    for pred in predictions.values():
+        tool_events.update(pred.get("tool_events", {}))
     model_usage = [item for item in usage if item.model_calls]
 
     def total(field):
@@ -153,6 +224,9 @@ def report(
             ),
         },
         "failed_cases": failed,
+        "usage_incomplete_cases": sorted(
+            case for case, pred in predictions.items() if pred.get("usage_incomplete")
+        ),
         "schema_valid": sum(pred["schema_valid"] is True for pred in done),
         "claims": sum(cast(int, pred["claims"]) for pred in done),
         "cited_claims": sum(cast(int, pred["cited_claims"]) for pred in done),
@@ -164,7 +238,7 @@ def report(
             "input_tokens": total("input_tokens"),
             "output_tokens": total("output_tokens"),
             "cost_microusd": total("cost_microusd"),
-            "models": sorted({f"{item.provider}/{item.model}" for item in usage}),
+            "models": sorted({f"{item.provider}/{item.model}" for item in model_usage}),
         },
         "tool_events": dict(sorted(tool_events.items())),
         "model_summaries_cited": sum(
@@ -188,6 +262,11 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--live", type=Path, metavar="POOL.json", help="free ModelPool config"
     )
+    parser.add_argument(
+        "--live-scenario",
+        default="pipeline-oom",
+        help="one verified synthetic scenario for the live smoke call",
+    )
     args = parser.parse_args(argv)
     pool = None
     if args.live:
@@ -195,9 +274,15 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(
                 "Enable CAUSIVERN_LIVE_SMOKE=1 only for confirmed free accounts."
             )
-        pool = ModelPool(PoolConfig.model_validate_json(args.live.read_text()))
+        pool = live_pool(PoolConfig.model_validate_json(args.live.read_text()))
+        if args.live_scenario not in build()[0]:
+            raise SystemExit("unknown synthetic live scenario")
     labels = json.loads(LABEL_FILE.read_text())
-    predictions = asyncio.run(predict_all(sorted(SCENARIO_DIR.glob("*.json")), pool))
+    predictions = asyncio.run(
+        predict_all(
+            sorted(SCENARIO_DIR.glob("*.json")), pool, live_scenario=args.live_scenario
+        )
+    )
     if args.predictions_out:
         args.predictions_out.write_text(json.dumps(predictions, indent=2) + "\n")
     summary = report(labels, predictions)
