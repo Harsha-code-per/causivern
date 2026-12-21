@@ -59,7 +59,7 @@ export function InteractiveCausalGraph({ graph, evidenceIndexes }: Props) {
       <p className="note" id="causal-graph-help">
         Select a claim node with Enter or Space to inspect its causal links and
         cited evidence. Select it again to clear. The full textual chain follows
-        below.
+        below when causal links are recorded.
       </p>
       <div className="causal-graph-canvas">
         {graph.layers.map((layerNodes, layerIndex) => (

@@ -4,7 +4,10 @@ import { webAuthStatus } from "../lib/web-auth";
 import type { ReactNode } from "react";
 import { InteractiveCausalGraph } from "../components/CausalGraph";
 import { ReviewPanel } from "../components/ReviewPanel";
-import { buildCausalGraph } from "../lib/causal-graph";
+import {
+  buildCausalGraph,
+  type CausalGraphEdge,
+} from "../lib/causal-graph";
 import type {
   ApprovalPackage,
   BlastRadius,
@@ -212,6 +215,7 @@ function Answer({
       </section>
     );
   }
+  const graph = buildCausalGraph(pkg);
   return (
     <section aria-labelledby="answer-title" className="answer">
       <h2 id="answer-title" className="answer-title">
@@ -254,13 +258,15 @@ function Answer({
           )}
         </p>
       )}
-      {diagnosis.causal_chain && diagnosis.causal_chain.length > 0 && (
+      {graph.nodes.length > 0 && (
         <>
           <InteractiveCausalGraph
-            graph={buildCausalGraph(pkg)}
+            graph={graph}
             evidenceIndexes={Object.fromEntries(positions)}
           />
-          <CausalChain pkg={pkg} positions={positions} />
+          {graph.edges.length > 0 && (
+            <CausalChain pkg={pkg} edges={graph.edges} positions={positions} />
+          )}
         </>
       )}
       {pkg.missing_evidence && pkg.missing_evidence.length > 0 && (
@@ -272,9 +278,11 @@ function Answer({
 
 function CausalChain({
   pkg,
+  edges,
   positions,
 }: {
   pkg: ApprovalPackage;
+  edges: CausalGraphEdge[];
   positions: Map<string, number>;
 }) {
   const endpoints = causalEndpoints(pkg);
@@ -286,12 +294,12 @@ function CausalChain({
         Causal chain
       </h3>
       <ol className="chain-flow">
-        {pkg.diagnosis?.causal_chain?.map((link, index) => {
+        {edges.map((link) => {
           const cause = describe(link.cause_claim_id);
           const effect = describe(link.effect_claim_id);
           return (
             <li
-              key={`${link.cause_claim_id}-${link.effect_claim_id}-${index}`}
+              key={link.id}
               className="chain-step"
             >
               <div className="chain-node">

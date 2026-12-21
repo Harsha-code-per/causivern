@@ -14,7 +14,7 @@ import {
   type ReactTestRenderer,
 } from "react-test-renderer";
 import ts from "typescript";
-import type { ApprovalPackage } from "./contracts.generated.ts";
+import type { ApprovalPackage, Claim } from "./contracts.generated.ts";
 import {
   buildCausalGraph,
   connectedNodeIds,
@@ -129,22 +129,36 @@ test("buildCausalGraph layers valid claims from root cause to symptom", () => {
 
 test("buildCausalGraph places intermediate causes between root cause and symptom", () => {
   const pkg = branchingPackage();
+  const diagnosis = pkg.diagnosis;
+  assert.ok(diagnosis?.root_cause);
+  const root = diagnosis.root_cause;
+  const symptom = diagnosis.symptom;
+  const intermediate = diagnosis.causal_claims?.[0];
+  assert.ok(intermediate);
+  const unrelated: Claim = {
+    id: "00000000-0000-0000-0000-000000000124",
+    statement: "Unrelated claim that is not linked",
+    evidence_ids: root.evidence_ids,
+  };
+  diagnosis.causal_claims = [intermediate, unrelated];
+
   const graph = buildCausalGraph(pkg);
   assert.deepEqual(
     graph.layers.map((layer) => layer.map((node) => node.role)),
-    [["Root cause"], ["Intermediate cause"], ["Symptom"]],
+    [
+      ["Root cause", "Intermediate cause"],
+      ["Intermediate cause"],
+      ["Symptom"],
+    ],
   );
-  const intermediate = graph.nodes.find((node) => node.role === "Intermediate cause");
-  assert.ok(intermediate);
   const detail = selectedNodeDetail(graph, intermediate.id);
   assert.equal(detail?.incoming.length, 1);
   assert.equal(detail?.outgoing.length, 1);
-  assert.equal(detail?.incoming[0].cause_claim_id, pkg.diagnosis?.root_cause?.id);
-  assert.equal(detail?.outgoing[0].effect_claim_id, pkg.diagnosis?.symptom.id);
-  assert.deepEqual(
-    [...connectedNodeIds(graph, intermediate.id)].sort(),
-    graph.nodes.map((node) => node.id).sort(),
-  );
+  assert.equal(detail?.incoming[0].cause_claim_id, root.id);
+  assert.equal(detail?.outgoing[0].effect_claim_id, symptom.id);
+  const connected = [...connectedNodeIds(graph, intermediate.id)].sort();
+  assert.ok(!connected.includes(unrelated.id));
+  assert.deepEqual(connected, [root.id, intermediate.id, symptom.id].sort());
 });
 
 test("buildCausalGraph ignores role-inconsistent links into the root cause", () => {
