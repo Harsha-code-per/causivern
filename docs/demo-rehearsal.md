@@ -7,6 +7,7 @@ Target runtime: **7 minutes** (+ 3 minutes Q&A). Always keep the offline synthet
 ## Pre-Demo Checklist (T-15 min)
 
 - [ ] Confirm `main` includes the desired PRs and run `uv run python scripts/verify_submission.py`.
+- [ ] Run the demo readiness check: `uv run python scripts/demo_preflight.py`. It verifies required owner-ready deliverables exist and replays every default offline fallback scenario into a temporary directory with offline labeling, without network calls or repository writes.
 - [ ] Pre-generate offline fallback artifacts: `uv run python scripts/demo_replay.py --out data/demo-replay`. Choose a new or empty output directory for each replay.
 - [ ] Set an ephemeral API token in your shell: `export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"`.
 - [ ] Verify no real credentials, `.env` contents, or private data appear in terminal history, screenshots, or browser tabs.
@@ -17,25 +18,63 @@ Target runtime: **7 minutes** (+ 3 minutes Q&A). Always keep the offline synthet
 | Window | Segment | What to Show | Exact Proof Point |
 |---|---|---|---|
 | `0:00–0:45` | Problem & guardrails | Show `README.md` / design diagram | Strictly read-only investigated systems, even after human approval; zero-cost local stack. |
-| `0:45–2:00` | Ingest & investigate | `POST /incidents` with an unfamiliar v1 bundle, then `POST /incidents/{id}/runs` | Deterministic `BundleAdapter` + bounded `ReadOnlyEvidenceTools`; returns `202` with validated `Run`. |
+| `0:45–2:00` | Ingest & investigate | `POST /incidents` with an unfamiliar v1 bundle, then `POST /incidents/{id}/runs` | Deterministic `BundleAdapter` + bounded `ReadOnlyEvidenceTools`; returns `201` for the incident and `202` with a validated `Run`. |
 | `2:00–3:30` | Evidence-grounded RCA | Open the Reviewer UI (`http://localhost:3000`) | One-screen summary (outcome, severity, class, confidence meter), visual + textual causal chain, clickable evidence jump links with SHA-256 provenance. |
 | `3:30–4:30` | Security & honesty | Ingest and start runs for `ambiguous-two-candidates`, `injection-in-log`, and `secret-in-log` | Ambiguous case abstains (`confidence <= 0.5`) with missing evidence; instruction-like log flagged & excluded from causes; secrets masked before persistence/export. |
 | `4:30–5:45` | Human review gate | Use a verified partial run to show disabled approval, then approve/reject a `complete` run & export Markdown | `ReviewPanel` confirmation step, replay-safe UUID `idempotency_key`, stale revision `409`, escaped Markdown download (`package.md`). |
 | `5:45–6:30` | Zero-cost resilience | Show `docs/model-pool.md` & fallback drill | Show standalone free-only model pool configuration and offline synthetic replay (`manifest.json`). |
-| `6:30–7:00` | Evaluation & limits | Summarize `docs/evaluation-report.md` | The measured figures in that report (`15/15` valid packages, `40/40` cited claims, `0` secret leaks, as counted by `verify_submission.py`); explicitly state small synthetic sample size and need for independent held-out bundles. |
+| `6:30–7:00` | Evaluation & limits | Summarize `docs/evaluation-report.md` and `docs/security-verification.md` | The measured figures in the evaluation report (`15/15` valid packages, `40/40` cited claims, `0` secret leaks, as counted by `verify_submission.py`), the adversarial synthetic suite (`10/10` passing cases), and explicit small-sample/independent-held-out limitations. |
 
 ## Offline Fallback Drill
 
 If the live API or an optional free LLM provider fails during the presentation:
-1. Switch to the pre-generated `data/demo-replay/` directory (`manifest.json` + `.package.json` + `.package.md`). Its manifest marks every artifact as offline synthetic.
+
+1. Switch to the pre-generated `data/demo-replay/` directory (`manifest.json` + `.offline-replay.package.json` + `.offline-replay.trace.json` + `.offline-replay.package.md`). Its manifest marks every artifact as offline synthetic.
 2. Do not use the Next.js UI's default fixture view as the fallback: it is not labelled as offline output. State explicitly that the replay shows **`OFFLINE SYNTHETIC REPLAY`** output, and never present recorded fixtures as live inference.
+3. Run `uv run python scripts/demo_preflight.py` if time allows; it checks deliverable presence and validates the labeled offline replay into a temporary directory without touching `data/demo-replay/`.
+
+## Q&A Grounding Notes
+
+Use these answers with the linked artifacts; avoid claims beyond the verified evidence.
+
+- **Does approval change production systems?** No. Approval records a human decision only; investigated systems stay strictly read-only at every stage, and no execution, shell, arbitrary SQL, or unrestricted HTTP tool exists. See [design-document.md](design-document.md) and [requirements.md](requirements.md).
+- **Is anything paid or billed?** No. Default operation is an offline CPU-only stack requiring no credentials. The optional model pool is free-only with conservative caps and no silent paid fallback; exhausted quota or repeated failures emit an honest `partial` package with missing evidence. See [zero-cost.md](zero-cost.md) and [model-pool.md](model-pool.md).
+- **How are diagnostic claims grounded?** Every claim cites retrieved evidence IDs validated by the v1 Pydantic contracts; unknown evidence IDs are rejected. The preflight reports `40/40` cited claims across the synthetic scenarios. See [design-document.md](design-document.md) and [evaluation-report.md](evaluation-report.md).
+- **What happens with prompt injection, secrets, or ambiguity?** Instruction-like records are flagged and excluded from cause evidence; ambiguous or contradicted leading hypotheses abstain with missing evidence; recognized credentials are redacted across nested/padded JSON keys, duplicate-key input fails closed, and exports are secret-scanned. See [security-verification.md](security-verification.md) and `evaluations/adversarial.py`.
+- **Does it work on truly unseen incidents?** The offline suite is a same-author synthetic sanity check (`15` synthetic scenarios, `12` eligible root-cause cases), not generalization proof. Independent organizer/third-party held-out bundles are still required before claiming real-world accuracy. See the limitations in [evaluation-report.md](evaluation-report.md).
+- **What if the network or a free provider fails during the demo?** Use the pre-generated offline replay fallback above, and state clearly that it is offline synthetic output rather than live inference. Live model calls are optional and never required for the deterministic investigation demo.
+- **How are new failure classes handled?** Nine generic playbooks cover the official classes and an `unknown` fallback handles new signatures, returning `partial` with missing evidence rather than looking up incident-specific answers. See [design-document.md](design-document.md).
+- **What about accessibility?** Automated keyboard, reflow, focus, reduced-motion and axe checks pass on synthetic workspaces; a manual screen-reader pass remains a known limitation. See [ACCESSIBILITY.md](../ACCESSIBILITY.md) and issues #20/#33.
+
+## Known Limitations to State Explicitly
+
+- The 15 synthetic scenarios and playbook signatures were authored in the same repository; independent unseen/organizer bundle evaluation is still pending.
+- Offline deterministic latencies are not LLM inference latencies. Live free-pool numbers in [model-pool.md](model-pool.md) are single synthetic probes and depend on provider availability and quotas at the time.
+- Refutation matching is literal and generic; semantic contradiction handling awaits a model-assisted pass.
+- Dependency graphs rely on declared `depends_on` edges only; cycles and missing edges are reported as explicit limits.
+- Manual assistive-technology verification (screen reader) and live external provider discovery remain outside offline CI.
+- The legacy single-worker API must run with one worker; multi-worker scoped deployments require the durable quota ledger and matching per-account policy.
+
+## Offline Dry-Run Verification (2026-12-21)
+
+The following credential-free commands were run from this checkout on `main` (`6a7f090`) as a pre-rehearsal offline check, not the timed live rehearsal:
+
+- `python scripts/verify_submission.py` → `ok: true`, 15 scenarios, 40/40 claims cited, 0 secret leaks, all gates true.
+- `python scripts/demo_preflight.py` → `ok: true`, no missing deliverables, no replay issues, 6 default fallback scenarios validated.
+- `python evaluations/run_offline.py` → 15/15 schema valid, 40/40 cited claims, accuracy 1.0, 0 secret leaks.
+- `python evaluations/adversarial.py` → `10/10` passed, 0 failed.
+- `python scripts/check_docs.py` → repository documentation checks passed.
+
+Timed live rehearsal timing and the published presentation link remain owner/team actions.
 
 ## Final Deliverables Checklist
 
-- [ ] Working source repository with one-command Compose setup and offline replay script
-- [ ] Versioned JSON & readable Markdown packages for practice/evaluation incidents
-- [ ] Design document (<= 4 pages) (`docs/design-document.md`)
-- [ ] Measured evaluation report & limitations (`docs/evaluation-report.md`)
-- [ ] Models, versions, prompts, config, tool inventory & usage declaration (`docs/usage-declaration.md`)
-- [ ] Security & resilience verification report (`#21`, assigned to `Cholan-kinnera`)
-- [ ] Live rehearsal completed with actual timing recorded by the team before finals (January 5, 2027)
+- [x] Working source repository with one-command Compose setup and offline replay script
+- [x] Versioned JSON & readable Markdown packages for practice/evaluation incidents
+- [x] Design document (<= 4 pages) (`docs/design-document.md`)
+- [x] Measured evaluation report & limitations (`docs/evaluation-report.md`)
+- [x] Models, versions, prompts, config, tool inventory & usage declaration (`docs/usage-declaration.md`)
+- [x] Security & resilience verification report (`docs/security-verification.md`, issue #21 merged in #71)
+- [ ] Presentation link published for Level 1 submission (owner action, issue #16)
+- [ ] Independent organizer/unseen bundle results recorded when supplied (issues #16/#23)
+- [ ] Timed live rehearsal completed with actual timing recorded by the team before finals (January 5, 2027)

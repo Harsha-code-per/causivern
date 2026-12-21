@@ -1,0 +1,37 @@
+"""Offline tests for the final demo rehearsal preflight script (#24)."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
+
+import demo_preflight
+
+
+def test_demo_preflight_passes_offline_with_labeled_fallback() -> None:
+    report = demo_preflight.run_demo_preflight()
+    assert report["ok"] is True
+    assert report["missing_deliverables"] == []
+    assert report["replay_issues"] == []
+    assert report["replay_scenarios"] == len(demo_preflight.DEFAULT_SCENARIOS)
+    assert report["credentials_required"] is False
+    assert report["network_used"] is False
+
+
+def test_demo_preflight_reports_missing_or_empty_deliverables(tmp_path: Path) -> None:
+    missing = demo_preflight.check_deliverables(tmp_path)
+    assert missing == list(demo_preflight.REQUIRED_DELIVERABLES)
+    sample = tmp_path / demo_preflight.REQUIRED_DELIVERABLES[0]
+    sample.parent.mkdir(parents=True, exist_ok=True)
+    sample.write_text("  \n", encoding="utf-8")
+    assert demo_preflight.REQUIRED_DELIVERABLES[0] in demo_preflight.check_deliverables(
+        tmp_path
+    )
+    sample.write_text("# Present\n", encoding="utf-8")
+    assert demo_preflight.REQUIRED_DELIVERABLES[
+        0
+    ] not in demo_preflight.check_deliverables(tmp_path)
