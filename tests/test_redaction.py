@@ -68,3 +68,57 @@ def test_repeated_secret_words_stay_fast() -> None:
     started = datetime.now(UTC)
     redact(body)
     assert datetime.now(UTC) - started < timedelta(seconds=5)
+
+
+def test_json_redaction_preserves_structure_for_padded_unicode_and_nested_keys() -> (
+    None
+):
+    import json
+
+    raw = json.dumps(
+        {
+            "x" * 100 + "_password": "padded-secret-value",
+            "nested_cred": {
+                "café_password": {"inner": "unicode-nested-secret"},
+                'a"_token': ["arr-secret-1", "arr-secret-2"],
+            },
+            "depends_on": ["svc-b"],
+        },
+        ensure_ascii=False,
+    )
+    scrubbed = redact(raw)
+    parsed = json.loads(scrubbed)
+    assert parsed["x" * 100 + "_password"] == "[REDACTED]"
+    assert parsed["nested_cred"]["café_password"] == "[REDACTED]"
+    assert parsed["nested_cred"]['a"_token'] == "[REDACTED]"
+    assert parsed["depends_on"] == ["svc-b"]
+    for leaked in (
+        "padded-secret-value",
+        "unicode-nested-secret",
+        "arr-secret-1",
+        "arr-secret-2",
+    ):
+        assert leaked not in scrubbed
+
+
+def test_embedded_padded_json_key_does_not_corrupt_quotes() -> None:
+    key = "x" * 100 + "_password"
+    raw = f'payload={{"{key}":"inline-secret","depends_on":["svc-b"]}}'
+    scrubbed = redact(raw)
+    assert "inline-secret" not in scrubbed
+    assert f'"{key}":"[REDACTED]"' in scrubbed
+    assert '"depends_on":["svc-b"]' in scrubbed
+
+
+def test_json_keys_duplicate_values_and_precise_numbers():
+    import json
+    from decimal import Decimal
+
+    assert "person@example.com" not in redact('{"person@example.com":"ok"}')
+    assert "1234567890" not in redact('{"code":1234567890}', ("1234567890",))
+    assert "abcdefghi" not in redact('{"message":"Bearer abcdefghi","message":"ok"}')
+    raw = '{"amount":9007199254740993.1,"large":1e400,"password":{"secret":"hidden"}}'
+    result = json.loads(redact(raw), parse_float=Decimal)
+    assert result["amount"] == Decimal("9007199254740993.1")
+    assert result["large"] == Decimal("1e400")
+    assert result["password"] == "[REDACTED]"
