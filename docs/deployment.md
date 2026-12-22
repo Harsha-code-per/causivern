@@ -82,6 +82,10 @@ CAUSIVERN_E2E_LIVE=1 uv run python scripts/verify_fullstack.py
 
 The verifier builds `@causivern/web` if `.next/BUILD_ID` is absent, runs 2 uvicorn workers, configures ephemeral `CAUSIVERN_WEB_ACCESS_TOKEN`, `CAUSIVERN_WEB_ORIGIN`, and SQLite/vault/checkpoint paths, and terminates both process groups on exit.
 
+### Live Run Progress Polling
+
+In live mode, the workspace polls `GET /api/runs/{runId}/events?after=N` and `GET /api/runs/{runId}` through authenticated server-side proxies using an incremental sequence cursor. Polling stops automatically once the run reaches a final state (`awaiting_review`, `approved`, `rejected`, `superseded`, or `failed`), when the browser tab is hidden, on error, or after the bounded attempt cap. Steps (`observe`, `investigate`, `model_synthesis`, `finalize`) are marked complete only after the API reports them, and announcements are emitted via a polite live region only when state or event sequence changes.
+
 Set CAUSIVERN_QUOTA_DB_PATH to a protected SQLite path shared by all API workers (defaults to causivern-quotas.sqlite3 alongside the run database). Keep the same per-account policy on all workers.
 
 For live reviewer access also set CAUSIVERN_WEB_ACCESS_TOKEN to a separate strong token and CAUSIVERN_WEB_ORIGIN to the exact browser origin. Authenticate using Basic auth username reviewer and that web token.

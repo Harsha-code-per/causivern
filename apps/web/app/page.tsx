@@ -4,6 +4,7 @@ import { webAuthStatus } from "../lib/web-auth";
 import type { ReactNode } from "react";
 import { InteractiveCausalGraph } from "../components/CausalGraph";
 import { ReviewPanel } from "../components/ReviewPanel";
+import { RunProgress } from "../components/RunProgress";
 import {
   buildCausalGraph,
   type CausalGraphEdge,
@@ -707,6 +708,12 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
       )}
       {paging}
       <SummaryStrip pkg={selected} run={selectedRun} mode={result.mode} />
+      <RunProgress
+        mode={result.mode}
+        runId={selectedRun.id}
+        initialState={selectedRun.state}
+        revision={selectedRun.revision}
+      />
       <div className="workspace">
         <main id="main" className="investigation" tabIndex={-1}>
           <h1 className="visually-hidden">Incident investigation and review</h1>
