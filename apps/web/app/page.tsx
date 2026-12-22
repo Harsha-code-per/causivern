@@ -3,7 +3,9 @@ import { getApiConfig, PAGE_SIZE } from "../lib/api";
 import { webAuthStatus } from "../lib/web-auth";
 import type { ReactNode } from "react";
 import { InteractiveCausalGraph } from "../components/CausalGraph";
+import { BundleUpload } from "../components/BundleUpload";
 import { ReviewPanel } from "../components/ReviewPanel";
+import { StartRunButton } from "../components/StartRunButton";
 import {
   buildCausalGraph,
   type CausalGraphEdge,
@@ -153,12 +155,15 @@ function SummaryStrip({
 function Inbox({
   packages,
   latestRuns,
-  selectedId, offset = 0,
+  selectedId,
+  offset = 0,
+  mode,
 }: {
   packages: ApprovalPackage[];
   latestRuns: Record<string, Run>;
   selectedId: string;
   offset?: number;
+  mode: WorkspaceMode;
 }) {
   return (
     <nav aria-label="Incidents" className="inbox">
@@ -187,6 +192,7 @@ function Inbox({
           );
         })}
       </ol>
+      {mode === "live" && <BundleUpload heading="Add incident bundle" compact />}
     </nav>
   );
 }
@@ -657,7 +663,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const paging = result.page && <nav aria-label="Incident pages">
     {result.page.offset > 0 && <a className="btn btn-secondary" href={`?offset=${Math.max(0, result.page.offset - PAGE_SIZE)}`}>Previous incidents</a>}
     {result.page.hasMore && <a className="btn btn-secondary" href={`?offset=${result.page.offset + PAGE_SIZE}`}>Next incidents</a>}
-    {result.page.unavailable.length > 0 && <ul>{result.page.unavailable.map(({incident, status}) => <li key={incident.id}>{incident.signals[0]?.summary ?? incident.id} — {status === "unstarted" ? "No investigation run" : "Unavailable"}</li>)}</ul>}
+    {result.page.unavailable.length > 0 && <ul className="unstarted-list">{result.page.unavailable.map(({incident, status}) => <li key={incident.id} className="unstarted-item"><span>{incident.signals[0]?.summary ?? incident.id} — {status === "unstarted" ? "No investigation run" : "Unavailable"}</span>{status === "unstarted" && result.mode === "live" && <StartRunButton incidentId={incident.id} />}</li>)}</ul>}
   </nav>;
 
   if (result.status === "error") {
@@ -681,7 +687,11 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         <main id="main" className="state">
           <h1>No incidents on this page</h1>
           {paging}
-          <p>Ingest an incident bundle through the API to start an investigation.</p>
+          {result.mode === "live" ? (
+            <BundleUpload heading="Upload an incident bundle to start an investigation" />
+          ) : (
+            <p>Connect a live API server to upload incident bundles and start investigations.</p>
+          )}
         </main>
       </Shell>
     );
@@ -736,6 +746,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           latestRuns={result.latestRuns}
           selectedId={selected.incident.id}
           offset={offset}
+          mode={result.mode}
         />
       </div>
     </Shell>
