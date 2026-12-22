@@ -131,14 +131,26 @@ export function ReviewPanel({
       </p>
 
       {mode === "live" && (
-        <p className="export-row">
+        <div className="export-row" role="group" aria-label={`Export artifacts for revision ${revision}`}>
           <a
             href={`/api/runs/${encodeURIComponent(runId)}/package.md?revision=${revision}`}
             className="export-link"
           >
             Download Markdown package (rev {revision})
           </a>
-        </p>
+          <a
+            href={`/api/runs/${encodeURIComponent(runId)}/package.json?revision=${revision}`}
+            className="export-link"
+          >
+            Download JSON package (rev {revision})
+          </a>
+          <a
+            href={`/api/runs/${encodeURIComponent(runId)}/trace?revision=${revision}`}
+            className="export-link"
+          >
+            Download audit trace (rev {revision})
+          </a>
+        </div>
       )}
 
       {eligibility.reason && <p className="review-notice">{eligibility.reason}</p>}
