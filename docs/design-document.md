@@ -56,6 +56,6 @@ The OpenAI-compatible gateway supports explicit profiles for NVIDIA NIM, AMD/Fir
 
 - The 15 synthetic scenarios were authored alongside the playbook signatures; independent held-out evaluation bundles are still required to substantiate generalization claims.
 - Default CI and the evaluation are deterministic and credential-free. An opt-in live smoke routes one synthetic scenario through the free model pool, but no real-provider run is recorded and multi-scenario live benchmarking is not implemented.
-- Local durability uses SQLite; the scoped multi-worker API uses a workspace-scoped WAL store (#47). Asynchronous queued execution is follow-up work.
+- Local durability uses SQLite; the scoped multi-worker API supports workspace-scoped WAL storage (#47) and hosted PostgreSQL (#87). Asynchronous queued execution is follow-up work.
 - Dependency graphs rely on declared `depends_on` edges only.
 - Refutation matching is literal and generic; semantic contradiction handling awaits model-assisted passes.
