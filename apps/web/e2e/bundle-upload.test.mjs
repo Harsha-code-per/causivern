@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { chromium } from "playwright";
 
@@ -11,10 +11,7 @@ test("upload synthetic incident bundle and investigate end to end", async () => 
   assert.equal(url.hostname, "127.0.0.1");
   const password = process.env.CAUSIVERN_TEST_WEB_TOKEN;
   assert.ok(password, "CAUSIVERN_TEST_WEB_TOKEN is required");
-  const bundlePath = resolve(
-    process.cwd(),
-    "evaluations/dataset/scenarios/pipeline-oom.json",
-  );
+  const bundlePath = fileURLToPath(new URL("../../../evaluations/dataset/scenarios/pipeline-oom.json", import.meta.url));
 
   const browser = await chromium.launch({
     executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined,

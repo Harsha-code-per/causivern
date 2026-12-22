@@ -192,7 +192,7 @@ function Inbox({
           );
         })}
       </ol>
-      {mode === "live" && <BundleUpload heading="Add incident bundle" compact />}
+      {mode === "live" && <BundleUpload heading="Add incident bundle" compact offset={offset} />}
     </nav>
   );
 }
@@ -663,7 +663,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const paging = result.page && <nav aria-label="Incident pages">
     {result.page.offset > 0 && <a className="btn btn-secondary" href={`?offset=${Math.max(0, result.page.offset - PAGE_SIZE)}`}>Previous incidents</a>}
     {result.page.hasMore && <a className="btn btn-secondary" href={`?offset=${result.page.offset + PAGE_SIZE}`}>Next incidents</a>}
-    {result.page.unavailable.length > 0 && <ul className="unstarted-list">{result.page.unavailable.map(({incident, status}) => <li key={incident.id} className="unstarted-item"><span>{incident.signals[0]?.summary ?? incident.id} — {status === "unstarted" ? "No investigation run" : "Unavailable"}</span>{status === "unstarted" && result.mode === "live" && <StartRunButton incidentId={incident.id} />}</li>)}</ul>}
+    {result.page.unavailable.length > 0 && <ul className="unstarted-list">{result.page.unavailable.map(({incident, status}) => <li key={incident.id} className="unstarted-item"><span>{incident.signals[0]?.summary ?? incident.id} — {status === "unstarted" ? "No investigation run" : "Unavailable"}</span>{status === "unstarted" && result.mode === "live" && <StartRunButton incidentId={incident.id} offset={offset} />}</li>)}</ul>}
   </nav>;
 
   if (result.status === "error") {
@@ -673,6 +673,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           <h1>Incidents unavailable</h1>
           <p role="alert">{result.message}</p>
           {paging}
+          {result.mode === "live" && <BundleUpload offset={offset} />}
           <a href="?" className="btn btn-secondary">
             Try again
           </a>
@@ -688,7 +689,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           <h1>No incidents on this page</h1>
           {paging}
           {result.mode === "live" ? (
-            <BundleUpload heading="Upload an incident bundle to start an investigation" />
+            <BundleUpload heading="Upload an incident bundle to start an investigation" offset={offset} />
           ) : (
             <p>Connect a live API server to upload incident bundles and start investigations.</p>
           )}

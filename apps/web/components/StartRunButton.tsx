@@ -6,11 +6,13 @@ import { useRef, useState } from "react";
 type StartRunButtonProps = {
   incidentId: string;
   label?: string;
+  offset?: number;
 };
 
 export function StartRunButton({
   incidentId,
   label = "Start investigation",
+  offset = 0,
 }: StartRunButtonProps) {
   const router = useRouter();
   const attemptKeyRef = useRef<string | null>(null);
@@ -48,7 +50,7 @@ export function StartRunButton({
       }
       attemptKeyRef.current = null;
       setStatus("Investigation started.");
-      router.push(`/?incident=${encodeURIComponent(incidentId)}`);
+      router.push(`/?offset=${offset}&incident=${encodeURIComponent(incidentId)}`);
       router.refresh();
     } catch {
       setError("Network error while starting investigation. Retry safely; the request is idempotent.");

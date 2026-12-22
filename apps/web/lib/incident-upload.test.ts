@@ -106,6 +106,7 @@ test("handleIngestIncident forwards valid JSON bundle and returns safe id", asyn
   assert.equal(res.headers.get("cache-control"), "no-store");
   assert.deepEqual(await res.json(), { id: INC_ID });
   assert.equal(seen[0].path, "/incidents");
+  assert.equal(seen[0].body, '{"schema_version":"1.0","records":[]}');
 });
 
 test("handleStartRun enforces CSRF, UUID, auth, idempotency key, and forwards cleanly", async () => {
@@ -180,4 +181,13 @@ test("handleStartRun enforces CSRF, UUID, auth, idempotency key, and forwards cl
     path: `/incidents/${INC_ID}/runs`,
     body: JSON.stringify({ idempotency_key: KEY }),
   });
+});
+
+test("streamed oversized and invalid UTF-8 bundles never reach upstream", async () => {
+  const deps = { hasConfig: true, configuredOrigin: ORIGIN, authStatus: () => 200 as const,
+    fetchUpstream: async () => { throw new Error("unexpected upstream"); } };
+  for (const [bytes, expected] of [[new Uint8Array(MAX_BUNDLE_BYTES + 1), 413], [new Uint8Array([123, 34, 120, 34, 58, 34, 255, 34, 125]), 400]] as const) {
+    const stream = new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(bytes); controller.close(); } });
+    assert.equal((await handleIngestIncident(makeReq(ORIGIN + "/api/incidents", stream), deps)).status, expected);
+  }
 });

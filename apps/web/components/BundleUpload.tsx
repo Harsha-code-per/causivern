@@ -7,15 +7,18 @@ import { MAX_BUNDLE_BYTES } from "../lib/incident-upload";
 type BundleUploadProps = {
   heading?: string;
   compact?: boolean;
+  offset?: number;
 };
 
 export function BundleUpload({
   heading = "Upload incident bundle",
   compact = false,
+  offset = 0,
 }: BundleUploadProps) {
   const router = useRouter();
   const inputId = useId();
   const hintId = useId();
+  const attemptKeyRef = useRef<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [startImmediately, setStartImmediately] = useState(true);
@@ -38,7 +41,7 @@ export function BundleUpload({
       return;
     }
     if (file.size > MAX_BUNDLE_BYTES) {
-      setError("Incident bundle exceeds the 10 MiB size limit.");
+      setError("Incident bundle exceeds the 4 MiB size limit.");
       setStatus("");
       return;
     }
@@ -47,9 +50,11 @@ export function BundleUpload({
     setError(null);
     setStatus("Uploading incident bundle...");
 
+    let uploaded = false;
     try {
-      const text = await file.text();
+      let text: string;
       try {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
         const parsed: unknown = JSON.parse(text);
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
           setError("Incident bundle must be a JSON object.");
@@ -81,14 +86,17 @@ export function BundleUpload({
       }
 
       const incidentId = ingestData.id;
+      uploaded = true;
       if (startImmediately) {
         setStatus("Bundle uploaded. Starting read-only investigation...");
+        const key = attemptKeyRef.current ?? crypto.randomUUID();
+        attemptKeyRef.current = key;
         const runRes = await fetch(
           `/api/incidents/${encodeURIComponent(incidentId)}/runs`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ idempotency_key: crypto.randomUUID() }),
+            body: JSON.stringify({ idempotency_key: key }),
           },
         );
         const runData = (await runRes.json().catch(() => null)) as
@@ -100,24 +108,27 @@ export function BundleUpload({
               ? `Bundle uploaded, but could not start investigation: ${runData.detail}`
               : `Bundle uploaded, but could not start investigation (${runRes.status}).`,
           );
-          setStatus("Incident added without an investigation run.");
+          setStatus("Incident added. Retry safely to recover the investigation.");
           router.refresh();
           return;
         }
+        attemptKeyRef.current = null;
         setStatus("Investigation started. Opening incident...");
         if (fileRef.current) fileRef.current.value = "";
         setSelectedName(null);
-        router.push(`/?incident=${encodeURIComponent(incidentId)}`);
+        router.push(`/?offset=${ingestRes.status === 201 ? 0 : offset}&incident=${encodeURIComponent(incidentId)}`);
         router.refresh();
       } else {
+        attemptKeyRef.current = null;
         setStatus("Incident bundle uploaded. Start an investigation when ready.");
         if (fileRef.current) fileRef.current.value = "";
         setSelectedName(null);
         router.refresh();
       }
     } catch {
-      setError("Network error while uploading the incident bundle.");
+      setError(uploaded ? "Bundle uploaded. Investigation response unavailable; retry safely." : "Network error while uploading the incident bundle.");
       setStatus("");
+      if (uploaded) router.refresh();
     } finally {
       setBusy(false);
     }
@@ -132,7 +143,7 @@ export function BundleUpload({
     >
       <p className="bundle-upload-title">{heading}</p>
       <label htmlFor={inputId} className="field-label">
-        Incident bundle (JSON, max 10 MiB)
+        Incident bundle (JSON, max 4 MiB)
       </label>
       <input
         id={inputId}
@@ -143,6 +154,7 @@ export function BundleUpload({
         className="bundle-file-input"
         disabled={busy}
         onChange={(event) => {
+          attemptKeyRef.current = null;
           setSelectedName(event.target.files?.[0]?.name ?? null);
           setError(null);
         }}

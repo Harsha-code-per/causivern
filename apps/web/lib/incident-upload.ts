@@ -4,7 +4,7 @@
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const MAX_BUNDLE_BYTES = 10 * 1024 * 1024;
+export const MAX_BUNDLE_BYTES = 4 * 1024 * 1024;
 export const MAX_START_RUN_BYTES = 16 * 1024;
 
 function noStoreJson(body: unknown, status: number): Response {
@@ -70,7 +70,11 @@ export async function readBoundedText(
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return { ok: true, text: new TextDecoder("utf-8").decode(merged) };
+  try {
+    return { ok: true, text: new TextDecoder("utf-8", { fatal: true }).decode(merged) };
+  } catch {
+    return { ok: false, status: 400, detail: "invalid UTF-8 request body" };
+  }
 }
 
 function safeIngestError(status: number): string {
@@ -81,7 +85,7 @@ function safeIngestError(status: number): string {
     return "An incident bundle with this identifier already exists with different content.";
   }
   if (status === 413) {
-    return "Incident bundle exceeds the 10 MiB size limit.";
+    return "Incident bundle exceeds the 4 MiB size limit.";
   }
   if (status === 401 || status === 403) {
     return "API authentication failed for bundle upload.";
@@ -97,7 +101,7 @@ function safeStartRunError(status: number): string {
     return "Incident was not found.";
   }
   if (status === 409) {
-    return "An investigation for this incident is already awaiting review.";
+    return "An investigation is already active. Retry with the same request key.";
   }
   if (status === 400 || status === 422) {
     return "Invalid start-investigation request.";
@@ -220,6 +224,16 @@ export async function handleStartRun(
         body: JSON.stringify({ idempotency_key: rawKey }),
       },
     );
+    if (upstream.status === 409 && !upstream.headers.has("Retry-After")) {
+      const existing = await deps.fetchUpstream(`/incidents/${encodeURIComponent(incidentId)}/runs?limit=1`, { method: "GET" });
+      if (existing.ok) {
+        const runs = await existing.json() as { id?: unknown; state?: unknown; revision?: unknown }[];
+        const run = runs[0];
+        if (typeof run?.id === "string" && UUID_RE.test(run.id) && run.state === "awaiting_review") {
+          return noStoreJson({ id: run.id, state: run.state, revision: run.revision }, 200);
+        }
+      }
+    }
     if (!upstream.ok) {
       return noStoreJson({ detail: safeStartRunError(upstream.status) }, upstream.status);
     }
