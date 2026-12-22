@@ -64,3 +64,17 @@ def test_postgres_checkpoint_claim_and_persistence(dsn: str) -> None:
         first.save(checkpoint)
     with second.claim(run_id, 1):
         assert second.load(run_id, 1) == checkpoint
+
+
+def test_hosted_factory_rejects_missing_database(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from causivern_api.multiworker import create_scoped_app_from_env
+
+    monkeypatch.setenv(
+        "CAUSIVERN_WORKSPACE_TOKENS", '{"demo":"synthetic-reviewer-token"}'
+    )
+    monkeypatch.setenv("CAUSIVERN_REQUIRE_POSTGRES", "1")
+    monkeypatch.delenv("CAUSIVERN_DATABASE_URL", raising=False)
+    with pytest.raises(ValueError, match="hosted PostgreSQL"):
+        create_scoped_app_from_env()

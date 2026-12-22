@@ -1100,6 +1100,22 @@ def create_scoped_app_from_env() -> FastAPI:
     authenticator = WorkspaceAuthenticator.from_env("CAUSIVERN_WORKSPACE_TOKENS")
     db_path = Path(os.environ.get("CAUSIVERN_DB_PATH") or "data/causivern.sqlite3")
     dsn = os.environ.get("CAUSIVERN_DATABASE_URL")
+    if os.environ.get("CAUSIVERN_REQUIRE_POSTGRES") == "1":
+        if not dsn or not os.environ.get("CAUSIVERN_VAULT_KEY"):
+            raise ValueError("hosted PostgreSQL and vault configuration required")
+        try:
+            ssl_mode = psycopg.conninfo.conninfo_to_dict(dsn).get("sslmode")
+        except psycopg.Error:
+            raise ValueError(
+                "invalid hosted PostgreSQL connection configuration"
+            ) from None
+        if ssl_mode not in ("require", "verify-ca", "verify-full"):
+            raise ValueError("hosted PostgreSQL requires TLS")
+        if (
+            load_master_key_from_env("CAUSIVERN_FINGERPRINT_KEY")
+            == load_master_key_from_env()
+        ):
+            raise ValueError("vault and fingerprint keys must be distinct")
     store: StoreBackend = (
         PostgresWorkspaceStore(
             dsn, load_master_key_from_env("CAUSIVERN_FINGERPRINT_KEY")

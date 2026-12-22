@@ -9,6 +9,8 @@ services:
     healthCheckPath: /health
     autoDeployTrigger: checksPass
     envVars:
+      - key: CAUSIVERN_REQUIRE_POSTGRES
+        value: "1"
       - key: CAUSIVERN_DATABASE_URL
         sync: false
       - key: CAUSIVERN_WORKSPACE_TOKENS
