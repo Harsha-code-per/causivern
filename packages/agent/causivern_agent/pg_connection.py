@@ -21,7 +21,19 @@ class PostgresConnection:
                     self._connection.execute(statement)
 
     def connect(self) -> psycopg.Connection[Any]:
+        parameters = psycopg.conninfo.conninfo_to_dict(self._dsn)
+        host = parameters.get("host", "")
+        hostaddr = parameters.get("hostaddr", host)
+        local = host in ("127.0.0.1", "::1", "localhost") and hostaddr in (
+            "127.0.0.1",
+            "::1",
+            "localhost",
+        )
+        if not local and parameters.get("sslmode") not in ("verify-ca", "verify-full"):
+            raise ValueError("remote PostgreSQL requires certificate verification")
         conn = psycopg.connect(self._dsn, autocommit=True, connect_timeout=5)
+        conn.execute("SET lock_timeout TO '5s'")
+        conn.execute("SET statement_timeout TO '15s'")
         conn.execute("SET search_path TO causivern, pg_catalog")
         return conn
 

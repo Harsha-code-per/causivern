@@ -246,11 +246,11 @@ class DocumentCredentialStore:
     def _save(self, entries: dict[str, dict[str, dict[str, object]]]) -> None:
         raise NotImplementedError
 
-    def _transaction(self) -> AbstractContextManager[None]:
+    def _transaction(self, *, read_only: bool = False) -> AbstractContextManager[None]:
         raise NotImplementedError
 
     def get_configs(self, workspace_id: str) -> list[dict[str, object]]:
-        with self._transaction():
+        with self._transaction(read_only=True):
             raw = (
                 self._load()
                 .get("__settings__", {})
@@ -282,7 +282,7 @@ class DocumentCredentialStore:
             self._save(entries)
 
     def get(self, workspace_id: str, provider: Provider) -> CredentialRecord | None:
-        with self._transaction():
+        with self._transaction(read_only=True):
             raw = self._load().get(workspace_id, {}).get(provider.value)
             if raw is None:
                 return None
@@ -322,7 +322,7 @@ class DocumentCredentialStore:
             return True
 
     def list_workspace(self, workspace_id: str) -> dict[Provider, CredentialRecord]:
-        with self._transaction():
+        with self._transaction(read_only=True):
             bucket = self._load().get(workspace_id, {})
             result: dict[Provider, CredentialRecord] = {}
             for raw_provider, raw_record in bucket.items():
@@ -421,7 +421,7 @@ class FileCredentialStore(DocumentCredentialStore):
             raise
 
     @contextmanager
-    def _transaction(self) -> Iterator[None]:
+    def _transaction(self, *, read_only: bool = False) -> Iterator[None]:
         with self._lock:
             self._check_existing_path()
             self._path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)

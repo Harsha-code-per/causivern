@@ -12,6 +12,7 @@ import asyncio
 import fcntl
 import hmac
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -36,6 +37,7 @@ from causivern_agent.byok import (
 from causivern_agent.investigation import InvestigationResult, investigate
 from causivern_agent.model_pool import PoolAccount
 from causivern_agent.orchestrator import (
+    CheckpointBusyError,
     CheckpointStore,
     FileCheckpointStore,
     OrchestrationError,
@@ -529,6 +531,10 @@ class SqliteWorkspaceStore(RelationalWorkspaceStore):
 
 
 class PostgresWorkspaceStore(RelationalWorkspaceStore):
+    def ready(self) -> None:
+        with self._lock:
+            self._db.execute("SELECT 1")
+
     def __init__(self, dsn: str, fingerprint_key: bytes) -> None:
         self._lock = threading.RLock()
         self._fingerprint_key = fingerprint_key
@@ -732,6 +738,9 @@ def create_scoped_app(
     @app.exception_handler(sqlite3.Error)
     @app.exception_handler(OSError)
     async def _storage_error(_: Request, _exc: Exception) -> JSONResponse:
+        logging.getLogger(__name__).warning(
+            "storage operation failed (%s)", type(_exc).__name__
+        )
         return JSONResponse(
             {"detail": "local storage unavailable"},
             status_code=503,
@@ -751,6 +760,8 @@ def create_scoped_app(
 
     @app.get("/health")
     def health() -> dict[str, str]:
+        if isinstance(store, PostgresWorkspaceStore):
+            store.ready()
         return {"status": "ok"}
 
     @app.get("/openapi.json", include_in_schema=False)
@@ -862,6 +873,18 @@ def create_scoped_app(
                         )
                     )
                 )
+            except CheckpointBusyError:
+                replay = await run_in_threadpool(
+                    store.run_for_key, workspace_id, incident_id, body.idempotency_key
+                )
+                if replay is not None:
+                    response.status_code = 200
+                    return replay.run()
+                raise HTTPException(
+                    409,
+                    "investigation is in progress; retry with the same idempotency key",
+                    headers={"Retry-After": "1", "Cache-Control": "no-store"},
+                ) from None
             except OrchestrationError:
                 raise HTTPException(
                     503,
@@ -1109,8 +1132,8 @@ def create_scoped_app_from_env() -> FastAPI:
             raise ValueError(
                 "invalid hosted PostgreSQL connection configuration"
             ) from None
-        if ssl_mode not in ("require", "verify-ca", "verify-full"):
-            raise ValueError("hosted PostgreSQL requires TLS")
+        if ssl_mode not in ("verify-ca", "verify-full"):
+            raise ValueError("hosted PostgreSQL requires verified TLS")
         if (
             load_master_key_from_env("CAUSIVERN_FINGERPRINT_KEY")
             == load_master_key_from_env()

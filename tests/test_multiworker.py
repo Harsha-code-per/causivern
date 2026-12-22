@@ -69,8 +69,9 @@ def test_two_workers_share_consistent_state_and_serialize_concurrency(
         worker1 = SqliteWorkspaceStore(db_path)
         worker2 = SqliteWorkspaceStore(db_path)
     try:
-        app1 = create_scoped_app(worker1, _auth())
-        app2 = create_scoped_app(worker2, _auth())
+        auth = WorkspaceAuthenticator({f"test-{uuid4()}": _TOKEN_A})
+        app1 = create_scoped_app(worker1, auth)
+        app2 = create_scoped_app(worker2, auth)
         c1 = TestClient(app1)
         c2 = TestClient(app2)
 
@@ -100,6 +101,9 @@ def test_two_workers_share_consistent_state_and_serialize_concurrency(
         assert sorted([r1[0], r2[0]]) == [200, 202]
         assert r1[1] == r2[1]
         run_id = r1[1]
+        history = c2.get(f"/incidents/{inc_id}/runs", headers=_HEAD_A)
+        assert history.status_code == 200
+        assert [run["id"] for run in history.json()] == [run_id]
 
         # Concurrent distinct review decisions: exactly one wins, the other gets 409.
         def review_on(client: TestClient, decision: str) -> int:

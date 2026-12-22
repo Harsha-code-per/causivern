@@ -7,8 +7,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from uuid import UUID
 
-from .byok import DocumentCredentialStore
-from .orchestrator import OrchestrationError, WorkflowCheckpoint
+from .byok import ByokError, DocumentCredentialStore
+from .orchestrator import CheckpointBusyError, OrchestrationError, WorkflowCheckpoint
 from .pg_connection import PostgresConnection
 
 
@@ -22,8 +22,11 @@ class PostgresCredentialStore(DocumentCredentialStore):
         )
 
     @contextmanager
-    def _transaction(self) -> Iterator[None]:
+    def _transaction(self, *, read_only: bool = False) -> Iterator[None]:
         with self._lock:
+            if read_only:
+                yield
+                return
             self._db.execute("BEGIN IMMEDIATE")
             try:
                 yield
@@ -37,7 +40,20 @@ class PostgresCredentialStore(DocumentCredentialStore):
         row = self._db.execute(
             "SELECT document FROM vault_document WHERE id = 1"
         ).fetchone()
-        return json.loads(row[0]) if row else {}
+        if row is None:
+            return {}
+        try:
+            entries = json.loads(row[0])
+            if not isinstance(entries, dict):
+                raise TypeError
+            for bucket in entries.values():
+                if not isinstance(bucket, dict) or not all(
+                    isinstance(record, dict) for record in bucket.values()
+                ):
+                    raise TypeError
+            return entries
+        except (ValueError, TypeError):
+            raise ByokError("credential_store_corrupt") from None
 
     def _save(self, entries: dict[str, dict[str, dict[str, object]]]) -> None:
         self._db.execute(
@@ -63,7 +79,7 @@ class PostgresCheckpointStore:
         with self._db.connect() as conn:
             row = conn.execute("SELECT pg_try_advisory_lock(%s)", (key,)).fetchone()
             if not row or not row[0]:
-                raise OrchestrationError("checkpoint is already running")
+                raise CheckpointBusyError("checkpoint is already running")
             try:
                 yield
             finally:
