@@ -3,7 +3,7 @@
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const REV_RE = /^[1-9][0-9]{0,5}$/;
+const REV_RE = /^[1-9][0-9]*$/;
 
 export type ExportKind = "package" | "trace";
 
@@ -88,6 +88,9 @@ export async function handleRunJsonExport(
     const upstream = await deps.fetchUpstream(
       `/runs/${encodeURIComponent(runId)}/${meta.upstreamPath}${rev.query}`,
     );
+    if (upstream.status === 401) {
+      return noStoreJson({ detail: "API authentication failed" }, 502);
+    }
     if (!upstream.ok) {
       return noStoreJson({ detail: `${meta.label} unavailable` }, upstream.status);
     }

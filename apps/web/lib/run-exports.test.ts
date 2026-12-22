@@ -12,6 +12,7 @@ const RUN_ID = "11111111-2222-3333-4444-555555555555";
 test("validateRevisionParam accepts positive integers and rejects bad values", () => {
   assert.deepEqual(validateRevisionParam(null), { ok: true, query: "", revision: null });
   assert.deepEqual(validateRevisionParam("2"), { ok: true, query: "?revision=2", revision: "2" });
+  assert.equal(validateRevisionParam("1000000").ok, true);
   assert.equal(validateRevisionParam("0").ok, false);
   assert.equal(validateRevisionParam("-1").ok, false);
   assert.equal(validateRevisionParam("1&x=2").ok, false);
@@ -131,4 +132,13 @@ test("handleRunJsonExport fails closed on invalid revision, upstream error, and 
   );
   assert.equal(badJson.status, 502);
   assert.equal(badJson.headers.get("cache-control"), "no-store");
+});
+
+test("upstream authentication failure is distinct from reviewer authentication", async () => {
+  const response = await handleRunJsonExport(
+    new Request(`http://127.0.0.1/api/runs/${RUN_ID}/trace`), RUN_ID, "trace",
+    { hasConfig: true, authStatus: () => 200, fetchUpstream: async () => new Response("", { status: 401 }) },
+  );
+  assert.equal(response.status, 502);
+  assert.equal(response.headers.get("cache-control"), "no-store");
 });
