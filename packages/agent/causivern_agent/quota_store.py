@@ -16,8 +16,10 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from .budget import AccountQuota, DailyQuotaExceeded, QuotaExceeded
+from .pg_connection import PostgresConnection
 
 _WINDOW_SECONDS = 60.0
 _AUTH_DISABLE_REASONS = frozenset({"provider_http_401", "provider_http_403"})
@@ -84,23 +86,11 @@ def _check_safe_path(path: Path) -> None:
         os.close(fd)
 
 
-class SqliteQuotaStore:
+class RelationalQuotaStore:
     """Thread-safe and process-safe SQLite WAL quota ledger."""
 
-    def __init__(self, path: str | Path) -> None:
-        self._path = Path(path)
-        _check_safe_path(self._path)
-        self._lock = threading.RLock()
-        self._db = sqlite3.connect(
-            self._path,
-            timeout=5.0,
-            isolation_level=None,
-            check_same_thread=False,
-        )
-        self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=FULL")
-        self._db.execute("PRAGMA busy_timeout=5000")
-        self._db.executescript(_SCHEMA)
+    _db: sqlite3.Connection | PostgresConnection
+    _lock: Any
 
     def close(self) -> None:
         with self._lock:
@@ -147,13 +137,20 @@ class SqliteQuotaStore:
         """Operator migration: preserve counters and reject stale worker policies."""
         if min(replacement) <= 0:
             raise ValueError("quota limits must be positive")
-        with self._lock, self._db:
-            result = self._db.execute(
-                "UPDATE quota_limits SET rpm = ?, calls = ?, tokens = ? WHERE scope_key = ? AND rpm = ? AND calls = ? AND tokens = ?",
-                (*replacement, scope_key, *expected),
-            )
-            if result.rowcount != 1:
-                raise QuotaExceeded("quota policy mismatch")
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                result = self._db.execute(
+                    "UPDATE quota_limits SET rpm = ?, calls = ?, tokens = ? WHERE scope_key = ? AND rpm = ? AND calls = ? AND tokens = ?",
+                    (*replacement, scope_key, *expected),
+                )
+                if result.rowcount != 1:
+                    raise QuotaExceeded("quota policy mismatch")
+                self._db.execute("COMMIT")
+            except Exception:
+                if self._db.in_transaction:
+                    self._db.execute("ROLLBACK")
+                raise
 
     def reserve(
         self,
@@ -177,7 +174,7 @@ class SqliteQuotaStore:
                 cutoff = now_epoch - _WINDOW_SECONDS
                 limits = (calls_per_minute, max_daily_calls, max_daily_tokens)
                 self._db.execute(
-                    "INSERT OR IGNORE INTO quota_limits VALUES (?, ?, ?, ?)",
+                    "INSERT INTO quota_limits VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
                     (scope_key, *limits),
                 )
                 canonical = self._db.execute(
@@ -425,12 +422,41 @@ class SqliteQuotaStore:
             )
 
 
+class SqliteQuotaStore(RelationalQuotaStore):
+    def __init__(self, path: str | Path) -> None:
+        self._path = Path(path)
+        _check_safe_path(self._path)
+        self._lock = threading.RLock()
+        self._db = sqlite3.connect(
+            self._path,
+            timeout=5.0,
+            isolation_level=None,
+            check_same_thread=False,
+        )
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA synchronous=FULL")
+        self._db.execute("PRAGMA busy_timeout=5000")
+        self._db.executescript(_SCHEMA)
+
+
+class PostgresQuotaStore(RelationalQuotaStore):
+    def __init__(self, dsn: str) -> None:
+        self._lock = threading.RLock()
+        self._db = PostgresConnection(
+            dsn,
+            _SCHEMA.replace(" REAL ", " DOUBLE PRECISION ").replace(
+                " INTEGER ", " BIGINT "
+            ),
+            8702,
+        )
+
+
 class DurableAccountQuota(AccountQuota):
     """AccountQuota backed by a shared cross-process SqliteQuotaStore."""
 
     def __init__(
         self,
-        store: SqliteQuotaStore,
+        store: RelationalQuotaStore,
         scope_key: str,
         calls_per_minute: int,
         daily_calls: int,
