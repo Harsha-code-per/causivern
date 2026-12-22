@@ -5,6 +5,7 @@ import type { ApprovalPackage, Incident, Run } from "./contracts.generated";
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_TIMEOUT_MS = 8000;
+const HOSTED_TIMEOUT_MS = 90_000;
 export const PAGE_SIZE = 25;
 
 export type ApiConfig = {
@@ -42,7 +43,7 @@ export async function apiFetch(
   config: ApiConfig,
   path: string,
   init: RequestInit = {},
-  timeoutMs = DEFAULT_TIMEOUT_MS,
+  timeoutMs = config.baseUrl.startsWith("https://") ? HOSTED_TIMEOUT_MS : DEFAULT_TIMEOUT_MS,
 ): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${config.token}`);

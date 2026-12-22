@@ -43,8 +43,11 @@ class PostgresConnection:
                     "SELECT pg_advisory_xact_lock(%s)", (self._lock_id,)
                 )
             except Exception:
-                self._connection.rollback()
-                self._transaction_active = False
+                try:
+                    if not self._connection.closed:
+                        self._connection.rollback()
+                finally:
+                    self._transaction_active = False
                 raise
         if statement in ("COMMIT", "ROLLBACK"):
             try:
