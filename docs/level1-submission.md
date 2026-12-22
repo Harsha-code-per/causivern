@@ -18,6 +18,7 @@ Latest local offline preflight with this updated checker (based on `main` `6a7f0
 
 - **Offline synthetic packages, traces and Markdown:** `uv run python scripts/demo_replay.py --out data/demo-replay` runs the deterministic investigator with zero credentials or network calls. Choose a new or empty output directory. It writes validated `.offline-replay.package.json`, `.offline-replay.trace.json` and `.offline-replay.package.md` files plus a labeled `manifest.json` (`OFFLINE SYNTHETIC REPLAY`).
 - **Live authenticated API:** `GET /runs/{run_id}/package` returns the validated `ApprovalPackage`, `GET /runs/{run_id}/trace` returns the exported `RunTrace`, and `GET /runs/{run_id}/package.md` returns the escaped Markdown report. Every request requires the configured bearer token; artifacts derive from the same validated contract and stay read-only.
+- **Reviewer UI downloads (live mode):** Next to the Markdown export in the Human review panel, authenticated reviewers can download the revision-bound JSON approval package (`/api/runs/{run_id}/package.json?revision=N`) and audit trace (`/api/runs/{run_id}/trace?revision=N`). Both proxy routes enforce reviewer auth, UUID/revision validation, `Cache-Control: no-store`, and `X-Content-Type-Options: nosniff`; the API token remains strictly server-side.
 
 ## Checklist
 
