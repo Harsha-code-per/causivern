@@ -12,6 +12,7 @@ import pytest
 from causivern_agent.byok import ByokSettingsService, EncryptedCredentialVault
 from causivern_agent.model_config import Provider
 from causivern_api.multiworker import (
+    PostgresWorkspaceStore,
     SqliteWorkspaceStore,
     WorkspaceAuthenticator,
     create_scoped_app,
@@ -52,15 +53,25 @@ def test_authenticator_rejects_weak_and_duplicate_tokens() -> None:
         WorkspaceAuthenticator({"../bad": _TOKEN_A})
 
 
+@pytest.mark.parametrize("backend", ["sqlite", "postgres"])
 def test_two_workers_share_consistent_state_and_serialize_concurrency(
     tmp_path: Path,
+    backend: str,
 ) -> None:
     db_path = tmp_path / "mw.sqlite3"
-    worker1 = SqliteWorkspaceStore(db_path)
-    worker2 = SqliteWorkspaceStore(db_path)
+    if backend == "postgres":
+        dsn = os.environ.get("CAUSIVERN_TEST_POSTGRES_URL")
+        if not dsn:
+            pytest.skip("requires an empty disposable PostgreSQL database")
+        worker1 = PostgresWorkspaceStore(dsn, b"f" * 32)
+        worker2 = PostgresWorkspaceStore(dsn, b"f" * 32)
+    else:
+        worker1 = SqliteWorkspaceStore(db_path)
+        worker2 = SqliteWorkspaceStore(db_path)
     try:
-        app1 = create_scoped_app(worker1, _auth())
-        app2 = create_scoped_app(worker2, _auth())
+        auth = WorkspaceAuthenticator({f"test-{uuid4()}": _TOKEN_A})
+        app1 = create_scoped_app(worker1, auth)
+        app2 = create_scoped_app(worker2, auth)
         c1 = TestClient(app1)
         c2 = TestClient(app2)
 
@@ -90,6 +101,9 @@ def test_two_workers_share_consistent_state_and_serialize_concurrency(
         assert sorted([r1[0], r2[0]]) == [200, 202]
         assert r1[1] == r2[1]
         run_id = r1[1]
+        history = c2.get(f"/incidents/{inc_id}/runs", headers=_HEAD_A)
+        assert history.status_code == 200
+        assert [run["id"] for run in history.json()] == [run_id]
 
         # Concurrent distinct review decisions: exactly one wins, the other gets 409.
         def review_on(client: TestClient, decision: str) -> int:

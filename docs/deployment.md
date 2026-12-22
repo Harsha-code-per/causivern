@@ -85,3 +85,20 @@ The verifier builds `@causivern/web` if `.next/BUILD_ID` is absent, runs 2 uvico
 Set CAUSIVERN_QUOTA_DB_PATH to a protected SQLite path shared by all API workers (defaults to causivern-quotas.sqlite3 alongside the run database). Keep the same per-account policy on all workers.
 
 For live reviewer access also set CAUSIVERN_WEB_ACCESS_TOKEN to a separate strong token and CAUSIVERN_WEB_ORIGIN to the exact browser origin. Authenticate using Basic auth username reviewer and that web token.
+
+## 6. Zero-cost hosted deployment (#87)
+
+Track deployment and smoke checks in [issue #87](https://github.com/Harsha-code-per/causivern/issues/87).
+
+- Supabase Free PostgreSQL stores incidents, runs, encrypted credentials, quota counters and checkpoints in the private `causivern` schema. Create a fresh project and use its IPv4 session pooler connection string on port 5432 with `sslmode=verify-full` and `sslrootcert=/app/apps/api/certs/supabase-root-2021.crt` in the API container. The public certificate comes from [Supabase’s CA distribution](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt), with SHA-256 fingerprint `807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA`. Verify and replace it if Supabase rotates its root. Session pooling is required for checkpoint advisory locks.
+- Render Free runs the scoped API from the root `render.yaml` blueprint. Set the four secret variables in the blueprint before starting the service. Generate distinct random 32-byte base64url vault and fingerprint keys with padding and keep them stable across deployments. The workspace token JSON maps workspace names to strong bearer tokens. Keep the values in the service environment only.
+- Vercel Hobby serves the Next.js project in `apps/web` with the workspace lockfile. Configure `CAUSIVERN_API_URL` to the HTTPS API URL, `CAUSIVERN_API_TOKEN` to the workspace bearer token, a distinct `CAUSIVERN_WEB_ACCESS_TOKEN` (reviewer password), and `CAUSIVERN_WEB_ORIGIN` to the exact public HTTPS frontend origin. Use username `reviewer` for HTTP Basic authentication.
+- Set `CAUSIVERN_POOL_POLICY_JSON` to an operator-reviewed free-only account policy when model inference is needed. Otherwise the deterministic investigation path is available. Provider credentials are supplied via the encrypted BYOK interface.
+
+The hosted database starts fresh. Local SQLite and existing files remain available to offline development. Use synthetic data for the hackathon demo. Confirm the free plans before provisioning. Render sleeps after inactivity and Supabase can pause inactive free projects. Vercel Hobby is for personal, noncommercial use. See [Render Free](https://render.com/docs/free), [Supabase database connections](https://supabase.com/docs/guides/database/connecting-to-postgres), and [Vercel Hobby](https://vercel.com/docs/plans/hobby).
+
+### Hosted verification
+
+Run the offline suite with `uv run pytest`. To additionally exercise shared PostgreSQL state, set `CAUSIVERN_TEST_POSTGRES_URL` to a disposable empty PostgreSQL database and run `uv run pytest tests/test_multiworker.py tests/test_postgres.py`. Never use the hosted database as a test database.
+
+After deployment, verify `/health`, unauthenticated API rejection, authenticated frontend access, synthetic ingestion and investigation, and persistence across an API restart. Record the deployed URLs and smoke results in issue #87.

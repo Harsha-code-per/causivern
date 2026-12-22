@@ -58,6 +58,10 @@ class OrchestrationError(RuntimeError):
     """Raised when a checkpoint is corrupted or unsafe."""
 
 
+class CheckpointBusyError(OrchestrationError):
+    """A worker already owns this checkpoint claim."""
+
+
 @dataclass(frozen=True)
 class OrchestrationBudget:
     max_tool_calls: int = 20

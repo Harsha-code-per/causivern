@@ -26,7 +26,7 @@ from .model_gateway import (
     ModelGateway,
     RetryableGatewayError,
 )
-from .quota_store import DurableAccountQuota, SqliteQuotaStore
+from .quota_store import DurableAccountQuota, RelationalQuotaStore
 
 TaskTier = Literal["fast", "balanced", "deep"]
 Positive = Annotated[int, Field(gt=0)]
@@ -151,7 +151,7 @@ class ModelPool:
         | None = None,
         credential_resolver: Callable[[ModelProfile], str] | None = None,
         trusted_custom_endpoints: tuple[str, ...] = (),
-        quota_store: SqliteQuotaStore | None = None,
+        quota_store: RelationalQuotaStore | None = None,
         quota_scope_prefix: str | None = None,
     ) -> None:
         if quota_store is not None and not quota_scope_prefix:
