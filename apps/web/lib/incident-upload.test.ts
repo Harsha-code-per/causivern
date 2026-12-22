@@ -191,3 +191,25 @@ test("streamed oversized and invalid UTF-8 bundles never reach upstream", async 
     assert.equal((await handleIngestIncident(makeReq(ORIGIN + "/api/incidents", stream), deps)).status, expected);
   }
 });
+
+test("start-run conflict recovers a stored run but preserves in-progress retry", async () => {
+  const path = ORIGIN + "/api/incidents/" + INC_ID + "/runs";
+  const body = JSON.stringify({ idempotency_key: KEY });
+  const deps = {
+    hasConfig: true, configuredOrigin: ORIGIN, authStatus: () => 200 as const,
+    fetchUpstream: async (url: string, init: RequestInit) => {
+      if (init.method === "POST") return new Response("{}", { status: 409 });
+      assert.equal(url, "/incidents/" + INC_ID + "/runs?limit=1");
+      return new Response(JSON.stringify([{ id: RUN_ID, state: "awaiting_review", revision: 1 }]));
+    },
+  };
+  const recovered = await handleStartRun(makeReq(path, body), INC_ID, deps);
+  assert.equal(recovered.status, 200);
+  assert.equal((await recovered.json()).id, RUN_ID);
+  const running = await handleStartRun(makeReq(path, body), INC_ID, {
+    ...deps,
+    fetchUpstream: async () => new Response("{}", { status: 409, headers: { "Retry-After": "1" } }),
+  });
+  assert.equal(running.status, 409);
+  assert.match((await running.json()).detail, /Retry with the same request key/);
+});
