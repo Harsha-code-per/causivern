@@ -50,12 +50,12 @@ Workspace boundaries:
 
 The OpenAI-compatible gateway supports explicit profiles for NVIDIA NIM, AMD/Fireworks, Groq, Gemini, OpenRouter (`:free` variants with zero price ceilings), and admin-allowlisted compatible endpoints. Before any outbound call, `ModelGateway` enforces SSRF protections (HTTPS, DNS resolution pinning, no redirects/proxies/compressed responses), explicit `free_access_confirmed` and `external_redacted_data_approved` flags, conservative token/call/time budgets, and per-account rate/daily quotas. Credentials stored via the BYOK vault use AES-256-GCM bound to `(workspace_id, provider, key_version, endpoint)` and are never returned or logged.
 
-**Measured offline baseline** (full table in [evaluation-report.md](evaluation-report.md)): across 15 synthetic scenarios, `15/15` packages validate against v1 contracts, `40/40` claims cite retrieved evidence, incident/class/root-cause/abstention accuracy are `1.00`, secret leaks are `0`, and deterministic median latency is `0.61 ms`.
+**Measured offline baseline** (full table in [evaluation-report.md](evaluation-report.md)): across 15 synthetic scenarios, `15/15` packages validate against v1 contracts, `40/40` claims cite retrieved evidence, incident/class/root-cause/abstention accuracy are `1.00`, secret leaks are `0`, there are no failed cases, and the offline median latency through the orchestrator is `2.6 ms`.
 
 ## 5. Known Limitations
 
 - The 15 synthetic scenarios were authored alongside the playbook signatures; independent held-out evaluation bundles are still required to substantiate generalization claims.
-- Default CI and the baseline `investigate()` pipeline are deterministic and credential-free; live multi-scenario LLM benchmarking and latency reporting remain pending.
-- Local durability uses single-process SQLite (multi-worker WAL scoping and Postgres swapping are tracked separately in `#47`).
+- Default CI and the evaluation are deterministic and credential-free. An opt-in live smoke routes one synthetic scenario through the free model pool, but no real-provider run is recorded for this evaluation report and multi-scenario live benchmarking is not implemented.
+- Local durability uses SQLite; the scoped multi-worker API supports workspace-scoped WAL storage (#47) and hosted PostgreSQL (#87). Asynchronous queued execution is follow-up work.
 - Dependency graphs rely on declared `depends_on` edges only.
 - Refutation matching is literal and generic; semantic contradiction handling awaits model-assisted passes.
