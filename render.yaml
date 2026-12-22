@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: causivern-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    dockerCommand: uvicorn causivern_api.multiworker:create_scoped_app_from_env --factory --app-dir apps/api --host 0.0.0.0 --port 10000
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: CAUSIVERN_DATABASE_URL
+        sync: false
+      - key: CAUSIVERN_WORKSPACE_TOKENS
+        sync: false
+      - key: CAUSIVERN_FINGERPRINT_KEY
+        sync: false
+      - key: CAUSIVERN_VAULT_KEY
+        sync: false

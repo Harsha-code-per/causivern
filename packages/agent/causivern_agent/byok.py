@@ -17,7 +17,7 @@ import stat
 import tempfile
 import threading
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -37,7 +37,7 @@ from .model_config import (
     validate_endpoint,
 )
 from .model_pool import ModelPool, PoolAccount, PoolConfig, PoolModel
-from .quota_store import SqliteQuotaStore
+from .quota_store import RelationalQuotaStore
 
 _WORKSPACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 _ENV_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,127}$")
@@ -239,7 +239,102 @@ class MemoryCredentialStore:
             self._configs[workspace_id] = list(configs)
 
 
-class FileCredentialStore:
+class DocumentCredentialStore:
+    def _load(self) -> dict[str, dict[str, dict[str, object]]]:
+        raise NotImplementedError
+
+    def _save(self, entries: dict[str, dict[str, dict[str, object]]]) -> None:
+        raise NotImplementedError
+
+    def _transaction(self) -> AbstractContextManager[None]:
+        raise NotImplementedError
+
+    def get_configs(self, workspace_id: str) -> list[dict[str, object]]:
+        with self._transaction():
+            raw = (
+                self._load()
+                .get("__settings__", {})
+                .get(workspace_id, {})
+                .get("configs", [])
+            )
+            if not isinstance(raw, list) or not all(
+                isinstance(item, dict) for item in raw
+            ):
+                raise ByokError("credential_store_corrupt")
+            return raw
+
+    def put_configs(
+        self,
+        workspace_id: str,
+        configs: list[dict[str, object]],
+        *,
+        expected: list[dict[str, object]] | None = None,
+    ) -> None:
+        with self._transaction():
+            entries = self._load()
+            settings = entries.setdefault("__settings__", {})
+            if (
+                expected is not None
+                and settings.get(workspace_id, {}).get("configs", []) != expected
+            ):
+                raise ByokError("provider_busy")
+            settings[workspace_id] = {"configs": configs}
+            self._save(entries)
+
+    def get(self, workspace_id: str, provider: Provider) -> CredentialRecord | None:
+        with self._transaction():
+            raw = self._load().get(workspace_id, {}).get(provider.value)
+            if raw is None:
+                return None
+            try:
+                return CredentialRecord.model_validate(raw)
+            except ValidationError:
+                raise ByokError("credential_store_corrupt") from None
+
+    def put(
+        self, workspace_id: str, provider: Provider, record: CredentialRecord
+    ) -> CredentialRecord:
+        with self._transaction():
+            entries = self._load()
+            bucket = entries.setdefault(workspace_id, {})
+            old = bucket.get(provider.value)
+            record = record.model_copy(
+                update={
+                    "revision": CredentialRecord.model_validate(old).revision + 1
+                    if old
+                    else 1
+                }
+            )
+            bucket[provider.value] = record.model_dump(mode="json")
+            self._save(entries)
+            return record
+
+    def delete(self, workspace_id: str, provider: Provider) -> bool:
+        with self._transaction():
+            entries = self._load()
+            bucket = entries.get(workspace_id)
+            if not bucket or provider.value not in bucket:
+                return False
+            del bucket[provider.value]
+            if not bucket:
+                del entries[workspace_id]
+            self._save(entries)
+            return True
+
+    def list_workspace(self, workspace_id: str) -> dict[Provider, CredentialRecord]:
+        with self._transaction():
+            bucket = self._load().get(workspace_id, {})
+            result: dict[Provider, CredentialRecord] = {}
+            for raw_provider, raw_record in bucket.items():
+                try:
+                    provider = Provider(raw_provider)
+                    result[provider] = CredentialRecord.model_validate(raw_record)
+                except (ValueError, ValidationError):
+                    raise ByokError("credential_store_corrupt") from None
+            return result
+
+
+class FileCredentialStore(DocumentCredentialStore):
     """Atomic single-file encrypted credential store with owner-only permissions."""
 
     def __init__(self, path: str | Path) -> None:
@@ -340,90 +435,6 @@ class FileCredentialStore:
                 yield
             finally:
                 os.close(fd)
-
-    def get_configs(self, workspace_id: str) -> list[dict[str, object]]:
-        with self._transaction():
-            raw = (
-                self._load()
-                .get("__settings__", {})
-                .get(workspace_id, {})
-                .get("configs", [])
-            )
-            if not isinstance(raw, list) or not all(
-                isinstance(item, dict) for item in raw
-            ):
-                raise ByokError("credential_store_corrupt")
-            return raw
-
-    def put_configs(
-        self,
-        workspace_id: str,
-        configs: list[dict[str, object]],
-        *,
-        expected: list[dict[str, object]] | None = None,
-    ) -> None:
-        with self._transaction():
-            entries = self._load()
-            settings = entries.setdefault("__settings__", {})
-            if (
-                expected is not None
-                and settings.get(workspace_id, {}).get("configs", []) != expected
-            ):
-                raise ByokError("provider_busy")
-            settings[workspace_id] = {"configs": configs}
-            self._save(entries)
-
-    def get(self, workspace_id: str, provider: Provider) -> CredentialRecord | None:
-        with self._transaction():
-            raw = self._load().get(workspace_id, {}).get(provider.value)
-            if raw is None:
-                return None
-            try:
-                return CredentialRecord.model_validate(raw)
-            except ValidationError:
-                raise ByokError("credential_store_corrupt") from None
-
-    def put(
-        self, workspace_id: str, provider: Provider, record: CredentialRecord
-    ) -> CredentialRecord:
-        with self._transaction():
-            entries = self._load()
-            bucket = entries.setdefault(workspace_id, {})
-            old = bucket.get(provider.value)
-            record = record.model_copy(
-                update={
-                    "revision": CredentialRecord.model_validate(old).revision + 1
-                    if old
-                    else 1
-                }
-            )
-            bucket[provider.value] = record.model_dump(mode="json")
-            self._save(entries)
-            return record
-
-    def delete(self, workspace_id: str, provider: Provider) -> bool:
-        with self._transaction():
-            entries = self._load()
-            bucket = entries.get(workspace_id)
-            if not bucket or provider.value not in bucket:
-                return False
-            del bucket[provider.value]
-            if not bucket:
-                del entries[workspace_id]
-            self._save(entries)
-            return True
-
-    def list_workspace(self, workspace_id: str) -> dict[Provider, CredentialRecord]:
-        with self._transaction():
-            bucket = self._load().get(workspace_id, {})
-            result: dict[Provider, CredentialRecord] = {}
-            for raw_provider, raw_record in bucket.items():
-                try:
-                    provider = Provider(raw_provider)
-                    result[provider] = CredentialRecord.model_validate(raw_record)
-                except (ValueError, ValidationError):
-                    raise ByokError("credential_store_corrupt") from None
-            return result
 
 
 class EncryptedCredentialVault:
@@ -644,7 +655,7 @@ class ByokSettingsService:
             [Provider], httpx.AsyncBaseTransport | None
         ]
         | None = None,
-        quota_store: SqliteQuotaStore | None = None,
+        quota_store: RelationalQuotaStore | None = None,
     ) -> None:
         self._vault = vault
         self._quota_store = quota_store
