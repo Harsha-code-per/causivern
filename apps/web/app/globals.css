@@ -1068,3 +1068,87 @@ code {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* Bundle upload and start-run controls (#84) */
+.bundle-upload {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--surface);
+  display: grid;
+  gap: 0.625rem;
+  max-width: 34rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.bundle-upload-compact {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+}
+
+.bundle-upload-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.bundle-file-input {
+  width: 100%;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.bundle-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.bundle-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.bundle-status {
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+  min-height: 1.25rem;
+}
+
+.bundle-error {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--uncertain);
+  border-radius: 4px;
+  background: var(--uncertain-bg);
+  color: var(--uncertain);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.unstarted-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.unstarted-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.start-run-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
