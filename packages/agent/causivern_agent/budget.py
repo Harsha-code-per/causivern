@@ -103,6 +103,15 @@ class AccountQuota:
             and len(self.recent_calls) < self.calls_per_minute
         )
 
+    def minute_full(self) -> bool:
+        """True when only the per-minute limit blocks this account."""
+        self.refresh()
+        return (
+            len(self.recent_calls) >= self.calls_per_minute
+            and self.daily_calls < self.max_daily_calls
+            and self.daily_tokens < self.max_daily_tokens
+        )
+
     def reserve(self, tokens: int) -> None:
         if tokens < 0:
             raise ValueError("token reservation must be nonnegative")

@@ -153,7 +153,12 @@ class ModelGateway:
             "max_tokens": profile.max_output_tokens,
         }
         if seed is not None:
-            payload["seed"] = seed
+            payload["temperature"] = 0
+            if profile.provider == Provider.GEMINI:
+                # Its OpenAI-compatible endpoint rejects `seed`; do not record one.
+                seed = None
+            else:
+                payload["seed"] = seed
         if profile.response_mode == "json_object":
             payload["response_format"] = {"type": "json_object"}
         elif profile.response_mode == "json_schema":
@@ -424,9 +429,11 @@ class ModelGateway:
             text = message["content"]
             if not isinstance(text, str):
                 raise TypeError("expected text")
-            # No secrets or raw provider content should enter the returned value.
-            if redact(text, secrets) != text:
+            # A provider that echoes our own key is not trusted. Other sensitive-looking
+            # text (an account name in a proposed patch) is masked, never returned.
+            if any(secret and secret in text for secret in secrets):
                 raise GatewayError("provider_response_contains_sensitive_data")
+            text = redact(text, secrets)
             value = output.model_validate_json(text, strict=True)
             serialized = value.model_dump_json()
             if redact(serialized, secrets) != serialized:

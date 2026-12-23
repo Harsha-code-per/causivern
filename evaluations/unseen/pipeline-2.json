@@ -1,0 +1,99 @@
+{
+  "author_model": "gemini-3.6-flash",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-pipeline-2",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "airflow-scheduler",
+        "observed_at": "2026-12-20T08:35:12Z",
+        "summary": "DAG dag_daily_financial_reconciliation failed: dbt test not_null_fct_shipments_daily_total_amount returned 18423 failures"
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "log",
+        "component": "airflow-scheduler",
+        "observed_at": "2026-12-20T08:35:10Z",
+        "content": "[2026-12-20 08:35:10,412] {taskinstance.py:1150} ERROR - Task failed with exception\nTraceback (most recent call last):\n  File \"/usr/local/lib/python3.10/site-packages/airflow/operators/bash.py\", line 175, in execute\n    raise AirflowException(f\"Bash command failed. The command returned a non-zero exit code {line.exit_code}.\")\nairflow.exceptions.AirflowException: Bash command failed. The command returned a non-zero exit code 1.\nStderr:\nCompleted with 1 error and 0 warnings:\n1 Failure in test not_null_fct_shipments_daily_total_amount (models/marts/fct_shipments_daily.yml)\n  Got 18423 results, configured alert threshold is 0.\n  Compiled SQL: SELECT count(*) FROM `logistics-dw-prod.analytics_dw.fct_shipments_daily` WHERE total_amount IS NULL AND date(created_at) = '2026-12-20'"
+      },
+      {
+        "source_id": "r2",
+        "source": "change",
+        "component": "dbt-analytics",
+        "observed_at": "2026-12-20T08:15:00Z",
+        "content": "commit c8f910a390b7a82e11d7a8e22f019a82\nAuthor: Data Team <data-dev@logistics-internal.net>\nDate:   Sun Dec 20 08:14:22 2026 +0000\n\n    refactor: optimize join indexes in fct_shipments_daily.sql (#402)\n\n--- a/models/marts/fct_shipments_daily.sql\n+++ b/models/marts/fct_shipments_daily.sql\n@@ -12,3 +12,3 @@ SELECT\n   s.created_at\n-FROM {{ ref('stg_shipment_events') }} s\n-LEFT JOIN {{ ref('dim_warehouses') }} w ON s.warehouse_id = w.warehouse_id\n+FROM {{ ref('stg_shipment_events') }} s\n+INNER JOIN {{ ref('dim_warehouses') }} w ON s.warehouse_id = w.warehouse_id"
+      },
+      {
+        "source_id": "r3",
+        "source": "metric",
+        "component": "dataflow-stream-ingest",
+        "observed_at": "2026-12-20T08:30:00Z",
+        "content": "{\n  \"job_id\": \"2026-12-20_00_00_01-1490284710293\",\n  \"job_name\": \"pubsub-to-bq-shipments-v2\",\n  \"metrics\": [\n    {\"name\": \"SystemLag\", \"scalar\": 1.142, \"unit\": \"s\"},\n    {\"name\": \"ElementsProcessedPerSec\", \"scalar\": 14820.0},\n    {\"name\": \"BillableUnitSeconds\", \"scalar\": 3600},\n    {\"name\": \"FailedElementsCount\", \"scalar\": 0}\n  ]\n}"
+      },
+      {
+        "source_id": "r4",
+        "source": "log",
+        "component": "bigquery-engine",
+        "observed_at": "2026-12-20T08:20:15Z",
+        "content": "{\n  \"protoPayload\": {\n    \"@type\": \"type.googleapis.com/google.cloud.audit.AuditLog\",\n    \"serviceName\": \"bigquery.googleapis.com\",\n    \"methodName\": \"jobservice.insert\",\n    \"resourceName\": \"projects/logistics-dw-prod/jobs/bqujob_78a19f_1\",\n    \"metadata\": {\n      \"jobChange\": {\n        \"job\": {\n          \"jobConfig\": {\n            \"queryConfig\": {\n              \"query\": \"SELECT * FROM `logistics-dw-prod.analytics_dw.dim_warehouses` LIMIT 1000\",\n              \"destinationTable\": {\"datasetId\": \"_tmp\", \"tableId\": \"anon_38192\"}\n            }\n          },\n          \"jobStatus\": {\"state\": \"DONE\"}\n        }\n      }\n    }\n  }\n}"
+      },
+      {
+        "source_id": "r5",
+        "source": "metric",
+        "component": "kafka-cluster-prod",
+        "observed_at": "2026-12-20T08:25:00Z",
+        "content": "kafka_cluster_stats{cluster=\"kafka-prod-01\", topic=\"shipment-ingest-v1\"} UnderReplicatedPartitions=0, OfflinePartitionsCount=0, BytesInPerSec=12582912, BytesOutPerSec=25165824, ActiveControllerCount=1"
+      },
+      {
+        "source_id": "r6",
+        "source": "change",
+        "component": "shipment-event-publisher",
+        "observed_at": "2026-12-20T07:30:00Z",
+        "content": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: shipment-publisher-config\n  namespace: logistics-apps\ndata:\n  PUBLISHER_BATCH_SIZE: \"500\"\n  TARGET_PUBSUB_TOPIC: \"projects/logistics-dw-prod/topics/shipment-events\"\n- PAYLOAD_CURRENCY_FORMAT: \"RAW_NUMERIC\"\n+ PAYLOAD_CURRENCY_FORMAT: \"LOCALE_CURRENCY_SYMBOL\""
+      },
+      {
+        "source_id": "r7",
+        "source": "source_data",
+        "component": "pubsub-shipment-events",
+        "observed_at": "2026-12-20T07:35:12Z",
+        "content": "{\n  \"message_id\": \"981273918237192\",\n  \"publish_time\": \"2026-12-20T07:35:12.102Z\",\n  \"attributes\": {\"origin\": \"shipment-event-publisher-76b9777f6b-x92kl\"},\n  \"data\": \"{\\\"event_id\\\": \\\"evt_99812\\\", \\\"shipment_id\\\": \\\"shp_4410\\\", \\\"warehouse_id\\\": \\\"wh_east_02\\\", \\\"total_amount\\\": \\\"$142.50\\\", \\\"currency\\\": \\\"USD\\\", \\\"timestamp\\\": \\\"2026-12-20T07:35:10Z\\\"}\"\n}"
+      },
+      {
+        "source_id": "r8",
+        "source": "log",
+        "component": "dbt-analytics",
+        "observed_at": "2026-12-20T08:34:45Z",
+        "content": "08:34:45.102391 [info ] [Thread-1  ]: Executing SQL: CREATE OR REPLACE TABLE `logistics-dw-prod.staging_raw.stg_shipment_events` AS SELECT event_id, shipment_id, warehouse_id, SAFE_CAST(JSON_VALUE(payload_json, '$.total_amount') AS NUMERIC) AS total_amount, SAFE_CAST(JSON_VALUE(payload_json, '$.timestamp') AS TIMESTAMP) AS created_at FROM `logistics-dw-prod.staging_raw.raw_pubsub_ingest` WHERE date(_PARTITIONTIME) = '2026-12-20'"
+      },
+      {
+        "source_id": "r9",
+        "source": "execution",
+        "component": "gke-prod-us-central1",
+        "observed_at": "2026-12-20T07:31:02Z",
+        "content": "Event: Type=Normal, Reason=Started, Object=pod/shipment-event-publisher-76b9777f6b-x92kl, Message=Started container shipment-event-publisher. Container image \"gcr.io/logistics-prod/shipment-publisher:v2.14.0\" updated successfully."
+      },
+      {
+        "source_id": "r10",
+        "source": "metric",
+        "component": "bigquery-engine",
+        "observed_at": "2026-12-20T08:30:00Z",
+        "content": "{\n  \"table\": \"staging_raw.stg_shipment_events\",\n  \"timeseries\": [\n    {\"timestamp\": \"2026-12-20T07:00:00Z\", \"total_records\": 4500, \"null_total_amount_count\": 0},\n    {\"timestamp\": \"2026-12-20T07:30:00Z\", \"total_records\": 4620, \"null_total_amount_count\": 0},\n    {\"timestamp\": \"2026-12-20T08:00:00Z\", \"total_records\": 4810, \"null_total_amount_count\": 4810},\n    {\"timestamp\": \"2026-12-20T08:30:00Z\", \"total_records\": 5003, \"null_total_amount_count\": 5003}\n  ]\n}"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "shipment-event-publisher",
+    "acceptable_components": [
+      "shipment-event-publisher",
+      "pubsub-shipment-events"
+    ],
+    "root_cause": "The shipment-event-publisher microservice configuration was changed to output total_amount formatted with a currency symbol, causing downstream BigQuery SAFE_CAST conversions in staging views to evaluate to NULL.",
+    "failure_class": "pipeline",
+    "is_incident": true
+  }
+}

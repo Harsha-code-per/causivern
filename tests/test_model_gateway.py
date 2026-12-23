@@ -236,7 +236,10 @@ def test_quota_and_retry_after(monkeypatch):
     [
         (httpx.Response(302, headers={"Location": "https://evil.example/v1"}), "302"),
         (response("other/model"), "unapproved_model"),
-        (response(content='{"summary":"synthetic@example.com"}'), "sensitive_data"),
+        (
+            response(content='{"summary":"synthetic-api-key-not-in-output"}'),
+            "sensitive_data",
+        ),
         (response(usage={"cost": 0.01}), "nonzero_cost"),
     ],
 )
@@ -252,6 +255,22 @@ def test_reject_unsafe_results(monkeypatch, result, error):
     with pytest.raises(GatewayError, match=error):
         run(gateway_for(profile(), transport=httpx.MockTransport(handler)))
     assert hits == 1
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '{"summary":"grant loader@example.com the role"}',
+        '{"summary":"grant loader\\u0040example.com the role"}',
+    ],
+)
+def test_account_names_in_an_answer_are_masked_not_fatal(monkeypatch, content):
+    monkeypatch.setenv("GROQ_API_KEY", "synthetic-api-key-not-in-output")
+    gateway = gateway_for(
+        profile(),
+        transport=httpx.MockTransport(lambda request: response(content=content)),
+    )
+    assert run(gateway).value.summary == "grant [REDACTED] the role"
 
 
 def test_fixture_no_credentials(monkeypatch):

@@ -1,8 +1,39 @@
 # Investigation pipeline
 
-`causivern_agent.investigation.investigate` runs one bounded, deterministic investigation over an incident bundle and returns a validated `ApprovalPackage` and `RunTrace`. No model or network call is made; the "model" is the playbook registry. Model-backed reasoning is not implemented yet.
+An investigation has two layers:
 
-## Steps
+1. **Playbooks** (`causivern_agent.investigation.investigate`): deterministic, offline, no model. They give a first assessment and are the fallback when no model is available.
+2. **Reasoning loop** (`causivern_agent.reasoner.reason`): a free model forms hypotheses, asks for evidence and proposes a diagnosis. Code checks every claim before it is accepted.
+
+Both return the same validated `ApprovalPackage` and `RunTrace`.
+
+## Reasoning loop (#99)
+
+1. **Plan.** The model sees the alerts, the redacted records (as references `E1`, `E2`, …) and the playbook guidance. It returns two to four competing hypotheses and the literal searches that would confirm or refute each.
+2. **Gather.** Code runs those searches with the read-only `search` tool. The model never calls a tool itself. Each search is a recorded `ToolEvent`.
+3. **Diagnose.** The model returns an outcome, a root cause with its component, the causal steps, the status of each hypothesis, a proposed fix and what is missing. Every claim must quote the record it relies on.
+4. **Verify.** Code accepts a citation only if the reference exists and the quote appears word for word in that record. A root cause needs at least one verified record that is not an alert, and its component must be one that the evidence names. A false alarm needs a quoted record too.
+5. **Retry once.** If a citation fails, or the model asks for more evidence, the rejected claims and the new search results go back for one more round. After that, unproven claims are dropped and the package abstains.
+
+Confidence is capped by proof, not taken from the model: at most 0.65 with one supporting record, 0.8 with one kind of source, 0.6 after an incomplete read and 0.75 when a playbook with specific evidence disagrees. Dropped citations lower it further. Below 0.5 the package withholds the root cause.
+
+Records with instruction-like text are never sent to the model. All text is redacted before it leaves the process. If no model answers in time, the playbook result is kept and the package is marked `partial`.
+
+## Add a failure class
+
+1. Add the value to `FailureClass` in `packages/contracts/causivern_contracts/models.py` and run `pnpm contracts:generate`.
+2. Add one `Playbook` to `packages/agent/causivern_agent/playbooks.py`: generic signatures, one line of `guidance` for the model, supporting and refuting search phrases, and a proposed remediation. Use no incident-specific names.
+3. Add a synthetic scenario to `evaluations/generate.py` and run the evaluation. No other code changes: the loop, the review flow and the UI read the registry and the contract.
+
+## Unfamiliar incident formats
+
+`causivern_connectors.normalize.load_incident` turns a folder, a zip or any JSON export into a v1 bundle. File and field names choose the source kind. Each record keeps a locator such as `logs/loader.log#L2`. Links, hidden files and binary files are skipped, and size limits apply before reading. `python -m causivern_agent INCIDENT --out DIR` runs it end to end.
+
+## Live progress (#85)
+
+A client that sends `Prefer: respond-async` gets `202` with the run in state `investigating`. The run continues in the background, `GET /runs/{id}/events` shows each step as it happens, and the package becomes available when the state changes. If the process stops, the next read of that run resumes it from its last checkpoint. Without the header the request still waits for the result.
+
+## Playbook steps
 
 1. **Read.** Read-only paged `list_records` calls through `ReadOnlyEvidenceTools`, bounded by `InvestigationBudget.max_tool_calls` (default 20). Paging continues while the source returns full pages, counting records before the permitted-source filter. A read is complete only when the last page is short or the bundle's maximum record count has been reached, and no records were withheld by source policy. Every tool call is a `ToolEvent`; every record is `Evidence` with a digest.
 2. **Trust filter.** Records with instruction-like text are kept as evidence but never used as cause, supporting or refuting evidence. Their IDs are listed in `missing_evidence`.
@@ -50,21 +81,19 @@ The API stores incidents, runs, revisions, reviews and idempotency keys in a loc
 
 - **Resume without repeating reads.** Resuming from a checkpoint emits a `loop` event and skips every committed step, so committed investigation steps do not repeat. A durable pending marker prevents automatic repetition of an operation interrupted before its completion checkpoint; the result is partial and unknown usage is explicitly recorded. Per-run locks prevent simultaneous resumes.
 - **Deadlines and partial results.** Each run carries an explicit UTC deadline from `OrchestrationBudget.max_seconds`. The deadline is checked after the deterministic and optional model pass as well as before finalization. Crossing it emits one `budget` event and produces a valid `partial` package with explicit `missing_evidence`; skipped steps are not reported as finalized.
-- **Optional free `ModelPool` routing.** Leaving `model_pool=None` keeps the credential-free offline mode as the default for CI. When a free `ModelPool` is supplied, input defaults to redacted incident data; only explicitly synthetic inputs may use unapproved-for-incident-data routes. Retrieved evidence is passed as redacted untrusted user-role data, unretrieved/forged evidence IDs are dropped from model citations, a model summary with retrieved prompt citations is recorded as unverified trace context, and every recorded attempt from `RunBudget.usage` (including failed/429 attempts) is preserved in `RunTrace.usage` and `ApprovalPackage.usage`. `PoolUnavailable`, `BudgetExceeded`, and `GatewayError` produce a partial package with no paid fallback (including a previously classified false alarm if the deadline or model step fails).
+- **Optional free `ModelPool` routing.** The `model_synthesis` step runs the reasoning loop above. Leaving `model_pool=None` keeps the credential-free offline mode as the default for CI. When a free `ModelPool` is supplied, input defaults to redacted incident data; only explicitly synthetic inputs may use unapproved-for-incident-data routes. Retrieved evidence is passed as redacted untrusted user-role data, unproven claims are dropped, and every recorded attempt from `RunBudget.usage` (including failed/429 attempts) is preserved in `RunTrace.usage` and `ApprovalPackage.usage`. `PoolUnavailable`, `BudgetExceeded`, and `GatewayError` produce a partial package with no paid fallback (including a previously classified false alarm if the deadline or model step fails).
 
 ## Not yet implemented
 
-- Durable asynchronous queued execution (#47).
-- Full LLM-assisted hypothesis generation and playbook expansion.
+- A queue shared by several API processes; background runs use a small in-process pool.
 - Dependency inference beyond declared `depends_on`.
-- Multi-user authorization, a shared store for multiple workers and a live run queue (#13).
-- Re-ranking after a rejection (a tie with one rejected candidate still abstains), semantic or model-assisted contradiction detection, and per-playbook tunable refutation phrases or windows.
+- In the playbook layer: re-ranking after a rejection (a tie with one rejected candidate still abstains) and per-playbook tunable refutation phrases or windows.
 
 All HTTP write bodies are capped before JSON parsing. Review feedback containing detectable secrets is rejected, and event polling includes retained revisions. Bundle conflict fingerprints preserve decimal precision.
 
 ## Scoped multi-worker API foundation (#47)
 
-The explicit `create_scoped_app` factory uses a workspace-scoped SQLite WAL store, protected by per-connection locks and atomic start/idempotency/CAS transactions. Its scoped tables coexist with the older single-tenant tables without importing them into any workspace. An operator must decide authorized ownership before migrating prior data. The factory provides the same package, revision, trace and cursor routes and can mount a BYOK service backed by the shared encrypted file store. Durable non-secret settings use compare-and-swap writes and are refreshed from the store. Asynchronous queued execution remains follow-up work; the scoped factory uses deterministic investigation with optional approved durable model routing.
+The explicit `create_scoped_app` factory uses a workspace-scoped SQLite WAL store, protected by per-connection locks and atomic start/idempotency/CAS transactions. Its scoped tables coexist with the older single-tenant tables without importing them into any workspace. An operator must decide authorized ownership before migrating prior data. The factory provides the same package, revision, trace and cursor routes and can mount a BYOK service backed by the shared encrypted file store. Durable non-secret settings use compare-and-swap writes and are refreshed from the store. It supports background runs, a workspace's own provider keys and the operator's free pool (`CAUSIVERN_FREE_MODELS=1`).
 
 The standalone feedback helper redacts feedback before extracting bounded literal queries and uses only allowed read-only sources; it returns deduplicated evidence, flagged IDs and capped-search indicators. The helper is integrated into initial investigation revisions requested through review (#19); per-search evidence provenance is retained.
 

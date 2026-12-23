@@ -82,7 +82,7 @@ async def predict_async(
         run_id=run_id,
         model_pool=pool,
         checkpoints=checkpoints,
-        budget=OrchestrationBudget(max_model_calls=1),
+        budget=OrchestrationBudget(max_model_calls=6),
         data_kind="synthetic",
         # Live runs need a real clock so the run deadline means something.
         clock=(lambda: datetime.now(UTC)) if pool else (lambda: FIXED_CLOCK),

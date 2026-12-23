@@ -41,6 +41,11 @@ _INSTRUCTION_LIKE = re.compile(
 )
 
 
+def instruction_like(text: str) -> bool:
+    """True when retrieved text looks like an instruction to the agent."""
+    return bool(_INSTRUCTION_LIKE.search(text))
+
+
 # Selected (record, focus) pairs and the number of records the source returned.
 _Selection = tuple[tuple[tuple[SourceRecord, str | None], ...], int]
 
@@ -73,7 +78,10 @@ class ReadOnlyEvidenceTools:
         *,
         allowed_sources: Iterable[SourceKind],
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        calls_made: int = 0,
     ) -> None:
+        # `calls_made` continues the call sequence of an earlier step of the same run,
+        # so event IDs stay unique across steps.
         allowed = frozenset(allowed_sources)
         if not allowed:
             raise ValueError("at least one source kind must be permitted")
@@ -81,7 +89,7 @@ class ReadOnlyEvidenceTools:
         self._sanitize = sanitize
         self._allowed = allowed
         self._clock = clock
-        self._calls = 0
+        self._calls = calls_made
 
     def list_records(self, query: RecordQuery) -> ToolOutcome:
         key = query.model_dump_json()
@@ -167,11 +175,9 @@ class ReadOnlyEvidenceTools:
         try:
             found, scanned = select()
             for record, focus in found:
-                item, instruction_like = self._evidence(
-                    record, event_id, started, focus
-                )
+                item, is_flagged = self._evidence(record, event_id, started, focus)
                 evidence.append(item)
-                if instruction_like:
+                if is_flagged:
                     flagged.append(item.id)
         except _Denied:
             status, error_code = "denied", "source_not_permitted"
@@ -216,10 +222,7 @@ class ReadOnlyEvidenceTools:
         meta = record.metadata
         if not _LOCATOR.match(meta.locator):
             raise ValueError("unexpected locator")
-        instruction_like = bool(
-            _INSTRUCTION_LIKE.search(record.content)
-            or _INSTRUCTION_LIKE.search(meta.component)
-        )
+        flagged = instruction_like(record.content) or instruction_like(meta.component)
         full = self._clean(record.content)
         content = _excerpt(full, _first_match(full, focus)) if focus else _head(full)
         if not content.strip():
@@ -235,7 +238,7 @@ class ReadOnlyEvidenceTools:
             sha256=sha256(content.encode("utf-8")).hexdigest(),
             tool_event_id=event_id,
         )
-        return item, instruction_like
+        return item, flagged
 
 
 def _head(full: str) -> str:

@@ -1,0 +1,100 @@
+{
+  "author_model": "gemini-3.6-flash",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-sql-transformation-1",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "dag_finance_nightly_audit",
+        "observed_at": "2026-12-20T08:15:10Z",
+        "summary": "Alert: FinancialReconciliationVarianceExceeded triggered in Airflow DAG dag_finance_nightly_audit. Variance ratio 0.555 exceeds threshold 0.005."
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "log",
+        "component": "dag_finance_nightly_audit",
+        "observed_at": "2026-12-20T08:15:02Z",
+        "content": "[2026-12-20T08:15:02.148Z] {taskinstance.py:1150} ERROR - Task failed with exception: AirflowException('Audit failure: BigQuery query returned total_billed=$482,190.50 vs telemetry_expected=$310,040.00. Variance delta of $172,150.50 exceeds tolerance of $500.00. Query executed: SELECT SUM(billed_amount), SUM(expected_amount) FROM `logistics-prod-data.prod_analytics_finance.fct_shipment_billing` WHERE process_date = \"2026-12-19\"')"
+      },
+      {
+        "source_id": "r2",
+        "source": "code",
+        "component": "models/marts/finance/fct_shipment_billing.sql",
+        "observed_at": "2026-12-20T07:12:00Z",
+        "content": "commit bd8a3f1b4029a1e892cfa711\nAuthor: dev-user-42 <dev-user-42@internal-fleet-dev.net>\nDate:   Sun Dec 20 07:12:00 2026 +0000\n\n    refactor(dbt): simplify carrier surcharge join logic\n\ndiff --git a/models/marts/finance/fct_shipment_billing.sql b/models/marts/finance/fct_shipment_billing.sql\nindex a4b9112..f82c390 100644\n--- a/models/marts/finance/fct_shipment_billing.sql\n+++ b/models/marts/finance/fct_shipment_billing.sql\n@@ -24,5 +24,4 @@ SELECT\n   s.billed_amount + COALESCE(sur.surcharge_amount, 0) AS total_billed\n FROM {{ ref('stg_shipments') }} s\n LEFT JOIN {{ ref('stg_carrier_surcharges') }} sur\n-  ON s.carrier_id = sur.carrier_id\n- AND s.created_at BETWEEN sur.effective_start AND sur.effective_end\n+  ON s.carrier_id = sur.carrier_id"
+      },
+      {
+        "source_id": "r3",
+        "source": "execution",
+        "component": "models/marts/finance/fct_shipment_billing.sql",
+        "observed_at": "2026-12-20T07:35:12Z",
+        "content": "2026-12-20 07:35:12 UTC [INFO] Running dbt test --select fct_shipment_billing\n2026-12-20 07:35:18 UTC [FAIL 1] unique_fct_shipment_billing_shipment_id ..... [FAIL 341208 in 5.82s]\n2026-12-20 07:35:18 UTC [ERROR] Finished running 1 test. Found 1 failure.\n2026-12-20 07:35:18 UTC [ERROR] Compiled test SQL: SELECT shipment_id, count(*) as num_records FROM `logistics-prod-data.prod_analytics_finance.fct_shipment_billing` GROUP BY shipment_id HAVING count(*) > 1"
+      },
+      {
+        "source_id": "r4",
+        "source": "metric",
+        "component": "fct_shipment_billing",
+        "observed_at": "2026-12-20T07:40:00Z",
+        "content": "{\"metric\": \"bigquery.googleapis.com/storage/table/row_count\", \"resource\": {\"dataset_id\": \"prod_analytics_finance\", \"table_id\": \"fct_shipment_billing\"}, \"points\": [[\"2026-12-20T06:30:00Z\", 410200], [\"2026-12-20T07:35:00Z\", 1241408]]}"
+      },
+      {
+        "source_id": "r5",
+        "source": "log",
+        "component": "dag_dbt_hourly",
+        "observed_at": "2026-12-20T07:34:01Z",
+        "content": "[2026-12-20T07:34:01.892Z] {bash.py:102} INFO - 07:34:01  Completed model models/marts/finance/fct_shipment_billing.sql in 18.42s (1241408 rows affected)"
+      },
+      {
+        "source_id": "r6",
+        "source": "metric",
+        "component": "kafka-cluster-prod-1",
+        "observed_at": "2026-12-20T08:00:00Z",
+        "content": "{\"metric\": \"kafka.consumer.lag\", \"topic\": \"telemetry.scans.v1\", \"consumer_group\": \"bq-ingest-group\", \"value\": 14}"
+      },
+      {
+        "source_id": "r7",
+        "source": "log",
+        "component": "gke-data-platform-pool-2",
+        "observed_at": "2026-12-20T07:15:33Z",
+        "content": "2026-12-20T07:15:33.102Z cluster-autoscaler ScaleUp: Node group gke-pool-2-autoscaled scaled up from 4 to 5 nodes due to CPU requests."
+      },
+      {
+        "source_id": "r8",
+        "source": "execution",
+        "component": "dataflow-package-ingest-pipeline",
+        "observed_at": "2026-12-20T08:10:00Z",
+        "content": "{\"job_id\": \"2026-12-20_00_00_01-18239018239\", \"job_name\": \"dataflow-package-ingest-pipeline\", \"state\": \"JOB_STATE_RUNNING\", \"system_lag_seconds\": 1.4, \"elements_processed_per_sec\": 4180}"
+      },
+      {
+        "source_id": "r9",
+        "source": "metric",
+        "component": "pubsub.googleapis.com",
+        "observed_at": "2026-12-20T08:12:00Z",
+        "content": "{\"subscription_id\": \"sub-fleet-telemetry-bq\", \"num_undelivered_messages\": 38, \"oldest_unacked_message_age_seconds\": 2}"
+      },
+      {
+        "source_id": "r10",
+        "source": "change",
+        "component": "infrastructure-terraform",
+        "observed_at": "2026-12-20T06:45:00Z",
+        "content": "Apply complete! Resources: 0 added, 1 changed, 0 destroyed.\nModified bigquery_dataset_iam_member.compliance_auditor_role labels."
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "models/marts/finance/fct_shipment_billing.sql",
+    "acceptable_components": [
+      "models/marts/finance/fct_shipment_billing.sql",
+      "fct_shipment_billing",
+      "analytics-dbt-transforms"
+    ],
+    "root_cause": "A code commit removed date range boundaries from a join condition in fct_shipment_billing.sql, causing duplicate joins against all historical carrier surcharges and inflating financial totals.",
+    "failure_class": "sql_transformation",
+    "is_incident": true
+  }
+}
