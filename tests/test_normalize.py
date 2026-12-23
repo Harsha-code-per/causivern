@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from causivern_connectors.bundles import BundleAdapter, BundleError
-from causivern_connectors.normalize import load_incident
+from causivern_connectors.normalize import load_incident, normalize_upload
 
 SCENARIO = (
     Path(__file__).parents[1]
@@ -129,3 +129,66 @@ def test_oversized_archive_is_refused_before_reading(tmp_path: Path) -> None:
         out.writestr("app.log", b"0" * (11 * 1024 * 1024))
     with pytest.raises(BundleError, match="size limit"):
         load_incident(archive)
+
+
+def _upload(document: object) -> dict:
+    raw = document if isinstance(document, bytes) else json.dumps(document).encode()
+    return json.loads(normalize_upload(raw))
+
+
+def test_records_say_what_they_are_when_names_do_not() -> None:
+    alert = {
+        "alertname": "orders late",
+        "service": "orders",
+        "fired_at": "2026-12-01T06:00:00Z",
+    }
+    alone = _upload(alert)
+    assert alone["signals"][0]["summary"] == "orders late"
+    assert [r["source"] for r in alone["records"]] == ["alert"]
+
+    mixed = _upload(
+        {
+            "id": 7,
+            "records": [
+                alert,
+                {"type": "deployment", "service": "loader", "message": "v2"},
+                {"source": "metrics", "service": "loader", "value": 0},
+                {"service": "loader", "message": "started"},
+            ],
+        }
+    )
+    assert [r["source"] for r in mixed["records"]][:4] == [
+        "alert",
+        "change",
+        "metric",
+        "log",
+    ]
+
+    # A text alert next to a list of logs is still the symptom.
+    beside = _upload({"alert": "orders late", "logs": [{"message": "x"}]})
+    assert beside["signals"][0]["summary"] == "orders late"
+
+
+def test_upload_keeps_digits_and_refuses_what_it_would_lose() -> None:
+    raw = b'{"logs":[{"message":"m","amount":0.12345678901234567890123}]}'
+    assert b"0.12345678901234567890123" in normalize_upload(raw)
+    with pytest.raises(BundleError, match="repeats a key"):
+        normalize_upload(b'{"logs":[{"message":"a","message":"b"}]}')
+    with pytest.raises(BundleError):
+        normalize_upload(b"[" * 200_000 + b"]" * 200_000)
+        BundleAdapter.from_json(normalize_upload(b"[" * 200_000 + b"]" * 200_000))
+
+
+def test_reformatted_upload_is_the_same_incident() -> None:
+    one = _upload(b'{"logs":[{"message":"m","service":"a"}]}')
+    two = _upload(b'{ "logs": [ {"service": "a", "message": "m"} ] }')
+    assert one == two
+
+
+def test_broken_v1_file_is_reported_not_reinterpreted(tmp_path: Path) -> None:
+    broken = json.loads(SCENARIO.read_bytes())
+    del broken["records"][0]["source"]
+    path = tmp_path / "incident.json"
+    path.write_text(json.dumps(broken))
+    with pytest.raises(BundleError):
+        load_incident(path)

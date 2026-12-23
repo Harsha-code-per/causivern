@@ -474,3 +474,38 @@ def test_oversized_request_moves_to_another_route_without_disabling_it():
     )
     assert call(pool).usage.model == "m1"
     assert not any(route.disabled for route in pool.routes)
+
+
+def test_429_rests_only_one_model_when_limits_are_per_model(monkeypatch):
+    seen = []
+    now = [1_000.0]
+    monkeypatch.setattr("causivern_agent.model_pool.monotonic", lambda: now[0])
+
+    def transport(profile):
+        def handler(request):
+            seen.append(profile.model)
+            return httpx.Response(429) if profile.model == "g1" else response(profile)
+
+        return httpx.MockTransport(handler)
+
+    pool = ModelPool(
+        PoolConfig(
+            accounts=(
+                account(
+                    Provider.GROQ,
+                    (model("g1"), model("g2", latency=110)),
+                    limits_per_model=True,
+                ),
+            )
+        ),
+        transport_factory=transport,
+        credential_resolver=lambda profile: "test-key-groq",
+    )
+    assert call(pool).usage.model == "g2"
+    assert call(pool).usage.model == "g2"
+    assert seen == ["g1", "g2", "g2"]
+    # Rested, not switched off: the model may be used once its cooldown is over.
+    limited = pool.routes[0]
+    assert not limited.disabled
+    wait = limited.cooldown_until - now[0]
+    assert 0 < wait <= pool.config.rate_limit_cooldown_seconds

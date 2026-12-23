@@ -1,6 +1,6 @@
 # Incident bundles and read-only source adapters
 
-`causivern_connectors.bundles.BundleAdapter` is the local source adapter. It parses UTF-8 JSON bytes without reading arbitrary filesystem paths or making network requests. The canonical v1 envelope is shown in [the synthetic fixture](../tests/fixtures/synthetic_bundle.json). Organizer-specific formats can be normalized to this envelope using a separate adapter; no organizer bundle structure has been assumed.
+`causivern_connectors.bundles.BundleAdapter` is the local source adapter. It parses UTF-8 JSON bytes without reading arbitrary filesystem paths or making network requests. The canonical v1 envelope is shown in [the synthetic fixture](../tests/fixtures/synthetic_bundle.json). Other formats are converted to this envelope by `causivern_connectors.normalize`: folders, zips and JSON files on the command line, and any JSON document through `POST /incidents`. A document that declares `schema_version` is always checked as a v1 bundle and never converted.
 
 - `schema_version` is "1.0"; `bundle_id` is a stable source identifier and `created_at` is an explicit timezone-aware timestamp.
 - `signals` contains at least one abnormal signal: source kind, source ID, component, observed time, and summary.

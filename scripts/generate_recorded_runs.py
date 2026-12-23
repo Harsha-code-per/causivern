@@ -39,7 +39,10 @@ def render() -> str:
                 "name": folder.name,
                 "package": package.model_dump(mode="json"),
                 "events": [
-                    event.model_dump(mode="json", include={"sequence", "occurred_at", "kind", "summary"})
+                    event.model_dump(
+                        mode="json",
+                        include={"sequence", "occurred_at", "kind", "summary"},
+                    )
                     for event in trace.events
                 ],
             }
@@ -51,7 +54,9 @@ def main() -> int:
     text = render()
     if "--check" in sys.argv[1:]:
         if OUTPUT.read_text() != text:
-            print(f"{OUTPUT.relative_to(ROOT)} is stale; run scripts/generate_recorded_runs.py")
+            print(
+                f"{OUTPUT.relative_to(ROOT)} is stale; run scripts/generate_recorded_runs.py"
+            )
             return 1
         return 0
     OUTPUT.write_text(text)
