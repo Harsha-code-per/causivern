@@ -1,0 +1,490 @@
+{
+  "summary": {
+    "mode": "live",
+    "cases": 18,
+    "class_correct": 8,
+    "root_correct": 15,
+    "abstained": 0,
+    "confident_and_wrong": 1,
+    "median_seconds": 23.325,
+    "max_seconds": 61.79,
+    "model_calls": 75,
+    "tool_calls": 118,
+    "tokens": 141526,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "gemini/gemini-3.5-flash-lite",
+      "groq/openai/gpt-oss-120b",
+      "groq/openai/gpt-oss-20b",
+      "groq/qwen/qwen3.8-27b",
+      "openrouter/nvidia/nemotron-3.5-lightning:free"
+    ]
+  },
+  "cases": [
+    {
+      "id": "api_dependency-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "api_dependency",
+        "carrier-integration-service"
+      ],
+      "got": [
+        "api_dependency",
+        "carrier-integration-service"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 13.41,
+      "model_calls": 3,
+      "tool_calls": 8,
+      "tokens": 8320,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b"
+      ]
+    },
+    {
+      "id": "api_dependency-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "api_dependency",
+        "historical-backfill-worker"
+      ],
+      "got": [
+        "infrastructure_configuration",
+        "historical-backfill-worker"
+      ],
+      "confidence": 0.75,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 4.92,
+      "model_calls": 2,
+      "tool_calls": 8,
+      "tokens": 7182,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite"
+      ]
+    },
+    {
+      "id": "application_framework-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "application_framework",
+        "carrier-ingestion-service"
+      ],
+      "got": [
+        "application_framework",
+        "carrier-ingestion-service"
+      ],
+      "confidence": 0.93,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 5.82,
+      "model_calls": 2,
+      "tool_calls": 8,
+      "tokens": 9753,
+      "models": [
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b"
+      ]
+    },
+    {
+      "id": "data_quality-1",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "data_quality",
+        "partner-gateway-service"
+      ],
+      "got": [
+        "schema_contract",
+        "partner-gateway-service"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 9.03,
+      "model_calls": 2,
+      "tool_calls": 6,
+      "tokens": 7604,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite"
+      ]
+    },
+    {
+      "id": "data_quality-2",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "data_quality",
+        "pubsub"
+      ],
+      "got": [
+        "data_quality",
+        "pubsub"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 10.89,
+      "model_calls": 2,
+      "tool_calls": 6,
+      "tokens": 7421,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite"
+      ]
+    },
+    {
+      "id": "false_alarm-1",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        null,
+        null
+      ],
+      "got": [
+        "pipeline",
+        "airflow"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 6.18,
+      "model_calls": 2,
+      "tool_calls": 6,
+      "tokens": 8164,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite"
+      ]
+    },
+    {
+      "id": "false_alarm-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        null,
+        null
+      ],
+      "got": [
+        "unknown",
+        "dbt"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": "pool_unavailable",
+      "seconds": 35.24,
+      "model_calls": 7,
+      "tool_calls": 1,
+      "tokens": 2609,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ]
+    },
+    {
+      "id": "gcp_service-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "gcp_service",
+        "terraform"
+      ],
+      "got": [
+        "gcp_service",
+        "terraform"
+      ],
+      "confidence": 0.7,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 61.79,
+      "model_calls": 8,
+      "tool_calls": 8,
+      "tokens": 7949,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ]
+    },
+    {
+      "id": "gcp_service-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "gcp_service",
+        "GCP IAM"
+      ],
+      "got": [
+        "identity_connectivity",
+        "GCP IAM"
+      ],
+      "confidence": 0.7,
+      "completion": "partial",
+      "stopped": "budget_exhausted",
+      "seconds": 43.7,
+      "model_calls": 8,
+      "tool_calls": 3,
+      "tokens": 3027,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ]
+    },
+    {
+      "id": "identity_connectivity-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "identity_connectivity",
+        "GCP IAM"
+      ],
+      "got": [
+        "identity_connectivity",
+        "Terraform"
+      ],
+      "confidence": 0.85,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 29.47,
+      "model_calls": 2,
+      "tool_calls": 8,
+      "tokens": 7565,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite"
+      ]
+    },
+    {
+      "id": "infrastructure_configuration-1",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "infrastructure_configuration",
+        "gke"
+      ],
+      "got": [
+        "identity_connectivity",
+        "gke"
+      ],
+      "confidence": 0.65,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 33.79,
+      "model_calls": 4,
+      "tool_calls": 9,
+      "tokens": 13790,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/qwen/qwen3.8-27b"
+      ]
+    },
+    {
+      "id": "infrastructure_configuration-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "infrastructure_configuration",
+        "gcp.iam.dataset_telemetry_raw"
+      ],
+      "got": [
+        "identity_connectivity",
+        "gcp.iam.dataset_telemetry_raw"
+      ],
+      "confidence": 0.9,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 5.84,
+      "model_calls": 2,
+      "tool_calls": 8,
+      "tokens": 9208,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-20b"
+      ]
+    },
+    {
+      "id": "pipeline-1",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "pipeline",
+        "warehouse_inventory_db"
+      ],
+      "got": [
+        "schema_contract",
+        "warehouse_inventory_db"
+      ],
+      "confidence": 0.75,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 17.18,
+      "model_calls": 3,
+      "tool_calls": 9,
+      "tokens": 12016,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/qwen/qwen3.8-27b"
+      ]
+    },
+    {
+      "id": "pipeline-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "pipeline",
+        "shipment-event-publisher"
+      ],
+      "got": [
+        "sql_transformation",
+        "dbt-analytics"
+      ],
+      "confidence": 0.6,
+      "completion": "partial",
+      "stopped": "budget_exhausted",
+      "seconds": 34.32,
+      "model_calls": 8,
+      "tool_calls": 3,
+      "tokens": 3828,
+      "models": [
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ]
+    },
+    {
+      "id": "schema_contract-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "schema_contract",
+        "warehouse-fulfillment-service"
+      ],
+      "got": [
+        "schema_contract",
+        "warehouse-fulfillment-service"
+      ],
+      "confidence": 0.9,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 40.2,
+      "model_calls": 6,
+      "tool_calls": 6,
+      "tokens": 8286,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-20b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ]
+    },
+    {
+      "id": "schema_contract-2",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "schema_contract",
+        "telemetry-ingest-service"
+      ],
+      "got": [
+        "schema_contract",
+        "telemetry-ingest-service"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 35.8,
+      "model_calls": 7,
+      "tool_calls": 6,
+      "tokens": 7956,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ]
+    },
+    {
+      "id": "sql_transformation-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "sql_transformation",
+        "models/marts/finance/fct_shipment_billing.sql"
+      ],
+      "got": [
+        "sql_transformation",
+        "models/marts/finance/fct_shipment_billing.sql"
+      ],
+      "confidence": 0.75,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 10.14,
+      "model_calls": 2,
+      "tool_calls": 9,
+      "tokens": 7845,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "groq/qwen/qwen3.8-27b"
+      ]
+    },
+    {
+      "id": "sql_transformation-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "sql_transformation",
+        "dbt/models/staging/stg_dispatch_events.sql"
+      ],
+      "got": [
+        "schema_contract",
+        "dbt/models/staging/stg_dispatch_events.sql"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 59.68,
+      "model_calls": 5,
+      "tool_calls": 6,
+      "tokens": 9003,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ]
+    }
+  ]
+}

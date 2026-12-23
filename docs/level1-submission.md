@@ -16,6 +16,7 @@ Latest local offline preflight with this updated checker (based on `main` `6a7f0
 
 ## Evidence and Trace Export
 
+- **Recorded agent runs:** [docs/evidence](evidence/README.md) holds nine live runs with free models, each with `package.json`, `package.md` and `trace.json`. `uv run python scripts/record_runs.py` records them again.
 - **Offline synthetic packages, traces and Markdown:** `uv run python scripts/demo_replay.py --out data/demo-replay` runs the deterministic investigator with zero credentials or network calls. Choose a new or empty output directory. It writes validated `.offline-replay.package.json`, `.offline-replay.trace.json` and `.offline-replay.package.md` files plus a labeled `manifest.json` (`OFFLINE SYNTHETIC REPLAY`).
 - **Live authenticated API:** `GET /runs/{run_id}/package` returns the validated `ApprovalPackage`, `GET /runs/{run_id}/trace` returns the exported `RunTrace`, and `GET /runs/{run_id}/package.md` returns the escaped Markdown report. Every request requires the configured bearer token; artifacts derive from the same validated contract and stay read-only.
 - **Reviewer UI downloads (live mode):** Next to the Markdown export in the Human review panel, authenticated reviewers can download the revision-bound JSON approval package (`/api/runs/{run_id}/package.json?revision=N`) and audit trace (`/api/runs/{run_id}/trace?revision=N`). Both proxy routes enforce reviewer auth, UUID/revision validation, `Cache-Control: no-store`, and `X-Content-Type-Options: nosniff`; the API token remains strictly server-side.
@@ -31,14 +32,17 @@ Latest local offline preflight with this updated checker (based on `main` `6a7f0
 - [x] Competing hypotheses, refutation search, rejected/open/supported status (`packages/agent/investigation.py`)
 - [x] Authenticated Run API, durable SQLite store, Markdown export, human review state machine (`apps/api/`)
 - [x] Investigation workspace UI on validated contracts (`apps/web/`)
+- [x] Model reasoning loop with quotes verified in code, one retry and honest withholding (`packages/agent/reasoner.py`)
+- [x] Any folder, zip or JSON export accepted (`packages/connectors/normalize.py`)
+- [x] Live evaluation on 18 incidents written by another model ([report](evaluation-report.md))
 - [x] Zero-cost multi-provider model gateway, free pool discovery/routing, and BYOK encrypted vault (`packages/agent/`)
 - [ ] **Owner actions before Level 1 submission:** merge the remaining reviewed PRs and confirm `main` is green, publish the presentation link (URL), and record any organizer-supplied unseen bundle evaluation results when provided.
 
 ## Verified Limitations
 
-- The 15 offline scenarios and generic playbook signatures were authored in the same repository; independent organizer/third-party unseen bundles are still required before claiming real-world generalization accuracy.
-- Offline deterministic latency is not live LLM inference latency; live free-pool smoke numbers are small synthetic probes and provider availability/quota can change.
-- Refutation matching is literal and generic, and dependency graphs use declared `depends_on` edges only (dangling upstream declarations are accepted and not reported separately).
+- All incidents are synthetic. The live set was written by another model, not by an organizer, and its last run came after fixes that earlier runs prompted.
+- Live results depend on which free models answer that day.
+- Without a model, refutation matching is literal and generic, and dependency graphs use declared `depends_on` edges only (dangling upstream declarations are accepted and not reported separately).
 - Manual assistive-technology verification (screen reader) and 200% browser zoom checks remain pending; automated keyboard/reflow/reduced-motion/axe checks pass on synthetic workspaces.
 - The timed live rehearsal and published presentation link remain owner/team actions tracked by #24. See [demo-rehearsal.md](demo-rehearsal.md) for the detailed known-limitations list.
 
@@ -51,8 +55,8 @@ The full timed 7-minute script and fallback drill live in [demo-rehearsal.md](de
 1. **Problem:** Noisy data-platform alerts, unsafe ad-hoc automation, ungrounded AI guesses.
 2. **Core Guarantee:** Strictly read-only systems, even after human approval. Zero execution tools.
 3. **Architecture:** Contract-first v1 pipeline (`BundleAdapter` -> `ReadOnlyEvidenceTools` -> `Detect/Playbooks/Refute` -> `Timeline/BlastRadius` -> `ApprovalPackage` + `RunTrace`).
-4. **Nine Failure Classes + Fallback:** Generic signatures, no incident-specific answers, alerts never count as causes, refutation search rejects contradicted hypotheses.
+4. **How it reasons:** Competing hypotheses, searches for and against each, a quote behind every claim, code that checks each quote, one retry, and playbooks for all nine classes as the fallback.
 5. **Security & Trust:** Redaction before persistence/model/export, SHA-256 integrity hashes, prompt-injection flagging, honest abstention (`<= 0.5` confidence) with missing evidence.
 6. **Zero-Cost Model Portability:** Free-only pools (NVIDIA, Groq, Gemini, OpenRouter `:free`), conservative budgets, offline CI fallback with no paid escalation.
 7. **Evidence-Backed Demo:** Run `scripts/demo_replay.py` (or live API) on `pipeline-oom`, `ambiguous-two-candidates`, `injection-in-log`, and `secret-in-log`.
-8. **Measured Results & Honest Limits:** 15 synthetic scenarios pass schema (`15/15`), citation (`40/40`), zero secret leaks, and accuracy gates as a sanity check — state explicitly that independent unseen evaluation bundles are still needed for generalization claims.
+8. **Measured Results & Honest Limits:** 18 incidents written by another model: 15/17 on the first run, 18/18 after fixes, against 5/18 for the playbooks alone. Class 12/18. Say that all incidents are synthetic.

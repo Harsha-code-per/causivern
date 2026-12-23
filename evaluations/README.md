@@ -1,4 +1,9 @@
-# Held-out evaluation set (#14)
+# Evaluation
+
+- `unseen/`: 18 incidents that another model wrote from the problem statement (`author_unseen.py`). `run_unseen.py` scores them with the playbooks only, or with free models using `--live`. Results are in `unseen-runs/` and `unseen-results-live.json`, and the [evaluation report](../docs/evaluation-report.md) explains them.
+- `dataset/`: our own 15-case regression set, described below.
+
+## Regression set (#14)
 
 Fifteen synthetic incident bundles cover the nine official failure classes, two false alarms, one unseen class (expected `unknown`), one ambiguous case (expected abstention), one prompt-injection case and one secret-leak case.
 
