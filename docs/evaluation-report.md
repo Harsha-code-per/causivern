@@ -1,4 +1,35 @@
-# Offline Evaluation Report (#23)
+# Evaluation Report (#23, #99)
+
+## Incidents another model wrote (live, free models)
+
+The offline set below was written next to the playbooks, so it cannot show how Causivern handles something new. For that, `gemini-3.6-flash` wrote 18 incidents from the problem statement alone (`evaluations/unseen/`, author script `evaluations/author_unseen.py`). It never saw our code or playbooks. The investigating models are different, smaller free ones.
+
+A case is correct when Causivern names the exact component where the incident began, or recognises a false alarm.
+
+| Run | Root component | Failure class | Confident and wrong | Median / max time |
+|---|---:|---:|---:|---:|
+| Playbooks only, no model | 5 / 18 | 5 / 18 | 1 | under 1 s |
+| Live run 1 | 15 / 17 | 8 / 17 | 1 | 21 s / 42 s |
+| Live run 2 | 15 / 18 | 8 / 18 | 1 | 23 s / 62 s |
+| Live run 3, current code | **18 / 18** | **12 / 18** | **0** | 11 s / 31 s |
+
+"Confident and wrong" means a wrong component with confidence of at least 0.7. Run 3 made 58 model calls and 133 tool calls, used 158,761 tokens and cost nothing.
+
+**Run 3 is not blind.** The first two runs exposed problems that we fixed before it:
+
+1. Answers that mentioned a service account email were thrown away as sensitive. They are now masked and kept.
+2. Planned maintenance was not described to the model as a kind of false alarm.
+3. A rate limit on one model rested every model of that provider, so some cases ran out of models. Limits now apply per model where the provider counts that way.
+
+None of the fixes mentions an incident, a component or a phrase from the set. Even so, the fair figure for a first encounter is run 1.
+
+**Failure class is the weaker score, partly because the labels overlap.** All six misses in run 3 are on the right component. Four are permission changes that Causivern calls `identity_connectivity`, where the author chose `gcp_service` or `infrastructure_configuration`. Two are schema changes that it calls `schema_contract`, where the author chose `pipeline`. We left the labels as they were written.
+
+Reproduce it with `uv run python evaluations/run_unseen.py`, and add `--live` with your own free keys set. Raw results: [run 1](../evaluations/unseen-runs/run-1.json), [run 2](../evaluations/unseen-runs/run-2.json), [run 3](../evaluations/unseen-results-live.json). Run 1 has 17 cases because one had not been written yet.
+
+Nine complete runs, each with its approval package, Markdown report and reasoning trace, are in [docs/evidence](evidence/README.md).
+
+## Offline regression set
 
 Measured on `main` (`c5591f0`) in offline mode: each case runs through `run_resumable_investigation`, the same orchestrator the API uses, with the deterministic playbook registry `playbook-v1`, fixed clock `2026-12-18T07:00:00Z` and zero external model or network calls.
 
@@ -15,8 +46,6 @@ An opt-in live smoke, for confirmed free accounts only, routes one generator-ver
 ```bash
 CAUSIVERN_LIVE_SMOKE=1 uv run python evaluations/run_offline.py --live POOL_CONFIG.json --live-scenario pipeline-oom
 ```
-
-No live run is recorded in this report (see limitation 5).
 
 The dataset is generated from `evaluations/generate.py` (15 synthetic v1 bundles under `evaluations/dataset/scenarios/`) and scored against evaluator-only labels (`evaluations/dataset/labels/held_out.json`) by `evaluations/score.py`. Product code under `apps/` and `packages/` never reads `evaluations/dataset/labels/` (enforced by tests).
 
@@ -104,8 +133,8 @@ print(result.package.model_dump_json(indent=2))
 
 ## Explicit Limitations
 
-1. **Same-author sanity check, not generalization proof.** The 15 synthetic scenarios and the generic playbook signatures were authored within the same repository. Independent, organizer-provided or third-party held-out bundles are required before claiming >= 90% real-world accuracy.
+1. **The offline set is a regression check, not proof of generalization.** Its 15 synthetic scenarios and the generic playbook signatures were authored within the same repository. Independent, organizer-provided or third-party held-out bundles are required before claiming >= 90% real-world accuracy.
 2. **Sample size is small (n = 15, 12 eligible root-cause cases).** A single misclassification shifts accuracy by 8.3 percentage points.
-3. **Offline deterministic latency only.** The measured 2.6 ms median excludes LLM network calls, provider rate limits, and multi-second inference latencies. Live synthetic single-call latencies for the free model pool are tracked separately in [model-pool.md](model-pool.md).
+3. **Offline deterministic latency only.** The measured 2.6 ms median excludes LLM network calls, provider rate limits, and multi-second inference latencies. Live times are in the first table above.
 4. **Literal refutation matching.** Contradiction phrases are generic and literal; semantic paraphrases may leave a competing hypothesis `open` until reviewed by a human or assisted by a live model pass.
-5. **No live incident benchmark in CI, and no live run recorded yet.** Automated checks block outbound Python network sockets to guarantee zero-cost reproducible runs. The opt-in live smoke above covers one scenario and one model attempt; it has not been run against a real provider for this report.
+5. **Live runs are not part of CI.** Automated checks block network sockets so that they stay free and reproducible. Live results also change with the free models that answer on the day.

@@ -1,5 +1,5 @@
 {
-  "max_attempts": 6,
+  "max_attempts": 14,
   "rate_limit_cooldown_seconds": 8,
   "transient_cooldown_seconds": 4,
   "accounts": [
@@ -36,7 +36,8 @@
           "response_mode": "json_object",
           "initial_latency_ms": 952
         }
-      ]
+      ],
+      "limits_per_model": true
     },
     {
       "provider": "gemini",
@@ -68,7 +69,8 @@
             "models/gemini-3.5-flash-lite"
           ]
         }
-      ]
+      ],
+      "limits_per_model": true
     },
     {
       "provider": "openrouter",

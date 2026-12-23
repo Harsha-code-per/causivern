@@ -401,13 +401,34 @@ def load_incident(path: Path) -> bytes:
             return files[0][1]
         except BundleError:
             pass
+    return _convert(files, path.stem)
+
+
+def normalize_upload(body: bytes) -> bytes:
+    """Return v1 bundle bytes for an uploaded JSON document.
+
+    A document that declares ``schema_version`` is meant to be a v1 bundle, so it is
+    returned unchanged and any mistake in it is reported instead of being guessed around.
+    """
+    try:
+        document = json.loads(body)
+    except (ValueError, RecursionError):
+        return body
+    if not isinstance(document, dict | list) or not document:
+        return body
+    if isinstance(document, dict) and "schema_version" in document:
+        return body
+    return _convert([("upload.json", body)], "upload")
+
+
+def _convert(files: list[tuple[str, bytes]], name: str) -> bytes:
     builder = _Builder()
     for label, raw in files:
         builder.file(label, raw)
     digest = sha256(
         b"\0".join(label.encode() + b"\0" + raw for label, raw in files)
     ).hexdigest()
-    slug = re.sub(r"[^A-Za-z0-9_-]+", "-", path.stem).strip("-") or "incident"
+    slug = re.sub(r"[^A-Za-z0-9_-]+", "-", name).strip("-") or "incident"
     bundle = json.dumps(
         builder.bundle(f"{slug}-{digest[:12]}"), ensure_ascii=False
     ).encode()

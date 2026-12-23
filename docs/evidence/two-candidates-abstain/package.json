@@ -1,0 +1,322 @@
+{
+  "schema_version": "1.0",
+  "incident": {
+    "schema_version": "1.0",
+    "id": "d350faf3-5380-5f60-b201-a8e899958e51",
+    "signals": [
+      {
+        "id": "afa1f08c-37b1-50a5-8c6f-095a3cb268de",
+        "source": "alert",
+        "component": "ledger-api",
+        "observed_at": "2026-12-18T06:16:00Z",
+        "summary": "ledger errors rising"
+      }
+    ],
+    "created_at": "2026-12-18T06:00:00Z"
+  },
+  "run": {
+    "schema_version": "1.0",
+    "id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
+    "incident_id": "d350faf3-5380-5f60-b201-a8e899958e51",
+    "revision": 1,
+    "state": "awaiting_review",
+    "created_at": "2026-12-23T17:34:51.864385Z",
+    "model_calls": 4,
+    "tool_calls": 8
+  },
+  "generated_at": "2026-12-23T17:34:57.188445Z",
+  "classification": {
+    "outcome": "incident",
+    "failure_class": "unknown",
+    "severity": "unknown",
+    "rationale": "The root cause is not determined; see missing evidence. severity is unknown because no usable business impact was declared",
+    "business_impact": "Unknown: no usable business impact declaration was retrieved",
+    "sla_impact": null,
+    "first_affected_component": "ledger-api",
+    "related_signal_ids": [
+      "afa1f08c-37b1-50a5-8c6f-095a3cb268de"
+    ],
+    "evidence_ids": [
+      "e9cef088-16f2-5245-b9d5-4d855e980601",
+      "65d0764b-ec4f-520a-8adc-2fffb3bec645"
+    ]
+  },
+  "evidence": [
+    {
+      "id": "e9cef088-16f2-5245-b9d5-4d855e980601",
+      "source": "log",
+      "component": "ledger-api",
+      "locator": "bundle:d350faf3-5380-5f60-b201-a8e899958e51/ee21b50e-b922-5e97-99a3-43f3d59f68a7",
+      "retrieved_at": "2026-12-23T17:34:51.864464Z",
+      "observed_at": "2026-12-18T06:15:00Z",
+      "redacted_content": "timeout calling ledger-db and reporting-db",
+      "sha256": "c08da73c47f5e9d0ecc9f47e831b807072eafa211744c10b49e4902de8498465",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "65d0764b-ec4f-520a-8adc-2fffb3bec645",
+      "source": "metric",
+      "component": "ledger-api",
+      "locator": "bundle:d350faf3-5380-5f60-b201-a8e899958e51/f8cee06b-f3d8-5956-9f82-84c23fa022ad",
+      "retrieved_at": "2026-12-23T17:34:51.864464Z",
+      "observed_at": "2026-12-18T06:15:00Z",
+      "redacted_content": "{\"errors_per_min\":40,\"ledger_db_p95_ms\":900,\"reporting_db_p95_ms\":880}",
+      "sha256": "fa09a109379ed9f6610ccc6ef241756f385683d129729d8d098970eb2e177669",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "3ff33fcb-45aa-5593-86f0-5ac045d80543",
+      "statement": "Network latency or connectivity issues between ledger-api and ledger-db cause timeouts.",
+      "status": "open",
+      "supporting_evidence_ids": [
+        "e9cef088-16f2-5245-b9d5-4d855e980601",
+        "65d0764b-ec4f-520a-8adc-2fffb3bec645"
+      ],
+      "refuting_evidence_ids": [],
+      "missing_evidence": [
+        "Competing evidence is not resolved"
+      ]
+    },
+    {
+      "id": "fb95fcc5-19f7-5e01-85de-267550cf998c",
+      "statement": "Cloud SQL service degradation leads to increased latency for ledger-db.",
+      "status": "open",
+      "supporting_evidence_ids": [
+        "e9cef088-16f2-5245-b9d5-4d855e980601",
+        "65d0764b-ec4f-520a-8adc-2fffb3bec645"
+      ],
+      "refuting_evidence_ids": [],
+      "missing_evidence": [
+        "Competing evidence is not resolved"
+      ]
+    },
+    {
+      "id": "b9d9d9d3-225e-5fce-ae9f-6a538d6cb99d",
+      "statement": "Recent deployment introduced connection pool exhaustion in ledger-api.",
+      "status": "open",
+      "supporting_evidence_ids": [],
+      "refuting_evidence_ids": [],
+      "missing_evidence": [
+        "Competing evidence is not resolved"
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "id": "0ca8994b-8059-5d26-a39c-9a596a8105a4",
+      "occurred_at": "2026-12-18T06:15:00Z",
+      "component": "ledger-api",
+      "description": "metric record from ledger-api",
+      "evidence_ids": [
+        "65d0764b-ec4f-520a-8adc-2fffb3bec645"
+      ]
+    },
+    {
+      "id": "7611d84d-2c58-545a-b0ff-62972c285da4",
+      "occurred_at": "2026-12-18T06:15:00Z",
+      "component": "ledger-api",
+      "description": "log record from ledger-api",
+      "evidence_ids": [
+        "e9cef088-16f2-5245-b9d5-4d855e980601"
+      ]
+    }
+  ],
+  "dependencies": [],
+  "blast_radius": {
+    "origin": "ledger-api",
+    "upstream": [],
+    "downstream": [],
+    "evidence_ids": [],
+    "limits": [
+      "No declared dependency edges connect to ledger-api; additional dependencies may exist"
+    ]
+  },
+  "diagnosis": {
+    "symptom": {
+      "id": "364fcc85-fc5e-5d8c-a92d-2175dc92299d",
+      "statement": "ledger errors rising",
+      "evidence_ids": [
+        "e9cef088-16f2-5245-b9d5-4d855e980601",
+        "65d0764b-ec4f-520a-8adc-2fffb3bec645"
+      ]
+    },
+    "root_cause": null,
+    "root_cause_location": null,
+    "causal_claims": [],
+    "causal_chain": [],
+    "confidence": 0.3,
+    "confidence_rationale": "network latency measurements; Cloud SQL health status; ledger-api deployment change logs",
+    "missing_evidence": [
+      "network latency measurements; Cloud SQL health status; ledger-api deployment change logs"
+    ]
+  },
+  "recommendations": [
+    {
+      "action": "escalate",
+      "status": "proposed",
+      "description": "Ask the on-call owner to confirm the cause; the retrieved evidence does not confirm a single cause",
+      "location": null,
+      "proposed_patch": null,
+      "risks": [
+        "Acting on one candidate may hide the real cause"
+      ],
+      "impacted_components": [],
+      "validation": [
+        "Collect the missing evidence listed in this package"
+      ],
+      "rollback": [
+        "No change is proposed"
+      ],
+      "evidence_ids": [
+        "e9cef088-16f2-5245-b9d5-4d855e980601",
+        "65d0764b-ec4f-520a-8adc-2fffb3bec645"
+      ]
+    }
+  ],
+  "tool_events": [
+    {
+      "id": "2f9798b6-f8ef-5080-927f-e3bf64d07406",
+      "tool": "list_records",
+      "started_at": "2026-12-23T17:34:51.864464Z",
+      "finished_at": "2026-12-23T17:34:51.864653Z",
+      "status": "success",
+      "evidence_ids": [
+        "e9cef088-16f2-5245-b9d5-4d855e980601",
+        "65d0764b-ec4f-520a-8adc-2fffb3bec645"
+      ],
+      "error_code": null
+    },
+    {
+      "id": "718a31c6-0fb3-53f0-bc87-4a3f25005235",
+      "tool": "search",
+      "started_at": "2026-12-23T17:34:53.171807Z",
+      "finished_at": "2026-12-23T17:34:53.172356Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "b6251d63-0877-5902-b03a-fe40c481bb5d",
+      "tool": "search",
+      "started_at": "2026-12-23T17:34:53.172624Z",
+      "finished_at": "2026-12-23T17:34:53.173154Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "b965dabb-0b4f-51d3-9e1c-a60d3fa166f3",
+      "tool": "search",
+      "started_at": "2026-12-23T17:34:53.173391Z",
+      "finished_at": "2026-12-23T17:34:53.173833Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "e791a9c6-a0ad-5bf6-b095-c1ff4a3fef4e",
+      "tool": "search",
+      "started_at": "2026-12-23T17:34:53.174060Z",
+      "finished_at": "2026-12-23T17:34:53.174521Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "63e694b1-0116-5eb2-8d40-a7abb1bff7a3",
+      "tool": "search",
+      "started_at": "2026-12-23T17:34:53.174740Z",
+      "finished_at": "2026-12-23T17:34:53.175164Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "f2002695-cc93-5467-973f-cadd2cbf48ce",
+      "tool": "search",
+      "started_at": "2026-12-23T17:34:57.184745Z",
+      "finished_at": "2026-12-23T17:34:57.185189Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "dd23ca07-07b5-56e7-bd7c-605b51fcf17c",
+      "tool": "search",
+      "started_at": "2026-12-23T17:34:57.185420Z",
+      "finished_at": "2026-12-23T17:34:57.185778Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    }
+  ],
+  "usage": [
+    {
+      "provider": "deterministic",
+      "model": "playbook-v1",
+      "prompt_version": "playbook-1",
+      "seed": null,
+      "input_tokens": null,
+      "output_tokens": null,
+      "model_calls": 0,
+      "tool_calls": 8,
+      "elapsed_ms": 0,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "prompt_version": "reason-v2",
+      "seed": null,
+      "input_tokens": 881,
+      "output_tokens": 261,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 1300,
+      "cost_microusd": null
+    },
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "prompt_version": "reason-v2",
+      "seed": 7,
+      "input_tokens": null,
+      "output_tokens": null,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 61,
+      "cost_microusd": null
+    },
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "prompt_version": "reason-v2",
+      "seed": 7,
+      "input_tokens": null,
+      "output_tokens": null,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 62,
+      "cost_microusd": null
+    },
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "reason-v2",
+      "seed": 7,
+      "input_tokens": 1905,
+      "output_tokens": 1491,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 2359,
+      "cost_microusd": null
+    }
+  ],
+  "missing_evidence": [
+    "network latency measurements; Cloud SQL health status; ledger-api deployment change logs",
+    "Business impact was not available; severity is unknown"
+  ],
+  "completion": "partial"
+}

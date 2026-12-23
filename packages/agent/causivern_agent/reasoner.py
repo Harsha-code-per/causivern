@@ -56,7 +56,7 @@ from .model_gateway import Message
 from .model_pool import ModelPool, TaskTier
 from .playbooks import PLAYBOOKS
 
-PROMPT_VERSION = "reason-v1"
+PROMPT_VERSION = "reason-v2"
 SEED = 7
 MAX_ROUNDS = 2
 MAX_PROMPT_CHARS = 26_000
@@ -324,7 +324,8 @@ Decide what the records prove.
   failure_class describes that cause, not how it surfaced.
 - root_cause_component is the exact component value of the record where the cause lives.
 - causal_steps run from the root cause to the alert, 1 to 4 short steps, each with citations.
-- outcome is false_alarm when records show expected or already recovered behaviour. Cite them in outcome_citations.
+- outcome is false_alarm when records show the alert is expected (planned maintenance, a scheduled pause or load that
+  explains it) or already recovered, with no other fault. Cite them in outcome_citations.
 - severity comes from business impact, SLA breach and downstream spread in the records. Use unknown if nothing shows it.
 - If the records do not prove one cause, set root_cause and root_cause_component to null, keep confidence below 0.5
   and list the exact evidence that is missing. A wrong confident answer is worse than an honest uncertain one.

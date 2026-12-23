@@ -71,6 +71,8 @@ class PoolAccount(BaseModel):
     calls_per_minute: Positive
     daily_calls: Positive
     daily_tokens: Positive
+    # True when the provider limits each model separately, so a 429 rests one model only.
+    limits_per_model: bool = False
     models: Annotated[tuple[PoolModel, ...], Field(min_length=1, max_length=20)]
 
     def profile(self, model: PoolModel) -> ModelProfile:
@@ -106,7 +108,7 @@ class PoolAccount(BaseModel):
 class PoolConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     accounts: Annotated[tuple[PoolAccount, ...], Field(min_length=1, max_length=10)]
-    max_attempts: Annotated[int, Field(ge=1, le=8)] = 4
+    max_attempts: Annotated[int, Field(ge=1, le=20)] = 4
     rate_limit_cooldown_seconds: Annotated[int, Field(ge=1, le=3600)] = 60
     transient_cooldown_seconds: Annotated[int, Field(ge=1, le=3600)] = 15
     # How long one request may wait for a rate-limited account instead of giving up.
@@ -161,6 +163,7 @@ class _Route:
 @dataclass
 class _AccountState:
     quota: AccountQuota
+    limits_per_model: bool = False
     cooldown_until: float = 0
     disabled: bool = False
     disabled_reason: str | None = None
@@ -215,7 +218,9 @@ class ModelPool:
                     account.daily_tokens,
                 )
             )
-            self.accounts[account.provider] = _AccountState(quota)
+            self.accounts[account.provider] = _AccountState(
+                quota, account.limits_per_model
+            )
             for model in account.models:
                 profile = account.profile(model)
                 if profile.base_url:
@@ -417,6 +422,9 @@ class ModelPool:
                     wait = max(
                         self.config.rate_limit_cooldown_seconds, exc.wait_seconds
                     )
+                    if account.limits_per_model:
+                        route.cooldown_until = monotonic() + wait
+                        continue
                     account.cooldown_until = max(
                         account.cooldown_until, monotonic() + wait
                     )
