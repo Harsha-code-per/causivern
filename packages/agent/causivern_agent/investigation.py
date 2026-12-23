@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import NAMESPACE_URL, UUID, uuid5
 
@@ -23,6 +23,7 @@ from causivern_connectors.tools import (
 )
 from causivern_contracts.models import (
     ApprovalPackage,
+    BlastRadius,
     CausalLink,
     Claim,
     Classification,
@@ -62,6 +63,7 @@ from .timeline import (
 )
 
 PAGE_SIZE = 500
+UPSTREAM_WINDOW = timedelta(hours=24)
 PROVIDER = "deterministic"
 MODEL = "playbook-v1"
 PROMPT_VERSION = "playbook-1"
@@ -71,6 +73,10 @@ FALLBACK_CONFIDENCE = 0.35
 MISSING_FALLBACK = "No known failure signature matched; manual review is needed"
 UNSUPPORTED_SYMPTOM = (
     "No retrieved record supports the earliest signal; the symptom is unsupported"
+)
+INDIRECT_SYMPTOM = (
+    "No record was retrieved for the alerting component {component}; "
+    "the symptom rests on records from other components"
 )
 UNREAD_RECOVERY = (
     "Not every record was read, so the recovery signal cannot close the incident"
@@ -447,55 +453,10 @@ def investigate(
         first_signal.component, dependencies, cycles, complete_read=complete_read
     )
     if decision.classification is not None:
-        declarations = {}
-        for item in context_items:
-            try:
-                raw = json.loads(item.redacted_content)
-            except ValueError:
-                missing.append(
-                    "Impact or SLA declaration could not be decoded after redaction"
-                )
-                continue
-            if isinstance(raw, dict) and isinstance(raw.get("kind"), str):
-                declarations[raw["kind"]] = raw
-        impact = declarations.get("business_impact", {})
-        sla = declarations.get("sla", {})
-        severity_inputs = SeverityInputs(
-            impact_level=impact.get("level")
-            if isinstance(impact.get("level"), str)
-            else None,
-            impact_summary=impact.get("summary")
-            if isinstance(impact.get("summary"), str)
-            else None,
-            sla_name=sla.get("name") if isinstance(sla.get("name"), str) else None,
-            sla_target_minutes=sla.get("target_minutes")
-            if type(sla.get("target_minutes")) is int
-            else None,
-            sla_elapsed_minutes=sla.get("elapsed_minutes")
-            if type(sla.get("elapsed_minutes")) is int
-            else None,
-            downstream_components=blast.downstream,
+        classification, severity_notes = _with_severity(
+            decision.classification, context_items, blast
         )
-        assessment = assess_severity(decision.classification.outcome, severity_inputs)
-        extra = (
-            *_ids(context_items),
-            *(blast.evidence_ids if blast.downstream else ()),
-        )
-        classification = Classification.model_validate(
-            decision.classification.model_dump()
-            | {
-                "severity": assessment.severity,
-                "business_impact": assessment.business_impact,
-                "sla_impact": assessment.sla_impact,
-                "rationale": decision.classification.rationale
-                + ". "
-                + assessment.rationale,
-                "evidence_ids": tuple(
-                    dict.fromkeys((*decision.classification.evidence_ids, *extra))
-                ),
-            }
-        )
-        missing.extend(assessment.missing)
+        missing.extend(severity_notes)
         decision = replace(decision, classification=classification)
     note("diagnosis", decision.completion)
     for recommendation in decision.recommendations:
@@ -572,6 +533,93 @@ def investigate(
     return InvestigationResult(package=package, trace=trace)
 
 
+def _with_severity(
+    classification: Classification,
+    context_items: Sequence[Evidence],
+    blast: BlastRadius,
+) -> tuple[Classification, tuple[str, ...]]:
+    """Add severity from declared impact, SLA and downstream spread.
+
+    A severity already set by the caller is an estimate from cited evidence. It is used
+    only when no business impact was declared.
+    """
+    notes: list[str] = []
+    declarations = {}
+    for item in context_items:
+        try:
+            raw = json.loads(item.redacted_content)
+        except ValueError:
+            notes.append(
+                "Impact or SLA declaration could not be decoded after redaction"
+            )
+            continue
+        if isinstance(raw, dict) and isinstance(raw.get("kind"), str):
+            declarations[raw["kind"]] = raw
+    impact = declarations.get("business_impact", {})
+    sla = declarations.get("sla", {})
+    assessment = assess_severity(
+        classification.outcome,
+        SeverityInputs(
+            impact_level=impact.get("level")
+            if isinstance(impact.get("level"), str)
+            else None,
+            impact_summary=impact.get("summary")
+            if isinstance(impact.get("summary"), str)
+            else None,
+            sla_name=sla.get("name") if isinstance(sla.get("name"), str) else None,
+            sla_target_minutes=sla.get("target_minutes")
+            if type(sla.get("target_minutes")) is int
+            else None,
+            sla_elapsed_minutes=sla.get("elapsed_minutes")
+            if type(sla.get("elapsed_minutes")) is int
+            else None,
+            downstream_components=blast.downstream,
+        ),
+    )
+    severity, reason = assessment.severity, assessment.rationale
+    if (
+        severity == Severity.UNKNOWN
+        and classification.severity != Severity.UNKNOWN
+        and classification.outcome == "incident"
+    ):
+        severity = classification.severity
+        reason = (
+            f"Severity {severity.value} is estimated from the cited records because "
+            "no business impact was declared"
+        )
+    updated = Classification.model_validate(
+        classification.model_dump()
+        | {
+            "severity": severity,
+            "business_impact": assessment.business_impact,
+            "sla_impact": assessment.sla_impact,
+            "rationale": classification.rationale.rstrip(".") + ". " + reason,
+            "evidence_ids": tuple(
+                dict.fromkeys(
+                    (
+                        *classification.evidence_ids,
+                        *_ids(context_items),
+                        *(blast.evidence_ids if blast.downstream else ()),
+                    )
+                )
+            ),
+        }
+    )
+    return updated, (*notes, *assessment.missing)
+
+
+def assess_from_evidence(
+    classification: Classification, adapter: BundleAdapter, package: ApprovalPackage
+) -> tuple[Classification, tuple[str, ...]]:
+    """Severity for a later decision over the same retrieved evidence."""
+    locators = {c.locator for c in (adapter.impact, adapter.sla) if c is not None}
+    context = {i.locator: i for i in package.evidence if i.locator in locators}
+    blast = package.blast_radius or BlastRadius(
+        origin=classification.first_affected_component or "unknown"
+    )
+    return _with_severity(classification, tuple(context.values()), blast)
+
+
 def _decide(
     *,
     run_id: UUID,
@@ -633,6 +681,8 @@ def _decide(
     symptom_items = _symptom_items(usable, first_signal)
     if not symptom_items:
         return _Decision(None, None, (), (), "partial", (UNSUPPORTED_SYMPTOM,))
+    if all(item.component != first_signal.component for item in symptom_items):
+        missing.append(INDIRECT_SYMPTOM.format(component=first_signal.component))
     symptom = Claim(
         id=_id(run_id, "symptom"),
         statement=first_signal.summary,
@@ -818,12 +868,16 @@ def _symptom_items(usable: Sequence[Evidence], signal: Signal) -> tuple[Evidence
     same = tuple(item for item in usable if item.component == signal.component)
     if same:
         return same
-    return tuple(
-        item
+    effects = tuple(
+        (item, signal.observed_at - item.observed_at)
         for item in usable
-        if item.source in _OBSERVED_EFFECT
-        and item.observed_at is not None
-        and abs(item.observed_at - signal.observed_at) <= CORRELATION_WINDOW
+        if item.source in _OBSERVED_EFFECT and item.observed_at is not None
+    )
+    near = tuple(item for item, lag in effects if abs(lag) <= CORRELATION_WINDOW)
+    # An alert often fires hours after its upstream cause and on a component without
+    # records of its own, so earlier effects can still support it.
+    return near or tuple(
+        item for item, lag in effects if timedelta(0) <= lag <= UPSTREAM_WINDOW
     )
 
 
@@ -836,13 +890,17 @@ def _link(root: Claim, symptom: Claim) -> CausalLink:
 
 
 def _rank(usable: Sequence[Evidence]) -> _Ranked:
-    hits = ((pb, matches(pb, usable)) for pb in PLAYBOOKS)
-    return tuple(
-        sorted(
+    # Weak signatures, such as a bare task failure, usually describe the symptom of
+    # another class. They count only when no specific signature matched.
+    for weak in (False, True):
+        hits = ((pb, matches(pb, usable, weak=weak)) for pb in PLAYBOOKS)
+        ranked = sorted(
             ((pb, items) for pb, items in hits if items),
             key=lambda pair: -len(pair[1]),
         )
-    )
+        if ranked:
+            return tuple(ranked)
+    return ()
 
 
 def _is_tie(ranked: _Ranked) -> bool:

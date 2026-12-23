@@ -153,7 +153,12 @@ class ModelGateway:
             "max_tokens": profile.max_output_tokens,
         }
         if seed is not None:
-            payload["seed"] = seed
+            payload["temperature"] = 0
+            if profile.provider == Provider.GEMINI:
+                # Its OpenAI-compatible endpoint rejects `seed`; do not record one.
+                seed = None
+            else:
+                payload["seed"] = seed
         if profile.response_mode == "json_object":
             payload["response_format"] = {"type": "json_object"}
         elif profile.response_mode == "json_schema":

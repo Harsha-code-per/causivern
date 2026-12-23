@@ -281,18 +281,17 @@ def test_report_sums_usage_and_tool_outcomes() -> None:
 
 
 class _FakePool:
-    """Credential-free stand-in for ModelPool: cites the first offered evidence ID."""
+    """Credential-free stand-in for ModelPool: quotes the first offered record."""
 
     def __init__(self, *, unavailable: bool = False) -> None:
         self.unavailable = unavailable
         self.data_kinds: list[str] = []
 
     async def complete(self, messages, output, budget, **kwargs):  # type: ignore[no-untyped-def]
-        import re
-
         from causivern_agent.model_gateway import Completion
         from causivern_agent.model_pool import PoolUnavailable
         from causivern_contracts.models import Usage
+        from reasoning_fakes import answer
 
         self.data_kinds.append(kwargs["data_kind"])
         if self.unavailable:
@@ -310,10 +309,7 @@ class _FakePool:
             elapsed_ms=0,
         )
         budget.usage.append(usage)
-        cited = re.findall(r"id=([0-9a-f-]{36})", messages[0].content)[:1]
-        value = output.model_validate(
-            {"summary": "Synthetic summary.", "cited_evidence_ids": cited}
-        )
+        value = output.model_validate(answer(messages[0].content))
         return Completion(value, usage)
 
 
@@ -328,12 +324,12 @@ def test_live_mode_reports_model_usage_and_cited_summaries() -> None:
     predictions = asyncio.run(run_offline.predict_all(paths, pool))  # type: ignore[arg-type]
     summary = run_offline.report(_labels(), predictions)
 
-    assert pool.data_kinds == ["synthetic"]
+    assert pool.data_kinds == ["synthetic", "synthetic"]
     assert summary["failed_cases"] == []
     assert summary["usage"]["model_calls"] == len(pool.data_kinds) > 0
     assert summary["usage"]["input_tokens"] == 7 * len(pool.data_kinds)
     assert "fixture/fake-pool-v1" in summary["usage"]["models"]
-    assert summary["model_summaries_cited"] == len(pool.data_kinds)
+    assert summary["model_summaries_cited"] == 1
     assert summary["model_stopped"] == {}
     assert summary["root_cause_accuracy"] >= 0.9
 
@@ -430,5 +426,5 @@ def test_failed_prediction_retains_committed_usage(monkeypatch):
     pool = _FakePool()
     failed = run_offline.safe_predict(SCENARIO_DIR / "pipeline-oom.json", pool)
     assert failed["error"] == "RuntimeError"
-    assert sum(item["model_calls"] for item in failed["usage"]) == 1
+    assert sum(item["model_calls"] for item in failed["usage"]) == 2
     assert failed["usage_incomplete"] is False
