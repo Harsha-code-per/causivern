@@ -20,3 +20,12 @@ services:
         sync: false
       - key: CAUSIVERN_VAULT_KEY
         sync: false
+      # Free model reasoning. Keys are entered in the Render dashboard, never here.
+      - key: CAUSIVERN_FREE_MODELS
+        value: "1"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false

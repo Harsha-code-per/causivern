@@ -1,0 +1,99 @@
+{
+  "author_model": "gemini-3.6-flash",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-infrastructure-configuration-2",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "dataflow.parcel-telemetry-ingest",
+        "observed_at": "2026-12-20T08:20:00Z",
+        "summary": "Alert firing: DataflowPipelineWatermarkLagHigh (system lag > 600s) on job parcel-telemetry-ingest-v2"
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "execution",
+        "component": "airflow.dbt_hourly_financial_reconciliation",
+        "observed_at": "2026-12-20T08:00:00Z",
+        "content": "[2026-12-20 08:00:00,102] {taskinstance.py:1145} INFO - Marking task 'run_financial_dbt_models' as SUCCESS. dag_id=dbt_hourly_financial_reconciliation, task_id=run_financial_dbt_models, execution_date=2026-12-20T07:00:00+00:00"
+      },
+      {
+        "source_id": "r2",
+        "source": "log",
+        "component": "gke.ingest-cluster-pool-1",
+        "observed_at": "2026-12-20T08:05:00Z",
+        "content": "{\"timestamp\":\"2026-12-20T08:05:00.412Z\",\"reporter\":\"cluster-autoscaler\",\"event\":\"ScaleUp\",\"details\":{\"nodeGroup\":\"gke-ingest-cluster-pool-1-3a81f-grp\",\"oldSize\":6,\"newSize\":8,\"reason\":\"Scheduled scaling / workload CPU trigger\"}}"
+      },
+      {
+        "source_id": "r3",
+        "source": "change",
+        "component": "gcp.iam.dataset_telemetry_raw",
+        "observed_at": "2026-12-20T08:10:15Z",
+        "content": "{\"event_name\":\"google.iam.v1.IAMPolicy.SetIamPolicy\",\"resource\":\"projects/logistics-platform-prod/datasets/telemetry_raw\",\"principal\":\"tf-runner@logistics-platform-prod.iam.gserviceaccount.com\",\"policy_delta\":{\"bindings_removed\":[{\"role\":\"roles/bigquery.dataEditor\",\"members\":[\"serviceAccount:sa-telemetry-pipeline@logistics-platform-prod.iam.gserviceaccount.com\"]}],\"bindings_added\":[{\"role\":\"roles/bigquery.dataViewer\",\"members\":[\"serviceAccount:sa-telemetry-pipeline@logistics-platform-prod.iam.gserviceaccount.com\"]}]}}"
+      },
+      {
+        "source_id": "r4",
+        "source": "log",
+        "component": "gcp.bigquery.telemetry_raw",
+        "observed_at": "2026-12-20T08:12:00Z",
+        "content": "{\"protoPayload\":{\"@type\":\"type.googleapis.com/google.cloud.audit.AuditLog\",\"serviceName\":\"bigquery.googleapis.com\",\"methodName\":\"google.cloud.bigquery.v2.JobService.InsertJob\",\"status\":{\"code\":7,\"message\":\"Access Denied: Dataset logistics-platform-prod:telemetry_raw: User does not have bigquery.tables.create or bigquery.tables.updateData permission in dataset logistics-platform-prod:telemetry_raw.\"},\"authenticationInfo\":{\"principalEmail\":\"sa-telemetry-pipeline@logistics-platform-prod.iam.gserviceaccount.com\"},\"resourceName\":\"projects/logistics-platform-prod/datasets/telemetry_raw/tables/parcel_events\"}}"
+      },
+      {
+        "source_id": "r5",
+        "source": "change",
+        "component": "dataflow.parcel-telemetry-ingest",
+        "observed_at": "2026-12-20T08:14:30Z",
+        "content": "{\"event\":\"pipeline_update\",\"job_id\":\"2026-12-20_00_14_29-10928301928301\",\"job_name\":\"parcel-telemetry-ingest-v2\",\"initiated_by\":\"alex.m\",\"git_commit\":\"a9f3b1c8\",\"description\":\"Deploying v2.4.1 performance patch for windowing aggregation state cache.\",\"previous_version\":\"v2.4.0\"}"
+      },
+      {
+        "source_id": "r6",
+        "source": "metric",
+        "component": "dataflow.parcel-telemetry-ingest",
+        "observed_at": "2026-12-20T08:16:00Z",
+        "content": "metric: dataflow.googleapis.com/job/system_lag\nlabels: {job_id: \"2026-12-20_00_14_29-10928301928301\", job_name: \"parcel-telemetry-ingest-v2\"}\ntimestamps & values:\n2026-12-20T08:08:00Z 2.4s\n2026-12-20T08:10:00Z 2.1s\n2026-12-20T08:12:00Z 114.2s\n2026-12-20T08:14:00Z 238.9s\n2026-12-20T08:16:00Z 362.1s"
+      },
+      {
+        "source_id": "r7",
+        "source": "metric",
+        "component": "kafka.strimzi-kafka-prod",
+        "observed_at": "2026-12-20T08:18:00Z",
+        "content": "metric: kafka_server_brokermopic_bytes_in_total\nlabels: {broker_id: \"2\", topic: \"telemetry.parcel.ingest.v1\"}\nvalues:\n2026-12-20T08:10:00Z 45210982\n2026-12-20T08:15:00Z 44981023\n2026-12-20T08:18:00Z 46102911\nstatus: healthy"
+      },
+      {
+        "source_id": "r8",
+        "source": "log",
+        "component": "dataflow.parcel-telemetry-ingest",
+        "observed_at": "2026-12-20T08:22:15Z",
+        "content": "2026-12-20 08:22:15.891 UTC [DataflowWorker-20261220081429-worker-a3f1] ERROR org.apache.beam.sdk.io.gcp.bigquery.BigQueryServicesImpl - Error write to BigQuery table logistics-platform-prod:telemetry_raw.parcel_events: com.google.api.client.googleapis.json.GoogleJsonResponseException: 403 Forbidden\n{\n  \"code\": 403,\n  \"errors\": [\n    {\n      \"domain\": \"global\",\n      \"message\": \"Access Denied: Table logistics-platform-prod:telemetry_raw.parcel_events: User does not have permission to append data.\",\n      \"reason\": \"accessDenied\"\n    }\n  ],\n  \"message\": \"Access Denied: Table logistics-platform-prod:telemetry_raw.parcel_events: User does not have permission to append data.\"\n}"
+      },
+      {
+        "source_id": "r9",
+        "source": "execution",
+        "component": "dbt.inventory_models",
+        "observed_at": "2026-12-20T08:25:00Z",
+        "content": "15:25:00.012391 [info ] [main]: Running with dbt=1.7.2\n15:25:02.192301 [info ] [main]: Found 14 models, 28 tests, 0 snapshots, 0 analyses\n15:25:05.882190 [info ] [main]: Finished running 14 view models in 0 hours 0 minutes and 3.87 seconds (3.87s).\n15:25:05.882401 [info ] [main]: Completed successfully"
+      },
+      {
+        "source_id": "r10",
+        "source": "metric",
+        "component": "pubsub.telemetry-parcel-events-sub",
+        "observed_at": "2026-12-20T08:28:00Z",
+        "content": "metric: pubsub.googleapis.com/subscription/num_undelivered_messages\nlabels: {subscription_id: \"telemetry-parcel-events-sub\"}\ntimestamps & values:\n2026-12-20T08:08:00Z 142\n2026-12-20T08:12:00Z 18490\n2026-12-20T08:16:00Z 48910\n2026-12-20T08:20:00Z 89120\n2026-12-20T08:28:00Z 164200"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "gcp.iam.dataset_telemetry_raw",
+    "acceptable_components": [
+      "gcp.bigquery.telemetry_raw",
+      "terraform.iam_policy"
+    ],
+    "root_cause": "A Terraform IAM policy update demoted the Dataflow pipeline service account role on the telemetry_raw dataset from dataEditor to dataViewer, causing streaming inserts to fail with 403 Forbidden errors.",
+    "failure_class": "infrastructure_configuration",
+    "is_incident": true
+  }
+}
