@@ -788,6 +788,7 @@ class ByokSettingsService:
                 calls_per_minute=settings.calls_per_minute,
                 daily_calls=settings.daily_calls,
                 daily_tokens=settings.daily_tokens,
+                limits_per_model=policy.limits_per_model,
                 models=tuple(
                     trusted_models[model.model].model_copy(
                         update={"enabled": model.enabled}

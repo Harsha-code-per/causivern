@@ -423,7 +423,11 @@ class ModelPool:
                         self.config.rate_limit_cooldown_seconds, exc.wait_seconds
                     )
                     if account.limits_per_model:
-                        route.cooldown_until = monotonic() + wait
+                        # ponytail: other API workers learn this from their own first
+                        # 429; keep it in the quota store if workers are ever many.
+                        route.cooldown_until = max(
+                            route.cooldown_until, monotonic() + wait
+                        )
                         continue
                     account.cooldown_until = max(
                         account.cooldown_until, monotonic() + wait

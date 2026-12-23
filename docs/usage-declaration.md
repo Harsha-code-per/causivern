@@ -2,7 +2,7 @@
 
 ## Models that investigate (free tiers)
 
-Set at least one key and `CAUSIVERN_FREE_MODELS=1`. The pool in `packages/agent/causivern_agent/default_pool.json` picks a model per step and moves on when one is limited or down.
+Set at least one key and `CAUSIVERN_FREE_MODELS=1`. That setting is the operator's statement that the accounts are free-only, with no paid overage, and may receive masked incident records. Without it no model is called. The pool in `packages/agent/causivern_agent/default_pool.json` picks a model per step and moves on when one is limited or down.
 
 | Provider | Models | Prompt version |
 |---|---|---|

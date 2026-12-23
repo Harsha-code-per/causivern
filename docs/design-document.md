@@ -62,6 +62,7 @@ The OpenAI-compatible gateway supports explicit profiles for NVIDIA NIM, AMD/Fir
 ## 5. Known Limitations
 
 - All incidents are synthetic. The 15 offline scenarios were written alongside the playbooks, so they are a regression check. The 18 live ones were written by another model, not by an organizer.
+- Code proves that a quoted record exists and says what is quoted. It cannot prove that the record is sufficient; that judgement is the model's and then the reviewer's.
 - Failure classes overlap: a permission change made in Terraform can fairly be identity, cloud service or configuration. The component is the more reliable answer.
 - Live results depend on which free models answer that day. CI stays deterministic and credential-free.
 - Local durability uses SQLite; the scoped multi-worker API supports workspace-scoped WAL storage (#47) and hosted PostgreSQL (#87). Long runs continue in the background of the API process, two at a time; there is no separate job queue.

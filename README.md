@@ -21,7 +21,7 @@ uv sync --frozen
 uv run python -m causivern_agent PATH_TO_INCIDENT --out result
 ```
 
-`PATH_TO_INCIDENT` can be a folder of logs, configs and exports, a zip, or a JSON file. It writes `package.json`, `package.md` and `trace.json`. Set any of `GROQ_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY` (all have free tiers) and `CAUSIVERN_FREE_MODELS=1` to investigate with models. Otherwise it uses the offline playbooks.
+`PATH_TO_INCIDENT` can be a folder of logs, configs and exports, a zip, or a JSON file. It writes `package.json`, `package.md` and `trace.json`. Set any of `GROQ_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY` (all have free tiers) and `CAUSIVERN_FREE_MODELS=1` to investigate with models. That setting is your statement that the accounts are free-only, with no paid overage, and may receive masked incident records. Without it, no model is called and the offline playbooks are used.
 
 Recorded runs, with approval packages and reasoning traces: [docs/evidence](docs/evidence/README.md).
 

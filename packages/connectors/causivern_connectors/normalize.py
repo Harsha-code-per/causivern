@@ -13,10 +13,12 @@ import re
 import zipfile
 from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
+from decimal import Decimal
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+import simplejson
 from causivern_contracts.models import SourceKind
 
 from .bundles import MAX_BUNDLE_BYTES, MAX_RECORDS, BundleAdapter, BundleError
@@ -105,27 +107,63 @@ _SUMMARY_KEYS = (
     "description",
     "alert",
     "alert_name",
+    "alertname",
     "name",
     "text",
 )
+# Lists with these names hold mixed records, so each record says what it is.
+_MIXED = re.compile(
+    r"^(?:records?|items?|entries|evidence|data|results?|incidents?)$", re.IGNORECASE
+)
+_KIND_KEYS = ("source", "source_type", "record_type", "kind", "type", "category")
+_ALERT_KEYS = {"alert", "alertname", "alert_name", "alert_id", "fired_at"}
 _STAMP = re.compile(
     r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?"
 )
 
 
+def _named_kind(label: str) -> SourceKind | None:
+    return next((kind for pattern, kind in _KINDS if pattern.search(label)), None)
+
+
 def kind_of(label: str) -> SourceKind:
-    for pattern, kind in _KINDS:
-        if pattern.search(label):
+    return _named_kind(label) or SourceKind.LOG
+
+
+def _own_kind(item: dict[str, Any]) -> SourceKind | None:
+    """What a record says it is, for exports whose file and section names do not."""
+    lowered = {str(key).lower(): value for key, value in item.items()}
+    for key in _KIND_KEYS:
+        value = lowered.get(key)
+        if isinstance(value, str) and (kind := _named_kind(value)):
             return kind
-    return SourceKind.LOG
+    return SourceKind.ALERT if _ALERT_KEYS & lowered.keys() else None
+
+
+class _RepeatedKey(ValueError):
+    """Standard parsing would silently keep only the last value."""
+
+
+def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise _RepeatedKey("an object repeats a key")
+    return result
+
+
+def _loads(text: str | bytes) -> Any:
+    """Parse without losing repeated keys or digits."""
+    return json.loads(
+        text, parse_float=Decimal, parse_constant=str, object_pairs_hook=_pairs
+    )
 
 
 def _time(value: Any) -> str | None:
     if isinstance(value, bool):
         return None
-    if isinstance(value, (int, float)) and 1e9 <= value < 4e12:
+    if isinstance(value, (int, float, Decimal)) and 1e9 <= value < 4e12:
         return datetime.fromtimestamp(
-            value / (1000 if value > 1e11 else 1), UTC
+            float(value) / (1000 if value > 1e11 else 1), UTC
         ).isoformat()
     if not isinstance(value, str) or not (hit := _STAMP.search(value)):
         return None
@@ -203,23 +241,29 @@ class _Builder:
             }
         )
 
-    def item(self, kind: SourceKind, value: Any, fallback: str, locator: str) -> None:
-        """One JSON value: an object becomes a record, a list becomes one per element."""
+    def item(
+        self, kind: SourceKind | None, value: Any, fallback: str, locator: str
+    ) -> None:
+        """One JSON value: an object becomes a record, a list becomes one per element.
+
+        Without a kind from the file or section name, each record decides its own.
+        """
         if isinstance(value, list):
             for position, element in enumerate(value):
                 self.item(kind, element, fallback, f"{locator}#{position}")
             return
         if not isinstance(value, dict):
-            text = value if isinstance(value, str) else json.dumps(value)
-            self.add(kind, fallback, text, _time(text), locator)
+            text = value if isinstance(value, str) else simplejson.dumps(value)
+            self.add(kind or SourceKind.LOG, fallback, text, _time(text), locator)
             return
+        kind = kind or _own_kind(value) or SourceKind.LOG
         component = _name(_pick(value, _COMPONENT_KEYS), fallback)
         at = _time(_pick(value, _TIME_KEYS))
         self.add(kind, component, value, at, locator)
         if kind == SourceKind.ALERT:
             self.signal(
                 component,
-                _name(_pick(value, _SUMMARY_KEYS), json.dumps(value)[:500]),
+                _name(_pick(value, _SUMMARY_KEYS), simplejson.dumps(value)[:500]),
                 at,
             )
 
@@ -232,7 +276,7 @@ class _Builder:
                 for key, inner in value.items()
                 if isinstance(inner, (list, dict))
                 and inner
-                and any(p.search(str(key)) for p, _ in _KINDS)
+                and (_named_kind(str(key)) or _MIXED.search(str(key)))
             }
             if sections and not _pick(value, ("message", "content", "log")):
                 rest = {
@@ -244,28 +288,22 @@ class _Builder:
                     ):
                         for name, entry in inner.items():
                             self.item(
-                                kind_of(str(key)),
+                                _named_kind(str(key)),
                                 entry,
                                 _name(str(name), str(key)),
                                 f"{label}#{key}.{name}",
                             )
                     else:
                         self.item(
-                            kind_of(str(key)),
+                            _named_kind(str(key)),
                             inner,
                             _name(_pick(value, _COMPONENT_KEYS), str(key)),
                             f"{label}#{key}",
                         )
                 if rest:
-                    self.add(
-                        SourceKind.METADATA,
-                        _name(_pick(rest, _COMPONENT_KEYS), stem),
-                        rest,
-                        _time(_pick(rest, _TIME_KEYS)),
-                        label,
-                    )
+                    self.item(_own_kind(rest) or SourceKind.METADATA, rest, stem, label)
                 return
-        self.item(kind_of(label), value, stem, label)
+        self.item(_named_kind(label), value, stem, label)
 
     def text(self, body: str, label: str) -> None:
         kind = kind_of(label)
@@ -295,18 +333,21 @@ class _Builder:
         suffix = PurePosixPath(label).suffix.lower()
         if suffix in (".json", ".jsonl", ".ndjson"):
             try:
-                self.document(json.loads(body), label)
+                self.document(_loads(body), label)
+                return
+            except _RepeatedKey:
+                self.text(body, label)  # The text keeps every value.
                 return
             except ValueError:
                 pass
             for number, line in enumerate(body.splitlines(), 1):
                 if line.strip():
                     try:
-                        value = json.loads(line)
+                        value = _loads(line)
                     except ValueError:
                         value = line
                     self.item(
-                        kind_of(label),
+                        _named_kind(label),
                         value,
                         PurePosixPath(label).stem,
                         f"{label}#L{number}",
@@ -322,7 +363,7 @@ class _Builder:
                 self.add(
                     kind_of(label),
                     PurePosixPath(label).stem,
-                    json.dumps(rows[start : start + _CHUNK_LINES]),
+                    simplejson.dumps(rows[start : start + _CHUNK_LINES]),
                     None,
                     f"{label}#R{start + 1}",
                 )
@@ -400,8 +441,17 @@ def load_incident(path: Path) -> bytes:
             BundleAdapter.from_json(files[0][1])
             return files[0][1]
         except BundleError:
-            pass
+            if _declares_v1(files[0][1]):
+                raise
     return _convert(files, path.stem)
+
+
+def _declares_v1(raw: bytes) -> bool:
+    try:
+        document = json.loads(raw)
+    except (ValueError, RecursionError):
+        return False
+    return isinstance(document, dict) and "schema_version" in document
 
 
 def normalize_upload(body: bytes) -> bytes:
@@ -410,26 +460,35 @@ def normalize_upload(body: bytes) -> bytes:
     A document that declares ``schema_version`` is meant to be a v1 bundle, so it is
     returned unchanged and any mistake in it is reported instead of being guessed around.
     """
+    if _declares_v1(body):
+        return body
     try:
-        document = json.loads(body)
-    except (ValueError, RecursionError):
+        document = _loads(body)
+        if not isinstance(document, dict | list) or not document:
+            return body
+        # Sorted keys give a reformatted copy of the same export the same incident ID.
+        canonical = simplejson.dumps(document, sort_keys=True).encode()
+    except _RepeatedKey as exc:
+        raise BundleError(str(exc)) from None
+    except ValueError:
         return body
-    if not isinstance(document, dict | list) or not document:
-        return body
-    if isinstance(document, dict) and "schema_version" in document:
-        return body
-    return _convert([("upload.json", body)], "upload")
+    except RecursionError:
+        raise BundleError("incident is nested too deeply") from None
+    return _convert([("upload.json", canonical)], "upload")
 
 
 def _convert(files: list[tuple[str, bytes]], name: str) -> bytes:
     builder = _Builder()
-    for label, raw in files:
-        builder.file(label, raw)
+    try:
+        for label, raw in files:
+            builder.file(label, raw)
+    except RecursionError:
+        raise BundleError("incident is nested too deeply") from None
     digest = sha256(
         b"\0".join(label.encode() + b"\0" + raw for label, raw in files)
     ).hexdigest()
     slug = re.sub(r"[^A-Za-z0-9_-]+", "-", name).strip("-") or "incident"
-    bundle = json.dumps(
+    bundle = simplejson.dumps(
         builder.bundle(f"{slug}-{digest[:12]}"), ensure_ascii=False
     ).encode()
     BundleAdapter.from_json(bundle)
