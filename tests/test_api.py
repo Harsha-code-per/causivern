@@ -648,3 +648,12 @@ def test_request_investigation_runs_feedback_guided_search(client: TestClient) -
     events = trace.json()["events"]
     assert any("Feedback-guided read-only search" in e["summary"] for e in events)
     assert trace.json()["run"]["tool_calls"] == len(trace.json()["tool_events"])
+
+
+def test_every_run_read_is_marked_no_store(client: TestClient) -> None:
+    # Run, package, trace and event reads carry incident evidence; no cache may keep them.
+    run_id = _start(client, _ingest(client, "pipeline-oom")).json()["id"]
+    for path in ("", "/package", "/package.md", "/trace", "/events"):
+        response = client.get(f"/runs/{run_id}{path}", headers=AUTH)
+        assert response.status_code == 200, path
+        assert response.headers["cache-control"] == "no-store", path

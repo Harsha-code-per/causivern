@@ -143,6 +143,15 @@ _retired_services: list[_Service] = []
 
 
 @app.middleware("http")
+async def no_store_headers(request: Request, call_next):
+    # Same rule as the scoped API: authenticated responses carry incident data.
+    response = await call_next(request)
+    if request.url.path != "/health":
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
+@app.middleware("http")
 async def pin_storage_lifetime(request: Request, call_next):
     global _service_users
     with _service_lock:

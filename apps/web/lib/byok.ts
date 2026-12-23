@@ -20,12 +20,6 @@ export type SettingsLoadResult =
   | { status: "offline"; mode: "fixture"; providers: ProviderStatus[]; message: string }
   | { status: "unavailable"; mode: "live"; providers: ProviderStatus[]; message: string };
 
-export function isSameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  const configured = process.env.CAUSIVERN_WEB_ORIGIN;
-  return origin !== null && (configured ? origin === configured : ["http://localhost:3000", "http://127.0.0.1:3000"].includes(origin));
-}
-
 export function noStoreJson(body: unknown, status: number): NextResponse {
   return NextResponse.json(body, {
     status,

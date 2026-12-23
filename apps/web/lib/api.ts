@@ -6,6 +6,9 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_TIMEOUT_MS = 8000;
 const HOSTED_TIMEOUT_MS = 90_000;
+// Starting a run or requesting another investigation waits for the whole investigation.
+// ponytail: synchronous runs need a long timeout; drop this once runs are asynchronous (#85).
+export const RUN_TIMEOUT_MS = 120_000;
 export const PAGE_SIZE = 25;
 
 export type ApiConfig = {
@@ -53,7 +56,10 @@ export async function apiFetch(
     headers,
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(timeoutMs),
+    // Honor the caller's abort (navigation, run switch) as well as the timeout.
+    signal: init.signal
+      ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)])
+      : AbortSignal.timeout(timeoutMs),
   });
 }
 
