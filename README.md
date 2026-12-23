@@ -29,16 +29,19 @@ Licensed under [Apache 2.0](LICENSE).
 
 ## Local development (foundation)
 
-Requires Docker with Compose. Launch the local API, web shell with persistent SQLite storage:
+Requires Docker with Compose. Launch the scoped API (the same one the hosted deployment runs) and the live reviewer workspace, with persistent SQLite storage:
 
 ```bash
 export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export CAUSIVERN_WEB_ACCESS_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+# Optional: enables encrypted model-provider keys on the Providers page.
+export CAUSIVERN_VAULT_KEY="$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')"
 docker compose up --build
 ```
 
 Web: http://localhost:3000 · API health: http://localhost:8000/health · API schema (bearer token required): http://localhost:8000/openapi.json · interactive docs are disabled
 
-For the protected schema, run `curl -H "Authorization: Bearer $CAUSIVERN_API_TOKEN" http://localhost:8000/openapi.json`. When finished, run `docker compose down`. The local database volume is retained and the containers will not start automatically on boot.
+Open http://localhost:3000 and sign in as `reviewer` with `$CAUSIVERN_WEB_ACCESS_TOKEN` to upload a v1 bundle, run an investigation and review it. Without `CAUSIVERN_API_TOKEN` the API refuses to start ("workspace token must be at least 12 ASCII characters"); without `CAUSIVERN_WEB_ACCESS_TOKEN` the workspace answers 503. For the protected schema, run `curl -H "Authorization: Bearer $CAUSIVERN_API_TOKEN" http://localhost:8000/openapi.json`. When finished, run `docker compose down`. The local database volume is retained and the containers will not start automatically on boot.
 
 For native development install Python 3.12–3.14, uv, Node 22+ and pnpm 11.13.1:
 

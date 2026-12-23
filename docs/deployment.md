@@ -8,6 +8,9 @@ All services in [compose.yaml](../compose.yaml) use `restart: "no"` and bind str
 
 ```bash
 export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export CAUSIVERN_WEB_ACCESS_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+# Optional: enables encrypted model-provider keys on the Providers page.
+export CAUSIVERN_VAULT_KEY="$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')"
 docker compose up --build
 ```
 
@@ -21,7 +24,11 @@ Stop the stack cleanly when finished (named volumes `postgres-data` and `api-dat
 docker compose down
 ```
 
-Without `CAUSIVERN_API_URL` and `CAUSIVERN_API_TOKEN`, the workspace displays clearly labeled synthetic fixtures. When both are configured on the server, the same workspace lists live incidents and runs through authenticated server-side proxy routes; browser code never receives the API token.
+Compose runs the scoped API (`create_scoped_app_from_env`, as in `render.yaml`) with one workspace, `local`, whose bearer token is `CAUSIVERN_API_TOKEN`. Incidents, runs and checkpoints live in the `api-data` volume, and so do the encrypted provider vault and quota ledger when `CAUSIVERN_VAULT_KEY` is set. The web service reaches it at `http://api:8000` on the private Compose network; `getApiConfig()` allows plain HTTP only to loopback and that service name. Sign in at `http://localhost:3000` as `reviewer` with `CAUSIVERN_WEB_ACCESS_TOKEN` (16+ characters, different from the API token). If you browse from another origin, set `CAUSIVERN_WEB_ORIGIN` to it. Without `CAUSIVERN_API_TOKEN` the API refuses to start ("workspace token must be at least 12 ASCII characters"); without `CAUSIVERN_WEB_ACCESS_TOKEN` the workspace answers 503. `docker compose down` works without either.
+
+The scoped API stores data in its own tables. Incidents created by the earlier legacy Compose API stay in the volume but are not listed; upload them again.
+
+Without `CAUSIVERN_API_URL` and `CAUSIVERN_API_TOKEN` (for example `pnpm dev` with no API), the workspace displays clearly labeled synthetic fixtures. With both set on the server, it lists live incidents and runs through authenticated server-side proxy routes; browser code never receives the API token.
 
 ## 2. Offline Synthetic Replay (Zero Credentials)
 

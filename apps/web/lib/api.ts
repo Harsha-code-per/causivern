@@ -8,6 +8,10 @@ const DEFAULT_TIMEOUT_MS = 8000;
 const HOSTED_TIMEOUT_MS = 90_000;
 export const PAGE_SIZE = 25;
 
+// The bearer token may travel over plain HTTP only to loopback or to the Compose
+// service `api` on the private bridge network; everything else must use HTTPS.
+const PLAIN_HTTP_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "api"]);
+
 export type ApiConfig = {
   baseUrl: string;
   token: string;
@@ -28,7 +32,7 @@ export function getApiConfig(): ApiConfig | null {
     return null;
   }
   if (
-    (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname))) ||
+    (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && PLAIN_HTTP_HOSTS.has(parsed.hostname))) ||
     parsed.username ||
     parsed.password ||
     parsed.search ||
