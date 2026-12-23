@@ -35,6 +35,7 @@ Requires Docker with Compose. Launch the scoped API (the same one the hosted dep
 export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
 export CAUSIVERN_WEB_ACCESS_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
 # Optional: enables encrypted model-provider keys on the Providers page.
+# Generate once and retain the same key securely across restarts.
 export CAUSIVERN_VAULT_KEY="$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')"
 docker compose up --build
 ```

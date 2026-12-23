@@ -45,6 +45,7 @@ services:
       dockerfile: apps/web/Dockerfile
     environment:
       CAUSIVERN_API_URL: http://api:8000
+      CAUSIVERN_COMPOSE_NETWORK: "1"
       CAUSIVERN_API_TOKEN: ${CAUSIVERN_API_TOKEN:-}
       CAUSIVERN_WEB_ACCESS_TOKEN: ${CAUSIVERN_WEB_ACCESS_TOKEN:-}
       CAUSIVERN_WEB_ORIGIN: ${CAUSIVERN_WEB_ORIGIN:-http://localhost:3000}
