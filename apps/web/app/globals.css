@@ -1399,6 +1399,23 @@ a.tag:focus-visible .tag-peek {
   font-size: 0.875rem;
 }
 
+button.beat {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.25rem;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.beat:hover {
+  background: var(--surface);
+}
+
 .beat .dot {
   margin-top: 0.5rem;
 }
@@ -1408,19 +1425,6 @@ a.tag:focus-visible .tag-peek {
   color: var(--ink-soft);
   font-family: var(--mono);
   font-size: 0.75rem;
-}
-
-.beat-live .dot {
-  animation: beat 2.4s ease-out infinite;
-}
-
-@keyframes beat {
-  0% {
-    box-shadow: 0 0 0 0 rgba(95, 212, 180, 0.55);
-  }
-  100% {
-    box-shadow: 0 0 0 9px rgba(95, 212, 180, 0);
-  }
 }
 
 .console-main {
@@ -1859,16 +1863,6 @@ a.tag:focus-visible .tag-peek {
   font-size: 0.8125rem;
 }
 
-/* ---------- Landing ---------- */
-html.lenis,
-html.lenis body {
-  height: auto;
-}
-
-.lenis.lenis-smooth {
-  scroll-behavior: auto !important;
-}
-
 .landing {
   overflow-x: clip;
 }
@@ -2123,7 +2117,7 @@ html.lenis body {
   margin-top: 1rem;
 }
 
-/* Steps: vertical by default, sideways when LandingMotion pins it */
+/* Steps */
 .steps-track {
   display: grid;
   gap: 1.25rem;
@@ -2271,32 +2265,6 @@ html.lenis body {
   background: var(--sodium);
   color: var(--accent-ink);
   font-weight: 600;
-}
-
-.steps-h {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 100vh;
-}
-
-.steps-h .steps-viewport {
-  margin-inline: calc(-1 * var(--gutter));
-  padding-inline: var(--gutter);
-  overflow: hidden;
-}
-
-.steps-h .steps-track {
-  display: flex;
-  width: max-content;
-  max-width: none;
-  gap: 1.5rem;
-  margin: 2.5rem 0 0;
-}
-
-.steps-h .step {
-  flex: none;
-  width: min(34rem, 72vw);
 }
 
 /* Evidence spotlight */
@@ -2455,8 +2423,7 @@ html.lenis body {
     padding-inline: 0.5rem;
   }
 
-  .rail-label,
-  .rail-foot .beat > span:last-child {
+  .rail-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -2539,5 +2506,75 @@ html.lenis body {
 
   .loading-bar {
     animation: none !important;
+  }
+}
+
+/* ---------- Landing motion: native CSS, no library ----------
+   The markup is the finished page. Motion only plays from an earlier state, and only
+   when the visitor allows it; scroll-driven parts need browser support. */
+@media (prefers-reduced-motion: no-preference) {
+  .storm-title [data-line],
+  .feed-row {
+    animation: arrive 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+
+  .storm-title [data-line]:nth-child(2) {
+    animation-delay: 0.12s;
+  }
+
+  .storm-title [data-line]:nth-child(3) {
+    animation-delay: 0.24s;
+  }
+
+  .feed-row {
+    animation-delay: 0.4s;
+  }
+
+  @supports (animation-timeline: view()) {
+    [data-tilt] {
+      animation: lie-flat linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 35%;
+      transform-origin: 50% 0%;
+    }
+
+    [data-rule] {
+      animation: light-up linear both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 40%;
+    }
+
+    [data-wire] {
+      animation: draw-down linear both;
+      animation-timeline: view();
+      animation-range: entry 50% cover 45%;
+      transform-origin: 50% 0%;
+    }
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(40%);
+  }
+}
+
+@keyframes lie-flat {
+  from {
+    opacity: 0.55;
+    transform: rotateX(18deg) scale(0.92);
+  }
+}
+
+@keyframes light-up {
+  from {
+    opacity: 0.25;
+  }
+}
+
+@keyframes draw-down {
+  from {
+    transform: scaleY(0);
   }
 }

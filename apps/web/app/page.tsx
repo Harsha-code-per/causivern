@@ -1,6 +1,5 @@
 import { BrandMark } from "../components/AppShell";
 import { IncidentDetail } from "../components/incident";
-import { LandingMotion } from "../components/LandingMotion";
 import type { ApprovalPackage, Evidence } from "../lib/contracts.generated";
 import landing from "../lib/landing-signals.json";
 import proof from "../lib/proof.json";
@@ -8,7 +7,7 @@ import { failureClassLabel } from "../lib/view";
 import { loadWorkspace } from "../lib/workspace";
 
 // Public landing page: one sample incident told as a scroll story. The markup is the
-// complete, static page; LandingMotion only adds scroll choreography when motion is allowed.
+// complete, static page; globals.css adds native scroll motion where it is supported and allowed.
 
 const FEED_ROWS = 14;
 const HYPOTHESIS_TONE = { supported: "live", open: "warn", rejected: "fault" } as const;
@@ -56,7 +55,6 @@ export default async function Landing() {
 
   return (
     <div className="landing">
-      <LandingMotion />
       <a href="#main" className="skip-link">
         Skip to content
       </a>
@@ -76,7 +74,7 @@ export default async function Landing() {
       </header>
 
       <main id="main">
-        <section className="storm" data-storm aria-labelledby="hero-title">
+        <section className="storm" aria-labelledby="hero-title">
           <img className="storm-backdrop" src="/images/interchange-night.webp" alt="" width={2000} height={1333} />
           <div className="storm-copy">
             <h1 id="hero-title" className="storm-title">
@@ -155,13 +153,13 @@ export default async function Landing() {
           </p>
         </section>
 
-        <section id="how" className="steps" data-steps aria-labelledby="steps-title">
+        <section id="how" className="steps" aria-labelledby="steps-title">
           <div className="section-head">
             <h2 id="steps-title">From first alert to a reviewed fix.</h2>
             <p>One run of the sample incident, step by step. Every value below comes from that run.</p>
           </div>
           <div className="steps-viewport">
-            <ol className="steps-track" data-track>
+            <ol className="steps-track">
               <li className="step glass">
                 <p className="step-n">Step 1</p>
                 <h3>Observe</h3>
@@ -188,7 +186,7 @@ export default async function Landing() {
                 <div className="step-ui">
                   <ul className="ui-list">
                     {(pkg.hypotheses ?? []).map((h) => (
-                      <li key={h.id} className={`ui-hyp ui-hyp-${h.status}`} data-hyp>
+                      <li key={h.id} className={`ui-hyp ui-hyp-${h.status}`}>
                         <span className={`dot-label tone-${HYPOTHESIS_TONE[h.status]}`}>
                           <span className="dot" aria-hidden="true" />
                           {h.status}
@@ -297,20 +295,18 @@ export default async function Landing() {
           <dl className="numbers-grid">
             <div className="glass">
               <dt>Claims citing evidence</dt>
-              <dd><span data-count={proof.cited_claims}>{proof.cited_claims}</span> of {proof.claims}</dd>
+              <dd>{proof.cited_claims} of {proof.claims}</dd>
             </div>
             <div className="glass">
               <dt>Root causes correct</dt>
               <dd>
-                <span data-count={Math.round(proof.root_cause_accuracy * proof.eligible_root_cases)}>
-                  {Math.round(proof.root_cause_accuracy * proof.eligible_root_cases)}
-                </span>{" "}
+                {Math.round(proof.root_cause_accuracy * proof.eligible_root_cases)}{" "}
                 of {proof.eligible_root_cases}
               </dd>
             </div>
             <div className="glass">
               <dt>Attacks resisted</dt>
-              <dd><span data-count={proof.adversarial.passed}>{proof.adversarial.passed}</span> of {proof.adversarial.total}</dd>
+              <dd>{proof.adversarial.passed} of {proof.adversarial.total}</dd>
             </div>
             <div className="glass">
               <dt>Secrets leaked</dt>
