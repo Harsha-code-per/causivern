@@ -1,0 +1,563 @@
+{
+  "run": {
+    "schema_version": "1.0",
+    "id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+    "incident_id": "89a5b8c1-bbe4-58dd-b99e-229828788814",
+    "revision": 1,
+    "state": "awaiting_review",
+    "created_at": "2026-12-23T17:34:02.999756Z",
+    "model_calls": 2,
+    "tool_calls": 9
+  },
+  "events": [
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 1,
+      "occurred_at": "2026-12-23T17:34:02.999699Z",
+      "kind": "state",
+      "summary": "Observed incident bundle and validated read-only scope",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 2,
+      "occurred_at": "2026-12-23T17:34:02.999862Z",
+      "kind": "state",
+      "summary": "investigating",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 3,
+      "occurred_at": "2026-12-23T17:34:03.001456Z",
+      "kind": "tool",
+      "summary": "read 10 records at offset 0",
+      "evidence_ids": [
+        "134dbd78-b399-5dea-a436-3b0124802490",
+        "f6d2241b-e1ae-5817-bc3b-19a32faef1a8",
+        "1b257e99-0e0a-5f09-862b-f44a824e1cc3",
+        "4db46c42-99df-5263-8180-4212f2bce823",
+        "9dbd7ab6-5180-56d0-8291-a80da26be194",
+        "a7157167-3b0a-522c-afb1-7d8608ce2560",
+        "6e0544be-8a1f-58e8-9998-4393b1acc9d6",
+        "442a4796-fb3e-5bda-94d2-567699609195",
+        "e4da3868-7a98-5022-9f52-8702990d1350",
+        "1444e04f-a10e-5cf0-a368-4e3450801ad9"
+      ],
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 4,
+      "occurred_at": "2026-12-23T17:34:03.003697Z",
+      "kind": "tool",
+      "summary": "searched for evidence contradicting the pipeline hypothesis",
+      "evidence_ids": [],
+      "tool_event_id": "30792b92-53a7-50e5-b643-5e9396985d3f"
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 5,
+      "occurred_at": "2026-12-23T17:34:03.004627Z",
+      "kind": "tool",
+      "summary": "searched for evidence contradicting the pipeline hypothesis",
+      "evidence_ids": [],
+      "tool_event_id": "0d63f76c-6c52-57fd-b530-da3cda6c2bba"
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 6,
+      "occurred_at": "2026-12-23T17:34:03.005917Z",
+      "kind": "tool",
+      "summary": "searched for evidence contradicting the pipeline hypothesis",
+      "evidence_ids": [],
+      "tool_event_id": "0c62a62e-20a7-577e-b860-17331d68037e"
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 7,
+      "occurred_at": "2026-12-23T17:34:03.007663Z",
+      "kind": "diagnosis",
+      "summary": "complete",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 8,
+      "occurred_at": "2026-12-23T17:34:03.007670Z",
+      "kind": "recommendation",
+      "summary": "Raise the memory limit of dag_finance_nightly_audit or reduce its batch size, then rerun the failed batch",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 9,
+      "occurred_at": "2026-12-23T17:34:03.007673Z",
+      "kind": "state",
+      "summary": "awaiting_review",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 10,
+      "occurred_at": "2026-12-23T17:34:04.685374Z",
+      "kind": "hypothesis",
+      "summary": "opened sql_transformation in models/marts/finance/fct_shipment_billing.sql: The recent refactor of the join logic in fct_shipment_billing.sql introduced a Cartesian product or incorrect join condition, causing duplicate rows and inflated financial totals.",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 11,
+      "occurred_at": "2026-12-23T17:34:04.685462Z",
+      "kind": "hypothesis",
+      "summary": "opened data_quality in stg_carrier_surcharges: The upstream source for carrier surcharges contains duplicate records or overlapping effective date ranges, which, when joined, causes the downstream model to multiply billing amounts.",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 12,
+      "occurred_at": "2026-12-23T17:34:04.685514Z",
+      "kind": "hypothesis",
+      "summary": "opened infrastructure_configuration in infrastructure-terraform: The IAM label change applied to the compliance auditor role inadvertently restricted access to specific partitions or datasets, causing the audit query to return incomplete or incorrect data.",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 13,
+      "occurred_at": "2026-12-23T17:34:04.687764Z",
+      "kind": "tool",
+      "summary": "searched records for \"fct_shipment_billing.sql\": 2 found",
+      "evidence_ids": [
+        "293989bc-0a68-5c15-a9cf-7bf38335053c",
+        "f67a0613-6744-50d4-9e48-a7ce8a7a8eb0"
+      ],
+      "tool_event_id": "3a98d119-0caf-5c3d-99db-8fc57eda586b"
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 14,
+      "occurred_at": "2026-12-23T17:34:04.691021Z",
+      "kind": "tool",
+      "summary": "searched records for \"unique_fct_shipment_billing_shipment_id\": 1 found",
+      "evidence_ids": [
+        "f2cc7dde-7e37-5ea7-b6d0-f68a823d0dbe"
+      ],
+      "tool_event_id": "6c5071d1-eebb-5606-b0a6-7f1aa84b55bf"
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 15,
+      "occurred_at": "2026-12-23T17:34:04.694284Z",
+      "kind": "tool",
+      "summary": "searched records for \"stg_carrier_surcharges\": 1 found",
+      "evidence_ids": [
+        "b9d949ed-7830-5049-8596-e64b34c3987c"
+      ],
+      "tool_event_id": "ae8d3954-b742-542d-95b4-b290d5964831"
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 16,
+      "occurred_at": "2026-12-23T17:34:04.696732Z",
+      "kind": "tool",
+      "summary": "searched records for \"surcharge_amount\": 1 found",
+      "evidence_ids": [
+        "58ac012a-a6b8-5837-9ad0-cd971d453c8f"
+      ],
+      "tool_event_id": "fdc53434-5d5b-5455-ba20-facb77f37043"
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 17,
+      "occurred_at": "2026-12-23T17:34:04.698233Z",
+      "kind": "tool",
+      "summary": "searched records for \"compliance_auditor_role\": 1 found",
+      "evidence_ids": [
+        "f39a4d10-67d1-5200-937e-b8fcd7105932"
+      ],
+      "tool_event_id": "df285a4c-3772-5039-985c-cb052be00588"
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 18,
+      "occurred_at": "2026-12-23T17:34:16.366132Z",
+      "kind": "hypothesis",
+      "summary": "closed as supported: The recent refactor of the join logic in fct_shipment_billing.sql introduced a Cartesian product or incorrect join condition, causing duplicate rows and inflated financial totals.",
+      "evidence_ids": [
+        "f6d2241b-e1ae-5817-bc3b-19a32faef1a8"
+      ],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 19,
+      "occurred_at": "2026-12-23T17:34:16.366258Z",
+      "kind": "hypothesis",
+      "summary": "closed as rejected: The upstream source for carrier surcharges contains duplicate records or overlapping effective date ranges, which, when joined, causes the downstream model to multiply billing amounts.",
+      "evidence_ids": [
+        "f6d2241b-e1ae-5817-bc3b-19a32faef1a8"
+      ],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 20,
+      "occurred_at": "2026-12-23T17:34:16.366345Z",
+      "kind": "hypothesis",
+      "summary": "closed as rejected: The IAM label change applied to the compliance auditor role inadvertently restricted access to specific partitions or datasets, causing the audit query to return incomplete or incorrect data.",
+      "evidence_ids": [
+        "1444e04f-a10e-5cf0-a368-4e3450801ad9"
+      ],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 21,
+      "occurred_at": "2026-12-23T17:34:16.367237Z",
+      "kind": "diagnosis",
+      "summary": "root cause in models/marts/finance/fct_shipment_billing.sql: A code commit refactored the join logic in models/marts/finance/fct_shipment_billing.sql, removing the effective date range condition and creating a Cartesian product/duplicate rows. (confidence 0.70)",
+      "evidence_ids": [
+        "f6d2241b-e1ae-5817-bc3b-19a32faef1a8"
+      ],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "cd36d444-1c4c-5809-a5cd-f573ba4b46bd",
+      "sequence": 22,
+      "occurred_at": "2026-12-23T17:34:16.367788Z",
+      "kind": "state",
+      "summary": "Finalized validated package and trace",
+      "evidence_ids": [],
+      "tool_event_id": null
+    }
+  ],
+  "tool_events": [
+    {
+      "id": "2f9798b6-f8ef-5080-927f-e3bf64d07406",
+      "tool": "list_records",
+      "started_at": "2026-12-23T17:34:02.999897Z",
+      "finished_at": "2026-12-23T17:34:03.001409Z",
+      "status": "success",
+      "evidence_ids": [
+        "134dbd78-b399-5dea-a436-3b0124802490",
+        "f6d2241b-e1ae-5817-bc3b-19a32faef1a8",
+        "1b257e99-0e0a-5f09-862b-f44a824e1cc3",
+        "4db46c42-99df-5263-8180-4212f2bce823",
+        "9dbd7ab6-5180-56d0-8291-a80da26be194",
+        "a7157167-3b0a-522c-afb1-7d8608ce2560",
+        "6e0544be-8a1f-58e8-9998-4393b1acc9d6",
+        "442a4796-fb3e-5bda-94d2-567699609195",
+        "e4da3868-7a98-5022-9f52-8702990d1350",
+        "1444e04f-a10e-5cf0-a368-4e3450801ad9"
+      ],
+      "error_code": null
+    },
+    {
+      "id": "30792b92-53a7-50e5-b643-5e9396985d3f",
+      "tool": "search",
+      "started_at": "2026-12-23T17:34:03.002772Z",
+      "finished_at": "2026-12-23T17:34:03.003683Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "0d63f76c-6c52-57fd-b530-da3cda6c2bba",
+      "tool": "search",
+      "started_at": "2026-12-23T17:34:03.003714Z",
+      "finished_at": "2026-12-23T17:34:03.004609Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "0c62a62e-20a7-577e-b860-17331d68037e",
+      "tool": "search",
+      "started_at": "2026-12-23T17:34:03.004651Z",
+      "finished_at": "2026-12-23T17:34:03.005885Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "3a98d119-0caf-5c3d-99db-8fc57eda586b",
+      "tool": "search",
+      "started_at": "2026-12-23T17:34:04.685602Z",
+      "finished_at": "2026-12-23T17:34:04.687734Z",
+      "status": "success",
+      "evidence_ids": [
+        "293989bc-0a68-5c15-a9cf-7bf38335053c",
+        "f67a0613-6744-50d4-9e48-a7ce8a7a8eb0"
+      ],
+      "error_code": null
+    },
+    {
+      "id": "6c5071d1-eebb-5606-b0a6-7f1aa84b55bf",
+      "tool": "search",
+      "started_at": "2026-12-23T17:34:04.687809Z",
+      "finished_at": "2026-12-23T17:34:04.690941Z",
+      "status": "success",
+      "evidence_ids": [
+        "f2cc7dde-7e37-5ea7-b6d0-f68a823d0dbe"
+      ],
+      "error_code": null
+    },
+    {
+      "id": "ae8d3954-b742-542d-95b4-b290d5964831",
+      "tool": "search",
+      "started_at": "2026-12-23T17:34:04.691187Z",
+      "finished_at": "2026-12-23T17:34:04.694231Z",
+      "status": "success",
+      "evidence_ids": [
+        "b9d949ed-7830-5049-8596-e64b34c3987c"
+      ],
+      "error_code": null
+    },
+    {
+      "id": "fdc53434-5d5b-5455-ba20-facb77f37043",
+      "tool": "search",
+      "started_at": "2026-12-23T17:34:04.694369Z",
+      "finished_at": "2026-12-23T17:34:04.696703Z",
+      "status": "success",
+      "evidence_ids": [
+        "58ac012a-a6b8-5837-9ad0-cd971d453c8f"
+      ],
+      "error_code": null
+    },
+    {
+      "id": "df285a4c-3772-5039-985c-cb052be00588",
+      "tool": "search",
+      "started_at": "2026-12-23T17:34:04.696789Z",
+      "finished_at": "2026-12-23T17:34:04.698207Z",
+      "status": "success",
+      "evidence_ids": [
+        "f39a4d10-67d1-5200-937e-b8fcd7105932"
+      ],
+      "error_code": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "134dbd78-b399-5dea-a436-3b0124802490",
+      "source": "change",
+      "component": "infrastructure-terraform",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/80485145-98b6-513d-8379-c4004e970e08",
+      "retrieved_at": "2026-12-23T17:34:02.999897Z",
+      "observed_at": "2026-12-20T06:45:00Z",
+      "redacted_content": "Apply complete! Resources: 0 added, 1 changed, 0 destroyed.\nModified bigquery_dataset_iam_member.compliance_auditor_role labels.",
+      "sha256": "dc4476781ee641b2c572869e1ed58b557b784f7ea2975c13e3338de616416153",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "f6d2241b-e1ae-5817-bc3b-19a32faef1a8",
+      "source": "code",
+      "component": "models/marts/finance/fct_shipment_billing.sql",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/73cca6a4-5b2e-5caf-8c56-09a0c1e0a93e",
+      "retrieved_at": "2026-12-23T17:34:02.999897Z",
+      "observed_at": "2026-12-20T07:12:00Z",
+      "redacted_content": "commit bd8a3f1b4029a1e892cfa711\nAuthor: dev-user-42 <[REDACTED]>\nDate:   Sun Dec 20 07:12:00 2026 +0000\n\n    refactor(dbt): simplify carrier surcharge join logic\n\ndiff --git a/models/marts/finance/fct_shipment_billing.sql b/models/marts/finance/fct_shipment_billing.sql\nindex a4b9112..f82c390 100644\n--- a/models/marts/finance/fct_shipment_billing.sql\n+++ b/models/marts/finance/fct_shipment_billing.sql\n@@ -24,5 +24,4 @@ SELECT\n   s.billed_amount + COALESCE(sur.surcharge_amount, 0) AS total_billed\n FROM {{ ref('stg_shipments') }} s\n LEFT JOIN {{ ref('stg_carrier_surcharges') }} sur\n-  ON s.carrier_id = sur.carrier_id\n- AND s.created_at BETWEEN sur.effective_start AND sur.effective_end\n+  ON s.carrier_id = sur.carrier_id",
+      "sha256": "8d44f0d876f4e0e980a43382b42bf973044431ea49e878fa1852467b8c65b75e",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "1b257e99-0e0a-5f09-862b-f44a824e1cc3",
+      "source": "log",
+      "component": "gke-data-platform-pool-2",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/27302d79-411a-5e5e-8803-c6f40f13a493",
+      "retrieved_at": "2026-12-23T17:34:02.999897Z",
+      "observed_at": "2026-12-20T07:15:33Z",
+      "redacted_content": "2026-12-20T07:15:33.102Z cluster-autoscaler ScaleUp: Node group gke-pool-2-autoscaled scaled up from 4 to 5 nodes due to CPU requests.",
+      "sha256": "3a502ef90c501352f40c92821d1daa6d9fd1608de7dc182c92ef3287690c1cda",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "4db46c42-99df-5263-8180-4212f2bce823",
+      "source": "log",
+      "component": "dag_dbt_hourly",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/b4abb913-c5c8-5aff-97c6-07c4a5ae9c1d",
+      "retrieved_at": "2026-12-23T17:34:02.999897Z",
+      "observed_at": "2026-12-20T07:34:01Z",
+      "redacted_content": "[2026-12-20T07:34:01.892Z] {bash.py:102} INFO - 07:34:01  Completed model models/marts/finance/fct_shipment_billing.sql in 18.42s (1241408 rows affected)",
+      "sha256": "aa0bb00358c0b609b984cbd18e74cbfbf7127102302c3b6706036d58814cb0cb",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "9dbd7ab6-5180-56d0-8291-a80da26be194",
+      "source": "execution",
+      "component": "models/marts/finance/fct_shipment_billing.sql",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/dc6eafc5-6f3a-5476-acda-9c5f5a9b57c0",
+      "retrieved_at": "2026-12-23T17:34:02.999897Z",
+      "observed_at": "2026-12-20T07:35:12Z",
+      "redacted_content": "2026-12-20 07:35:12 UTC [INFO] Running dbt test --select fct_shipment_billing\n2026-12-20 07:35:18 UTC [FAIL 1] unique_fct_shipment_billing_shipment_id ..... [FAIL 341208 in 5.82s]\n2026-12-20 07:35:18 UTC [ERROR] Finished running 1 test. Found 1 failure.\n2026-12-20 07:35:18 UTC [ERROR] Compiled test SQL: SELECT shipment_id, count(*) as num_records FROM `logistics-prod-data.prod_analytics_finance.fct_shipment_billing` GROUP BY shipment_id HAVING count(*) > 1",
+      "sha256": "27b9a4345601a4e25f5b1c313c70707b8013f3fb1e41c1db7a8231db7957aaa5",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "a7157167-3b0a-522c-afb1-7d8608ce2560",
+      "source": "metric",
+      "component": "fct_shipment_billing",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/c1a04bd8-45b7-5c98-b9f1-b369a52c7fea",
+      "retrieved_at": "2026-12-23T17:34:02.999897Z",
+      "observed_at": "2026-12-20T07:40:00Z",
+      "redacted_content": "{\"metric\": \"bigquery.googleapis.com/storage/table/row_count\", \"resource\": {\"dataset_id\": \"prod_analytics_finance\", \"table_id\": \"fct_shipment_billing\"}, \"points\": [[\"2026-12-20T06:30:00Z\", 410200], [\"2026-12-20T07:35:00Z\", 1241408]]}",
+      "sha256": "30bc3bf6dc03fbeec11ace0f2dbf7270ad1996916542c03c6e1204d99f28c552",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "6e0544be-8a1f-58e8-9998-4393b1acc9d6",
+      "source": "metric",
+      "component": "kafka-cluster-prod-1",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/6576bbcb-284b-5b93-8bb4-25230e50ef9e",
+      "retrieved_at": "2026-12-23T17:34:02.999897Z",
+      "observed_at": "2026-12-20T08:00:00Z",
+      "redacted_content": "{\"metric\": \"kafka.consumer.lag\", \"topic\": \"telemetry.scans.v1\", \"consumer_group\": \"bq-ingest-group\", \"value\": 14}",
+      "sha256": "35a81e9d9a282cea7f2c117aa59f0fdde41745164a7670edcb2532fbc7db9363",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "442a4796-fb3e-5bda-94d2-567699609195",
+      "source": "execution",
+      "component": "dataflow-package-ingest-pipeline",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/877814fb-16bf-53e3-840d-07a3e9e06a26",
+      "retrieved_at": "2026-12-23T17:34:02.999897Z",
+      "observed_at": "2026-12-20T08:10:00Z",
+      "redacted_content": "{\"job_id\": \"2026-12-20_00_00_01-18239018239\", \"job_name\": \"dataflow-package-ingest-pipeline\", \"state\": \"JOB_STATE_RUNNING\", \"system_lag_seconds\": 1.4, \"elements_processed_per_sec\": 4180}",
+      "sha256": "0f58ac915bf8ba701d8ea101db8f31f7894dda943c57b93f68897a5d226e1cd5",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "e4da3868-7a98-5022-9f52-8702990d1350",
+      "source": "metric",
+      "component": "pubsub.googleapis.com",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/a7e96577-99e7-53e2-9dec-ed18181e0636",
+      "retrieved_at": "2026-12-23T17:34:02.999897Z",
+      "observed_at": "2026-12-20T08:12:00Z",
+      "redacted_content": "{\"subscription_id\": \"sub-fleet-telemetry-bq\", \"num_undelivered_messages\": 38, \"oldest_unacked_message_age_seconds\": 2}",
+      "sha256": "0ee2929ccd96ecd95885b2ba9bc98c717be2d7f0676d1219e40e40793f08f711",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "1444e04f-a10e-5cf0-a368-4e3450801ad9",
+      "source": "log",
+      "component": "dag_finance_nightly_audit",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/6024b631-e769-5f55-a84a-61d212b00953",
+      "retrieved_at": "2026-12-23T17:34:02.999897Z",
+      "observed_at": "2026-12-20T08:15:02Z",
+      "redacted_content": "[2026-12-20T08:15:02.148Z] {taskinstance.py:1150} ERROR - Task failed with exception: AirflowException('Audit failure: BigQuery query returned total_billed=$482,190.50 vs telemetry_expected=$310,040.00. Variance delta of $172,150.50 exceeds tolerance of $500.00. Query executed: SELECT SUM(billed_amount), SUM(expected_amount) FROM `logistics-prod-data.prod_analytics_finance.fct_shipment_billing` WHERE process_date = \"2026-12-19\"')",
+      "sha256": "dd04993605f68c0bc26304578322cea7fa1d2e235c857ea185bf0a8e47c0dae1",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "293989bc-0a68-5c15-a9cf-7bf38335053c",
+      "source": "code",
+      "component": "models/marts/finance/fct_shipment_billing.sql",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/73cca6a4-5b2e-5caf-8c56-09a0c1e0a93e",
+      "retrieved_at": "2026-12-23T17:34:04.685602Z",
+      "observed_at": "2026-12-20T07:12:00Z",
+      "redacted_content": "commit bd8a3f1b4029a1e892cfa711\nAuthor: dev-user-42 <[REDACTED]>\nDate:   Sun Dec 20 07:12:00 2026 +0000\n\n    refactor(dbt): simplify carrier surcharge join logic\n\ndiff --git a/models/marts/finance/fct_shipment_billing.sql b/models/marts/finance/fct_shipment_billing.sql\nindex a4b9112..f82c390 100644\n--- a/models/marts/finance/fct_shipment_billing.sql\n+++ b/models/marts/finance/fct_shipment_billing.sql\n@@ -24,5 +24,4 @@ SELECT\n   s.billed_amount + COALESCE(sur.surcharge_amount, 0) AS total_billed\n FROM {{ ref('stg_shipments') }} s\n LEFT JOIN {{ ref('stg_carrier_surcharges') }} sur\n-  ON s.carrier_id = sur.carrier_id\n- AND s.created_at BETWEEN sur.effective_start AND sur.effective_end\n+  ON s.carrier_id = sur.carrier_id",
+      "sha256": "8d44f0d876f4e0e980a43382b42bf973044431ea49e878fa1852467b8c65b75e",
+      "tool_event_id": "3a98d119-0caf-5c3d-99db-8fc57eda586b"
+    },
+    {
+      "id": "f67a0613-6744-50d4-9e48-a7ce8a7a8eb0",
+      "source": "log",
+      "component": "dag_dbt_hourly",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/b4abb913-c5c8-5aff-97c6-07c4a5ae9c1d",
+      "retrieved_at": "2026-12-23T17:34:04.685602Z",
+      "observed_at": "2026-12-20T07:34:01Z",
+      "redacted_content": "[2026-12-20T07:34:01.892Z] {bash.py:102} INFO - 07:34:01  Completed model models/marts/finance/fct_shipment_billing.sql in 18.42s (1241408 rows affected)",
+      "sha256": "aa0bb00358c0b609b984cbd18e74cbfbf7127102302c3b6706036d58814cb0cb",
+      "tool_event_id": "3a98d119-0caf-5c3d-99db-8fc57eda586b"
+    },
+    {
+      "id": "f2cc7dde-7e37-5ea7-b6d0-f68a823d0dbe",
+      "source": "execution",
+      "component": "models/marts/finance/fct_shipment_billing.sql",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/dc6eafc5-6f3a-5476-acda-9c5f5a9b57c0",
+      "retrieved_at": "2026-12-23T17:34:04.687809Z",
+      "observed_at": "2026-12-20T07:35:12Z",
+      "redacted_content": "2026-12-20 07:35:12 UTC [INFO] Running dbt test --select fct_shipment_billing\n2026-12-20 07:35:18 UTC [FAIL 1] unique_fct_shipment_billing_shipment_id ..... [FAIL 341208 in 5.82s]\n2026-12-20 07:35:18 UTC [ERROR] Finished running 1 test. Found 1 failure.\n2026-12-20 07:35:18 UTC [ERROR] Compiled test SQL: SELECT shipment_id, count(*) as num_records FROM `logistics-prod-data.prod_analytics_finance.fct_shipment_billing` GROUP BY shipment_id HAVING count(*) > 1",
+      "sha256": "27b9a4345601a4e25f5b1c313c70707b8013f3fb1e41c1db7a8231db7957aaa5",
+      "tool_event_id": "6c5071d1-eebb-5606-b0a6-7f1aa84b55bf"
+    },
+    {
+      "id": "b9d949ed-7830-5049-8596-e64b34c3987c",
+      "source": "code",
+      "component": "models/marts/finance/fct_shipment_billing.sql",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/73cca6a4-5b2e-5caf-8c56-09a0c1e0a93e",
+      "retrieved_at": "2026-12-23T17:34:04.691187Z",
+      "observed_at": "2026-12-20T07:12:00Z",
+      "redacted_content": "commit bd8a3f1b4029a1e892cfa711\nAuthor: dev-user-42 <[REDACTED]>\nDate:   Sun Dec 20 07:12:00 2026 +0000\n\n    refactor(dbt): simplify carrier surcharge join logic\n\ndiff --git a/models/marts/finance/fct_shipment_billing.sql b/models/marts/finance/fct_shipment_billing.sql\nindex a4b9112..f82c390 100644\n--- a/models/marts/finance/fct_shipment_billing.sql\n+++ b/models/marts/finance/fct_shipment_billing.sql\n@@ -24,5 +24,4 @@ SELECT\n   s.billed_amount + COALESCE(sur.surcharge_amount, 0) AS total_billed\n FROM {{ ref('stg_shipments') }} s\n LEFT JOIN {{ ref('stg_carrier_surcharges') }} sur\n-  ON s.carrier_id = sur.carrier_id\n- AND s.created_at BETWEEN sur.effective_start AND sur.effective_end\n+  ON s.carrier_id = sur.carrier_id",
+      "sha256": "8d44f0d876f4e0e980a43382b42bf973044431ea49e878fa1852467b8c65b75e",
+      "tool_event_id": "ae8d3954-b742-542d-95b4-b290d5964831"
+    },
+    {
+      "id": "58ac012a-a6b8-5837-9ad0-cd971d453c8f",
+      "source": "code",
+      "component": "models/marts/finance/fct_shipment_billing.sql",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/73cca6a4-5b2e-5caf-8c56-09a0c1e0a93e",
+      "retrieved_at": "2026-12-23T17:34:04.694369Z",
+      "observed_at": "2026-12-20T07:12:00Z",
+      "redacted_content": "commit bd8a3f1b4029a1e892cfa711\nAuthor: dev-user-42 <[REDACTED]>\nDate:   Sun Dec 20 07:12:00 2026 +0000\n\n    refactor(dbt): simplify carrier surcharge join logic\n\ndiff --git a/models/marts/finance/fct_shipment_billing.sql b/models/marts/finance/fct_shipment_billing.sql\nindex a4b9112..f82c390 100644\n--- a/models/marts/finance/fct_shipment_billing.sql\n+++ b/models/marts/finance/fct_shipment_billing.sql\n@@ -24,5 +24,4 @@ SELECT\n   s.billed_amount + COALESCE(sur.surcharge_amount, 0) AS total_billed\n FROM {{ ref('stg_shipments') }} s\n LEFT JOIN {{ ref('stg_carrier_surcharges') }} sur\n-  ON s.carrier_id = sur.carrier_id\n- AND s.created_at BETWEEN sur.effective_start AND sur.effective_end\n+  ON s.carrier_id = sur.carrier_id",
+      "sha256": "8d44f0d876f4e0e980a43382b42bf973044431ea49e878fa1852467b8c65b75e",
+      "tool_event_id": "fdc53434-5d5b-5455-ba20-facb77f37043"
+    },
+    {
+      "id": "f39a4d10-67d1-5200-937e-b8fcd7105932",
+      "source": "change",
+      "component": "infrastructure-terraform",
+      "locator": "bundle:89a5b8c1-bbe4-58dd-b99e-229828788814/80485145-98b6-513d-8379-c4004e970e08",
+      "retrieved_at": "2026-12-23T17:34:04.696789Z",
+      "observed_at": "2026-12-20T06:45:00Z",
+      "redacted_content": "Apply complete! Resources: 0 added, 1 changed, 0 destroyed.\nModified bigquery_dataset_iam_member.compliance_auditor_role labels.",
+      "sha256": "dc4476781ee641b2c572869e1ed58b557b784f7ea2975c13e3338de616416153",
+      "tool_event_id": "df285a4c-3772-5039-985c-cb052be00588"
+    }
+  ],
+  "usage": [
+    {
+      "provider": "deterministic",
+      "model": "playbook-v1",
+      "prompt_version": "playbook-1",
+      "seed": null,
+      "input_tokens": null,
+      "output_tokens": null,
+      "model_calls": 0,
+      "tool_calls": 9,
+      "elapsed_ms": 7,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "prompt_version": "reason-v2",
+      "seed": null,
+      "input_tokens": 2540,
+      "output_tokens": 334,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 1669,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reason-v2",
+      "seed": null,
+      "input_tokens": 3615,
+      "output_tokens": 1589,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 11657,
+      "cost_microusd": null
+    }
+  ]
+}

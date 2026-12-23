@@ -70,7 +70,7 @@ export async function readBoundedText(
 
 function safeIngestError(status: number): string {
   if (status === 400 || status === 422) {
-    return "Invalid incident bundle. Provide a valid v1 JSON incident bundle without secrets.";
+    return "The API could not read this incident. Check that the file holds records such as logs, configs or alerts, and no secrets.";
   }
   if (status === 409) {
     return "An incident bundle with this identifier already exists with different content.";
@@ -144,8 +144,8 @@ export async function handleIngestIncident(
     // Never echo raw bundle content.
     return noStoreJson({ detail: "incident bundle must be valid JSON" }, 400);
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return noStoreJson({ detail: "incident bundle must be a JSON object" }, 422);
+  if (!parsed || typeof parsed !== "object") {
+    return noStoreJson({ detail: "incident must be a JSON object or list" }, 422);
   }
 
   try {
@@ -211,7 +211,8 @@ export async function handleStartRun(
       `/incidents/${encodeURIComponent(incidentId)}/runs`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        // The API answers at once and keeps investigating; the page then follows the run.
+        headers: { "Content-Type": "application/json", Accept: "application/json", Prefer: "respond-async" },
         body: JSON.stringify({ idempotency_key: rawKey }),
       },
     );
@@ -220,7 +221,7 @@ export async function handleStartRun(
       if (existing.ok) {
         const runs = await existing.json() as { id?: unknown; state?: unknown; revision?: unknown }[];
         const run = runs[0];
-        if (typeof run?.id === "string" && UUID_RE.test(run.id) && run.state === "awaiting_review") {
+        if (typeof run?.id === "string" && UUID_RE.test(run.id) && (run.state === "awaiting_review" || run.state === "investigating")) {
           return noStoreJson({ id: run.id, state: run.state, revision: run.revision }, 200);
         }
       }

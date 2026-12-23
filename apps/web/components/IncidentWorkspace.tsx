@@ -6,6 +6,9 @@ import type { WorkspaceResult } from "../lib/workspace";
 import { AppShell, type ShellSection } from "./AppShell";
 import { AutoRetry } from "./AutoRetry";
 import { BundleUpload } from "./BundleUpload";
+import { Overview } from "./Overview";
+import { RunProgress, RunReplay } from "./RunSteps";
+import { recordedByRun } from "../lib/recorded";
 import { IncidentDetail, parseTab, type TabId } from "./incident";
 import { SeverityGlyph, StateDot } from "./glyphs";
 import { StartRunButton } from "./StartRunButton";
@@ -160,6 +163,21 @@ export function IncidentWorkspace({
   }
 
   if (selected) {
+    const run = result.latestRuns[selected.incident.id] ?? selected.run;
+    if (live && run.state === "investigating") {
+      return (
+        <AppShell section={section} status={status} skipLabel="Skip to investigation">
+          <main id="main" className="page page-narrow" tabIndex={-1}>
+            <p className="crumb">
+              <a href={link(basePath, { offset })}>All incidents</a>
+            </p>
+            <h1 className="page-title">{selected.incident.signals[0]?.summary ?? "Investigating"}</h1>
+            <RunProgress runId={run.id} />
+          </main>
+        </AppShell>
+      );
+    }
+    const recording = live ? undefined : recordedByRun(run.id);
     const tab: TabId = parseTab(query.tab);
     const href = (t: TabId, hash?: string) =>
       link(basePath, { incident: selected.incident.id, tab: t === "summary" ? undefined : t, offset }, hash);
@@ -170,9 +188,10 @@ export function IncidentWorkspace({
           <p className="crumb">
             <a href={link(basePath, { offset })}>All incidents</a>
           </p>
+          {recording && tab === "summary" && <RunReplay events={recording.events} />}
           <IncidentDetail
             pkg={selected}
-            run={result.latestRuns[selected.incident.id] ?? selected.run}
+            run={run}
             mode={result.mode}
             tab={tab}
             href={href}
@@ -186,14 +205,19 @@ export function IncidentWorkspace({
     <AppShell section={section} status={status}>
       <main id="main" className="page" tabIndex={-1}>
         <div className="page-head">
-          <h1 className="page-title">Incidents</h1>
+          <h1 className="page-title">{live ? "Incidents" : "Demo incidents"}</h1>
           <p className="prose">
             {live
               ? "Each incident shows its latest investigation. Open one to review the evidence and record your decision."
-              : "Synthetic sample incidents, investigated by the same pipeline. Decisions are read-only here."}
+              : "Synthetic incidents that Causivern investigated with free models. Open one to watch the run and check its evidence. You cannot record a decision here."}
           </p>
         </div>
         {result.notice && <p role="status" className="review-notice">{result.notice}</p>}
+        <Overview
+          packages={result.packages}
+          latestRuns={result.latestRuns}
+          hrefFor={(incident) => link(basePath, { incident, offset })}
+        />
         <div className={live ? "list-layout list-layout-side" : "list-layout"}>
           <div>
             <IncidentList

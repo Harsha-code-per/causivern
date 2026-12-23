@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
 import { Icon } from "./glyphs";
 import { Heartbeat } from "./Heartbeat";
+import { RailToggle } from "./RailToggle";
 
 export type ShellSection = "incidents" | "demo" | "proof" | "providers";
 export type ConnectionStatus = "live" | "sample" | "unreachable";
 
 const NAV: { section: ShellSection; href: string; label: string }[] = [
   { section: "incidents", href: "/workspace", label: "Incidents" },
-  { section: "demo", href: "/demo", label: "Sample demo" },
-  { section: "proof", href: "/proof", label: "Proof" },
+  { section: "demo", href: "/demo", label: "Demo" },
+  { section: "proof", href: "/proof", label: "Results" },
   { section: "providers", href: "/settings", label: "Providers" },
 ];
 
@@ -39,11 +40,14 @@ export function AppShell({
         {skipLabel}
       </a>
       <header className="rail">
-        <a href="/" className="brand">
-          <BrandMark />
-          <span className="rail-label">Causivern</span>
-        </a>
-        <nav aria-label="Workspace navigation" className="rail-nav">
+        <div className="rail-head">
+          <a href="/" className="brand">
+            <BrandMark />
+            <span className="rail-label">Causivern</span>
+          </a>
+          <RailToggle />
+        </div>
+        <nav aria-label="Workspace navigation" className="rail-nav" id="rail-nav">
           {NAV.map((item) => (
             <a
               key={item.section}
@@ -53,6 +57,7 @@ export function AppShell({
             >
               <Icon name={item.section} />
               <span className="rail-label">{item.label}</span>
+              <span className="rail-tip" aria-hidden="true">{item.label}</span>
             </a>
           ))}
         </nav>

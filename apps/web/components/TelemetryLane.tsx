@@ -1,10 +1,4 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import { Icon } from "./glyphs";
-
-// Run telemetry from the recorded tool events. "Replay" steps through what actually ran,
-// in order; it never invents progress. Live step streaming arrives with #85.
+// Read-only tool calls of one run, placed by when each started.
 export type LaneEvent = {
   id: string;
   tool: string;
@@ -13,8 +7,6 @@ export type LaneEvent = {
   finishedAt: string;
   evidence: number;
 };
-
-const STEP_MS = 520;
 
 function positions(events: LaneEvent[]): number[] {
   const starts = events.map((e) => Date.parse(e.startedAt));
@@ -26,19 +18,9 @@ function positions(events: LaneEvent[]): number[] {
 }
 
 export function TelemetryLane({ events }: { events: LaneEvent[] }) {
-  const [shown, setShown] = useState(events.length);
-  const playing = shown < events.length;
-
-  useEffect(() => {
-    if (!playing) return;
-    const timer = setTimeout(() => setShown((n) => n + 1), STEP_MS);
-    return () => clearTimeout(timer);
-  }, [playing, shown]);
-
   if (events.length === 0) return <p className="lane-empty">No tool calls were recorded for this run.</p>;
   const x = positions(events);
   const last = events[events.length - 1];
-  const step = shown > 0 ? events[shown - 1] : null;
   const totalMs = events.reduce((sum, e) => sum + Math.max(0, Date.parse(e.finishedAt) - Date.parse(e.startedAt)), 0);
   const failures = events.filter((e) => e.status !== "success").length;
 
@@ -51,31 +33,19 @@ export function TelemetryLane({ events }: { events: LaneEvent[] }) {
             {events.length} read-only tool calls, {failures} failed, {totalMs} ms of tool time
           </span>
         </p>
-        <button
-          type="button"
-          className="btn btn-glass btn-small"
-          onClick={() => setShown(0)}
-          disabled={playing}
-        >
-          <Icon name="replay" />
-          {playing ? "Replaying" : "Replay recorded run"}
-        </button>
       </div>
       <div className="lane-track" aria-hidden="true">
         {events.map((event, i) => (
           <span
             key={event.id}
-            className={`lane-tick lane-${event.status}${i < shown ? " is-on" : ""}${playing && i === shown - 1 ? " is-now" : ""}`}
+            className={`lane-tick lane-${event.status} is-on`}
             style={{ left: `${x[i]}%` }}
           />
         ))}
       </div>
-      <p className="lane-now" role="status">
-        {!playing
-          ? `Last call: ${last.tool}, ${last.status}${last.evidence ? `, ${last.evidence} evidence record${last.evidence === 1 ? "" : "s"}` : ""}`
-          : step
-            ? `Step ${shown} of ${events.length}: ${step.tool}, ${step.status}`
-            : "Replaying the recorded run"}
+      <p className="lane-now">
+        Last call: {last.tool}, {last.status}
+        {last.evidence > 0 && `, ${last.evidence} evidence record${last.evidence === 1 ? "" : "s"}`}
       </p>
     </div>
   );

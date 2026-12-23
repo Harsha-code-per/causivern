@@ -134,7 +134,7 @@ test("reviewEligibility enforces fixture read-only, terminal state and partial g
 
 test("failureClassLabel formats snake_case cleanly", () => {
   assert.equal(failureClassLabel("schema_contract"), "Schema Contract");
-  assert.equal(failureClassLabel("sql_transformation"), "Sql Transformation");
+  assert.equal(failureClassLabel("sql_transformation"), "SQL Transformation");
 });
 
 test("review decision copy never claims a change was applied", () => {

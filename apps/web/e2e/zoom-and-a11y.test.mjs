@@ -275,3 +275,29 @@ test("baseline checks reject unnamed buttons and nonpainted or clipped focus", a
     await browser.close();
   }
 });
+
+test("the sidebar collapses, keeps its names, stays collapsed, and the logo becomes the expand button", async () => {
+  const url = new URL(process.env.CAUSIVERN_TEST_WEB_URL ?? "http://127.0.0.1:3000");
+  const browser = await chromium.launch({ executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.goto(new URL("/demo", url).href, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Collapse sidebar" }).click();
+    await page.reload({ waitUntil: "networkidle" });
+    const expand = page.getByRole("button", { name: "Expand sidebar" });
+    assert.equal(await expand.getAttribute("aria-expanded"), "false");
+    await page.waitForFunction(() => document.querySelector(".rail").getBoundingClientRect().width < 100);
+    assert.equal(await page.getByRole("link", { name: "Results" }).count(), 1);
+    const opacity = (selector) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).opacity);
+    await page.mouse.move(600, 400);
+    await page.waitForTimeout(300);
+    assert.deepEqual([await opacity(".rail .brand-mark"), await opacity(".rail-toggle")], ["1", "0"]);
+    await page.locator(".rail-head").hover();
+    await page.waitForTimeout(300);
+    assert.deepEqual([await opacity(".rail .brand-mark"), await opacity(".rail-toggle")], ["0", "1"]);
+    await expand.click();
+    await page.waitForFunction(() => document.querySelector(".rail").getBoundingClientRect().width > 150);
+  } finally {
+    await browser.close();
+  }
+});

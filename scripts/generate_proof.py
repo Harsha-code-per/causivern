@@ -25,8 +25,72 @@ if str(EVAL_DIR) not in sys.path:
 from adversarial import run_all
 from generate import LABEL_FILE, SCENARIO_DIR
 from run_offline import predict_all, report
+from run_unseen import UNSEEN, run_case
 
 OUTPUT = ROOT / "apps" / "web" / "lib" / "proof.json"
+# The recorded live run of evaluations/run_unseen.py. Only a person re-records it.
+LIVE = EVAL_DIR / "unseen-results-live.json"
+# Every earlier complete run is kept, so the page shows more than the best one.
+EARLIER = EVAL_DIR / "unseen-runs"
+
+
+async def unseen() -> dict[str, Any]:
+    """Playbooks scored now, next to the recorded run with free models."""
+    gate = asyncio.Semaphore(1)
+    rows = [
+        await run_case(path, None, gate, quiet=True)
+        for path in sorted(UNSEEN.glob("*.json"))
+    ]
+    live = json.loads(LIVE.read_text())
+    runs = [*sorted(EARLIER.glob("run-*.json")), LIVE]
+    return {
+        "offline": {
+            "cases": len(rows),
+            "root_correct": sum(row["root_ok"] for row in rows),
+            "class_correct": sum(row["class_ok"] for row in rows),
+            "confident_and_wrong": sum(
+                not row["root_ok"] and (row["confidence"] or 0) >= 0.7 for row in rows
+            ),
+        },
+        "runs": [
+            {
+                key: summary[key]
+                for key in (
+                    "cases",
+                    "root_correct",
+                    "class_correct",
+                    "confident_and_wrong",
+                    "median_seconds",
+                )
+            }
+            for summary in (json.loads(path.read_text())["summary"] for path in runs)
+        ],
+        "live": {
+            key: live["summary"][key]
+            for key in (
+                "cases",
+                "root_correct",
+                "class_correct",
+                "confident_and_wrong",
+                "median_seconds",
+                "max_seconds",
+                "model_calls",
+                "models",
+            )
+        },
+        "results": [
+            {
+                "incident": row["id"],
+                "expected": row["expected"],
+                "got": row["got"],
+                "root_ok": row["root_ok"],
+                "class_ok": row["class_ok"],
+                "confidence": row["confidence"],
+                "seconds": row["seconds"],
+            }
+            for row in live["cases"]
+        ],
+    }
 
 
 def render() -> str:
@@ -54,6 +118,7 @@ def render() -> str:
             "total": adversarial["total"],
             "passed": adversarial["passed"],
         },
+        "unseen": asyncio.run(unseen()),
         "results": [
             {
                 "scenario": name,
