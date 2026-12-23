@@ -23,8 +23,8 @@
 
 ## Dependency radius
 - Origin: ledger\-api
-- Upstream: 
-- Downstream: 
+- Upstream: None recorded
+- Downstream: None recorded
 - Evidence: None recorded
 - No declared dependency edges connect to ledger\-api\; additional dependencies may exist
 
@@ -45,7 +45,7 @@
 
 Ask the on\-call owner to confirm the cause\; the retrieved evidence does not confirm a single cause
 Evidence: [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601), [65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645)
-Impacted components: 
+Impacted components: None recorded
 Proposed patch: none
 
 Risks:

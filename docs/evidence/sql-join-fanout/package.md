@@ -32,8 +32,8 @@
 
 ## Dependency radius
 - Origin: dag\_finance\_nightly\_audit
-- Upstream: 
-- Downstream: 
+- Upstream: None recorded
+- Downstream: None recorded
 - Evidence: None recorded
 - No declared dependency edges connect to dag\_finance\_nightly\_audit\; additional dependencies may exist
 

@@ -32,8 +32,8 @@
 
 ## Dependency radius
 - Origin: airflow
-- Upstream: 
-- Downstream: 
+- Upstream: None recorded
+- Downstream: None recorded
 - Evidence: None recorded
 - No declared dependency edges connect to airflow\; additional dependencies may exist
 

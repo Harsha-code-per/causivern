@@ -1,6 +1,6 @@
 # Recorded investigations
 
-Nine real runs with free models, recorded by `scripts/record_runs.py`. Nothing was edited afterwards. Each folder holds:
+Nine real runs with free models, recorded by `scripts/record_runs.py`. The packages and traces are exactly as recorded, and the reports are rendered from them. Each folder holds:
 
 - `package.md`: the approval package to read first
 - `package.json`: the same package as validated data

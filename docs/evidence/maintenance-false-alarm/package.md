@@ -20,8 +20,8 @@ No diagnosis was made. See missing evidence below.
 
 ## Dependency radius
 - Origin: dbt
-- Upstream: 
-- Downstream: 
+- Upstream: None recorded
+- Downstream: None recorded
 - Evidence: None recorded
 - No declared dependency edges connect to dbt\; additional dependencies may exist
 

@@ -32,8 +32,8 @@
 
 ## Dependency radius
 - Origin: event\-loader
-- Upstream: 
-- Downstream: 
+- Upstream: None recorded
+- Downstream: None recorded
 - Evidence: None recorded
 - No declared dependency edges connect to event\-loader\; additional dependencies may exist
 

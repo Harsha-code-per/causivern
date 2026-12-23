@@ -34,8 +34,8 @@
 
 ## Dependency radius
 - Origin: Airflow\:dag\_carrier\_rate\_ingest
-- Upstream: 
-- Downstream: 
+- Upstream: None recorded
+- Downstream: None recorded
 - Evidence: None recorded
 - No declared dependency edges connect to Airflow\:dag\_carrier\_rate\_ingest\; additional dependencies may exist
 
