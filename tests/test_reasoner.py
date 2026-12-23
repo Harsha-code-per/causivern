@@ -288,3 +288,20 @@ def test_every_package_stays_valid_with_any_cited_answer(path: Path) -> None:
     if package.diagnosis and package.diagnosis.root_cause:
         assert set(package.diagnosis.root_cause.evidence_ids) <= known
     assert package.run.tool_calls == len(trace.tool_events)
+
+
+def test_recorded_reports_match_their_packages_and_leave_no_blank_fields() -> None:
+    from pathlib import Path
+
+    from causivern_agent.render import render_markdown
+    from causivern_contracts.models import ApprovalPackage
+
+    reports = sorted((Path(__file__).parents[1] / "docs/evidence").glob("*/package.md"))
+    assert reports
+    for report in reports:
+        package = ApprovalPackage.model_validate_json(
+            report.with_name("package.json").read_text()
+        )
+        text = render_markdown(package).rstrip() + "\n"
+        assert report.read_text() == text, report.parent.name
+        assert not [line for line in text.splitlines() if line != line.rstrip()]

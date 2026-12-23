@@ -65,7 +65,9 @@ class CheckpointBusyError(OrchestrationError):
 class OrchestrationBudget:
     max_tool_calls: int = 30
     max_seconds: float = 240.0
-    max_model_calls: int = 8
+    # Counts every attempt, and free accounts answer many with a quick 429. Time and
+    # tokens are the real limits.
+    max_model_calls: int = 16
     # Reservations count prompt bytes as tokens, so this is far above real usage.
     max_model_tokens: int = 400_000
 

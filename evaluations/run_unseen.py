@@ -28,7 +28,11 @@ CLOCK = datetime(2026, 12, 20, 12, tzinfo=UTC)
 
 
 async def run_case(
-    path: Path, pool: ModelPool | None, gate: asyncio.Semaphore
+    path: Path,
+    pool: ModelPool | None,
+    gate: asyncio.Semaphore,
+    *,
+    quiet: bool = False,
 ) -> dict[str, Any]:
     case = json.loads(path.read_text())
     async with gate:
@@ -75,12 +79,13 @@ async def run_case(
             {f"{u.provider}/{u.model}" for u in package.usage if u.model_calls}
         ),
     }
-    print(
-        f"{'ok ' if class_ok and root_ok else 'BAD'} {path.stem:32}"
-        f" want {row['expected']} got {row['got']} conf={row['confidence']}"
-        f" {row['seconds']}s {row['stopped'] or ''}",
-        flush=True,
-    )
+    if not quiet:
+        print(
+            f"{'ok ' if class_ok and root_ok else 'BAD'} {path.stem:32}"
+            f" want {row['expected']} got {row['got']} conf={row['confidence']}"
+            f" {row['seconds']}s {row['stopped'] or ''}",
+            flush=True,
+        )
     return row
 
 

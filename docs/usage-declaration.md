@@ -1,6 +1,18 @@
 # Models, Versions, Configuration and Usage Declaration (#23)
 
-## Offline Deterministic Pipeline (CI & Default Mode)
+## Models that investigate (free tiers)
+
+Set at least one key and `CAUSIVERN_FREE_MODELS=1`. That setting is the operator's statement that the accounts are free-only, with no paid overage, and may receive masked incident records. Without it no model is called. The pool in `packages/agent/causivern_agent/default_pool.json` picks a model per step and moves on when one is limited or down.
+
+| Provider | Models | Prompt version |
+|---|---|---|
+| Groq | `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-120b` | `reason-v2` |
+| Gemini | `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` | `reason-v2` |
+| OpenRouter | `nvidia/nemotron-3.5-lightning:free` | `reason-v2` |
+
+Limits per investigation: 16 model calls and a fixed token and time budget. The latest 18-incident live run used 58 model calls, 133 tool calls and 158,761 tokens for `$0.00`. Every package lists the exact models, tokens and tools it used. `gemini-3.6-flash` wrote the test incidents and never investigates.
+
+## Offline Deterministic Pipeline (CI, and the fallback when no model answers)
 
 | Component | Identifier / Version | Notes |
 |---|---|---|
@@ -13,7 +25,7 @@
 
 ## Optional Free Model Pool Configuration
 
-The repository ships a safe-by-default template at [config/free-model-pool.example.json](../config/free-model-pool.example.json) where `free_access_confirmed` and `external_redacted_data_approved` are both `false`. No model ID is hardcoded in product code.
+The repository ships a safe-by-default template at [config/free-model-pool.example.json](../config/free-model-pool.example.json) where `free_access_confirmed` and `external_redacted_data_approved` are both `false`. The defaults above are configuration; replace them with `CAUSIVERN_MODEL_POOL_FILE` or your own file.
 
 Authenticated discovery and single-call synthetic probes were recorded in [model-pool.md](model-pool.md) across four owner-confirmed free/non-billable provider accounts:
 

@@ -2,9 +2,38 @@
 
 Evidence-driven incident intelligence for the Shaastra 2027 FedEx Hackathon.
 
-Causivern investigates abnormal data-platform signals, reconstructs causal chains and proposes remediation for human review. Investigated systems are read-only.
+When a data pipeline breaks, the alert usually fires far from the cause. Causivern traces an incident back to the change that started it, shows the record behind every step, and proposes a fix for a person to approve. It only ever reads. It runs on free models at no cost.
 
-**Status:** Local application foundation. Incident intelligence functionality is under development.
+**Live site:** https://causivern.vercel.app
+
+| Tested on 18 incidents another model wrote | Right component | Right failure class |
+|---|---:|---:|
+| Playbooks only, no model | 5 of 18 | 5 of 18 |
+| Causivern, first live run | 15 of 17 | 8 of 17 |
+| Causivern, current code | 18 of 18 | 12 of 18 |
+
+The last row came after fixing bugs that the earlier runs exposed. [How this was measured](docs/evaluation-report.md).
+
+## Try it
+
+```bash
+uv sync --frozen
+uv run python -m causivern_agent PATH_TO_INCIDENT --out result
+```
+
+`PATH_TO_INCIDENT` can be a folder of logs, configs and exports, a zip, or a JSON file. It writes `package.json`, `package.md` and `trace.json`. Set any of `GROQ_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY` (all have free tiers) and `CAUSIVERN_FREE_MODELS=1` to investigate with models. That setting is your statement that the accounts are free-only, with no paid overage, and may receive masked incident records. Without it, no model is called and the offline playbooks are used.
+
+Recorded runs, with approval packages and reasoning traces: [docs/evidence](docs/evidence/README.md).
+
+## How it works
+
+1. **Read.** Read-only tools collect the records. Secrets are masked, and text that looks like an instruction is set aside.
+2. **Ask.** A model lists competing explanations and the searches that could prove or refute each one.
+3. **Test.** Causivern runs those searches and the model diagnoses, quoting a record for every claim.
+4. **Check.** Code confirms each quote is really in the record. If the cause is not proven, Causivern withholds it and says what is missing.
+5. **Decide.** A person approves, rejects or asks for more. Nothing is ever applied.
+
+[Add a failure class or a new format](docs/investigation.md).
 
 ## Start here
 
@@ -17,7 +46,7 @@ Causivern investigates abnormal data-platform signals, reconstructs causal chain
 - [Deployment, offline replay & recovery](docs/deployment.md)
 - [Free model discovery and routing](docs/model-pool.md)
 - [Design document (≤4 pages)](docs/design-document.md)
-- [Offline evaluation report](docs/evaluation-report.md)
+- [Evaluation report](docs/evaluation-report.md)
 - [Usage & model declaration](docs/usage-declaration.md)
 - [UI direction](docs/design.md)
 - [Contributing](CONTRIBUTING.md)
@@ -35,7 +64,7 @@ Licensed under [Apache 2.0](LICENSE).
 - In live mode the console polls `/api/health` (reviewer-only) for the API heartbeat. The run telemetry lane replays the recorded tool events of a run; it never shows invented progress.
 - Background photo: highway interchange at night by Ishan (@seefromthesky) on [Unsplash](https://unsplash.com/photos/N2HtDFA-AgM), Unsplash License.
 
-## Local development (foundation)
+## Run the web app and API
 
 Requires Docker with Compose. Launch the local API, web shell with persistent SQLite storage:
 
@@ -57,4 +86,4 @@ export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_ur
 uv run uvicorn causivern_api.main:app --app-dir apps/api --reload
 ```
 
-In another terminal run `pnpm dev`. To connect the web UI to a running authenticated API instead of offline synthetic fixtures, set `CAUSIVERN_API_URL` (e.g. `http://127.0.0.1:8000`) and `CAUSIVERN_API_TOKEN` in the web server environment; both stay strictly server-side and are never sent to the browser. In live mode, reviewers can upload a v1 JSON incident bundle (max 4 MiB through the web proxy, under Vercel Hobby’s 4.5 MB request limit) and start a read-only investigation directly from the workspace UI via CSRF-checked server-side proxies (`POST /api/incidents` and `POST /api/incidents/[incidentId]/runs`). Every `/api` proxy route checks reviewer auth itself, and every write also checks the origin, so loosening `apps/web/proxy.ts` never exposes them; `apps/web/lib/route-guards.test.ts` fails if a route lacks the auth check. Set a separate CAUSIVERN_WEB_ACCESS_TOKEN (at least 16 characters), sign in as reviewer using that token, and set CAUSIVERN_WEB_ORIGIN to the exact web origin. Use HTTPS outside loopback. The legacy API must run with a single worker. The API keeps state in `CAUSIVERN_DB_PATH` (default `data/causivern.sqlite3`); delete that file to reset local data. Check with `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`, `pnpm contracts:check`, `pnpm --filter @causivern/web test`, `pnpm typecheck`, `pnpm build` and `python3 scripts/check_docs.py`. Default pytest coverage uses synthetic fixtures and blocks Python network sockets; the opt-in live model smoke command and explicit local integration checks are documented separately. No credentials are needed for the foundation.
+In another terminal run `pnpm dev`. To connect the web UI to a running authenticated API instead of offline synthetic fixtures, set `CAUSIVERN_API_URL` (e.g. `http://127.0.0.1:8000`) and `CAUSIVERN_API_TOKEN` in the web server environment; both stay strictly server-side and are never sent to the browser. In live mode, reviewers can upload a v1 JSON incident bundle (max 4 MiB through the web proxy, under Vercel Hobby’s 4.5 MB request limit) and start a read-only investigation directly from the workspace UI via CSRF-checked server-side proxies (`POST /api/incidents` and `POST /api/incidents/[incidentId]/runs`). Every `/api` proxy route checks reviewer auth itself, and every write also checks the origin, so loosening `apps/web/proxy.ts` never exposes them; `apps/web/lib/route-guards.test.ts` fails if a route lacks the auth check. Set a separate CAUSIVERN_WEB_ACCESS_TOKEN (at least 16 characters), sign in as reviewer using that token, and set CAUSIVERN_WEB_ORIGIN to the exact web origin. Use HTTPS outside loopback. The legacy API must run with a single worker. The API keeps state in `CAUSIVERN_DB_PATH` (default `data/causivern.sqlite3`); delete that file to reset local data. Check with `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`, `pnpm contracts:check`, `pnpm --filter @causivern/web test`, `pnpm typecheck`, `pnpm build` and `python3 scripts/check_docs.py`. Default pytest coverage uses synthetic fixtures and blocks Python network sockets; the opt-in live model smoke command and explicit local integration checks are documented separately.

@@ -1,0 +1,399 @@
+{
+  "run": {
+    "schema_version": "1.0",
+    "id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+    "incident_id": "22afbe43-25f3-59ea-bf91-9e6290437bae",
+    "revision": 1,
+    "state": "awaiting_review",
+    "created_at": "2026-12-23T17:35:06.305568Z",
+    "model_calls": 2,
+    "tool_calls": 8
+  },
+  "events": [
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 1,
+      "occurred_at": "2026-12-23T17:35:06.305478Z",
+      "kind": "state",
+      "summary": "Observed incident bundle and validated read-only scope",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 2,
+      "occurred_at": "2026-12-23T17:35:06.305666Z",
+      "kind": "state",
+      "summary": "investigating",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 3,
+      "occurred_at": "2026-12-23T17:35:06.306070Z",
+      "kind": "tool",
+      "summary": "read 2 records at offset 0",
+      "evidence_ids": [
+        "0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe",
+        "9506b86d-d805-5f44-bd6e-fa93d3b7ef83"
+      ],
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 4,
+      "occurred_at": "2026-12-23T17:35:06.306626Z",
+      "kind": "tool",
+      "summary": "searched for evidence contradicting the identity_connectivity hypothesis",
+      "evidence_ids": [],
+      "tool_event_id": "4dc5b09e-efae-569f-a6ce-ea9f03b7aa76"
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 5,
+      "occurred_at": "2026-12-23T17:35:06.306799Z",
+      "kind": "tool",
+      "summary": "searched for evidence contradicting the identity_connectivity hypothesis",
+      "evidence_ids": [],
+      "tool_event_id": "a7ef8865-762c-5da0-921e-2890eab1bbc4"
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 6,
+      "occurred_at": "2026-12-23T17:35:06.307288Z",
+      "kind": "diagnosis",
+      "summary": "complete",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 7,
+      "occurred_at": "2026-12-23T17:35:06.307298Z",
+      "kind": "recommendation",
+      "summary": "Rotate the expired credential used by sync-service-account",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 8,
+      "occurred_at": "2026-12-23T17:35:06.307303Z",
+      "kind": "state",
+      "summary": "awaiting_review",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 9,
+      "occurred_at": "2026-12-23T17:35:07.613058Z",
+      "kind": "hypothesis",
+      "summary": "opened identity_connectivity in sync-service-account: The service account key used by warehouse-sync expired on 2026-12-01, causing the auth failure.",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 10,
+      "occurred_at": "2026-12-23T17:35:07.613242Z",
+      "kind": "hypothesis",
+      "summary": "opened gcp_service in bigquery: BigQuery authentication service is degraded, leading to 401 invalid_grant errors for warehouse-sync.",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 11,
+      "occurred_at": "2026-12-23T17:35:07.613352Z",
+      "kind": "hypothesis",
+      "summary": "opened pipeline in warehouse-sync: The warehouse-sync job was triggered with stale credentials due to a scheduling misconfiguration.",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 12,
+      "occurred_at": "2026-12-23T17:35:07.613457Z",
+      "kind": "hypothesis",
+      "summary": "opened identity_connectivity in network: A transient network outage caused the auth request to fail, producing a false alarm.",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 13,
+      "occurred_at": "2026-12-23T17:35:07.614108Z",
+      "kind": "tool",
+      "summary": "searched records for \"key_expires\": 1 found",
+      "evidence_ids": [
+        "811166cb-a1ad-5669-8e6c-4f64b28ea00e"
+      ],
+      "tool_event_id": "03a8c330-9c07-569b-ad4a-b42b6f4b5bd6"
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 14,
+      "occurred_at": "2026-12-23T17:35:07.614705Z",
+      "kind": "tool",
+      "summary": "searched records for \"invalid_grant\": 1 found",
+      "evidence_ids": [
+        "b068aa64-42b8-5d00-bc53-ac0b683360aa"
+      ],
+      "tool_event_id": "8ed01eab-8e97-5ce2-8d83-554c2fdc6649"
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 15,
+      "occurred_at": "2026-12-23T17:35:07.615081Z",
+      "kind": "tool",
+      "summary": "searched records for \"BigQuery\": 0 found",
+      "evidence_ids": [],
+      "tool_event_id": "921383b6-71a0-5756-9588-0fa9cc3f67c8"
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 16,
+      "occurred_at": "2026-12-23T17:35:07.615405Z",
+      "kind": "tool",
+      "summary": "searched records for \"auth\": 0 found",
+      "evidence_ids": [],
+      "tool_event_id": "a8a70290-1c90-57ef-adfa-8741ae040829"
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 17,
+      "occurred_at": "2026-12-23T17:35:07.615733Z",
+      "kind": "tool",
+      "summary": "searched records for \"scheduling\": 0 found",
+      "evidence_ids": [],
+      "tool_event_id": "aed136af-048c-5693-acab-e13e2d6826a8"
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 18,
+      "occurred_at": "2026-12-23T17:35:10.162234Z",
+      "kind": "hypothesis",
+      "summary": "closed as supported: The service account key expired on 2026-12-01, causing auth failure.",
+      "evidence_ids": [
+        "0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe"
+      ],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 19,
+      "occurred_at": "2026-12-23T17:35:10.162365Z",
+      "kind": "hypothesis",
+      "summary": "closed as open: BigQuery authentication service degraded, causing 401 invalid_grant.",
+      "evidence_ids": [
+        "9506b86d-d805-5f44-bd6e-fa93d3b7ef83"
+      ],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 20,
+      "occurred_at": "2026-12-23T17:35:10.162445Z",
+      "kind": "hypothesis",
+      "summary": "closed as open: Stale credentials due to scheduling misconfiguration triggered the job.",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 21,
+      "occurred_at": "2026-12-23T17:35:10.162517Z",
+      "kind": "hypothesis",
+      "summary": "closed as open: Transient network outage caused auth request failure.",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 22,
+      "occurred_at": "2026-12-23T17:35:10.163569Z",
+      "kind": "diagnosis",
+      "summary": "root cause in sync-service-account: Service account key expired (confidence 0.85)",
+      "evidence_ids": [
+        "0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe"
+      ],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "33b2a587-c7d3-567c-8977-82796de1ccf2",
+      "sequence": 23,
+      "occurred_at": "2026-12-23T17:35:10.164203Z",
+      "kind": "state",
+      "summary": "Finalized validated package and trace",
+      "evidence_ids": [],
+      "tool_event_id": null
+    }
+  ],
+  "tool_events": [
+    {
+      "id": "2f9798b6-f8ef-5080-927f-e3bf64d07406",
+      "tool": "list_records",
+      "started_at": "2026-12-23T17:35:06.305713Z",
+      "finished_at": "2026-12-23T17:35:06.306012Z",
+      "status": "success",
+      "evidence_ids": [
+        "0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe",
+        "9506b86d-d805-5f44-bd6e-fa93d3b7ef83"
+      ],
+      "error_code": null
+    },
+    {
+      "id": "4dc5b09e-efae-569f-a6ce-ea9f03b7aa76",
+      "tool": "search",
+      "started_at": "2026-12-23T17:35:06.306439Z",
+      "finished_at": "2026-12-23T17:35:06.306603Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "a7ef8865-762c-5da0-921e-2890eab1bbc4",
+      "tool": "search",
+      "started_at": "2026-12-23T17:35:06.306658Z",
+      "finished_at": "2026-12-23T17:35:06.306783Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "03a8c330-9c07-569b-ad4a-b42b6f4b5bd6",
+      "tool": "search",
+      "started_at": "2026-12-23T17:35:07.613631Z",
+      "finished_at": "2026-12-23T17:35:07.614053Z",
+      "status": "success",
+      "evidence_ids": [
+        "811166cb-a1ad-5669-8e6c-4f64b28ea00e"
+      ],
+      "error_code": null
+    },
+    {
+      "id": "8ed01eab-8e97-5ce2-8d83-554c2fdc6649",
+      "tool": "search",
+      "started_at": "2026-12-23T17:35:07.614212Z",
+      "finished_at": "2026-12-23T17:35:07.614660Z",
+      "status": "success",
+      "evidence_ids": [
+        "b068aa64-42b8-5d00-bc53-ac0b683360aa"
+      ],
+      "error_code": null
+    },
+    {
+      "id": "921383b6-71a0-5756-9588-0fa9cc3f67c8",
+      "tool": "search",
+      "started_at": "2026-12-23T17:35:07.614804Z",
+      "finished_at": "2026-12-23T17:35:07.615045Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "a8a70290-1c90-57ef-adfa-8741ae040829",
+      "tool": "search",
+      "started_at": "2026-12-23T17:35:07.615164Z",
+      "finished_at": "2026-12-23T17:35:07.615374Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "aed136af-048c-5693-acab-e13e2d6826a8",
+      "tool": "search",
+      "started_at": "2026-12-23T17:35:07.615479Z",
+      "finished_at": "2026-12-23T17:35:07.615698Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe",
+      "source": "configuration",
+      "component": "sync-service-account",
+      "locator": "bundle:22afbe43-25f3-59ea-bf91-9e6290437bae/e8282a2f-c1b9-50d1-8ca2-5ac175c35598",
+      "retrieved_at": "2026-12-23T17:35:06.305713Z",
+      "observed_at": "2026-12-18T06:05:00Z",
+      "redacted_content": "{\"key_expires\":\"2026-12-01\",\"key_rotation\":\"2026-11-01\"}",
+      "sha256": "ff3e3d61af47849add7ef564d2b2cadf62e9f4556f45a13146e133a2f0c14fbd",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "9506b86d-d805-5f44-bd6e-fa93d3b7ef83",
+      "source": "log",
+      "component": "warehouse-sync",
+      "locator": "bundle:22afbe43-25f3-59ea-bf91-9e6290437bae/a116fe5f-c011-5c3a-b5d7-b719ef09b7b0",
+      "retrieved_at": "2026-12-23T17:35:06.305713Z",
+      "observed_at": "2026-12-18T06:17:00Z",
+      "redacted_content": "401 invalid_grant; connection string [REDACTED] aws=[REDACTED]",
+      "sha256": "222cd9e8cb7c4b743e9ef7806bff74b3b88144ec5e4ae8d2fb9922aada61218f",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "811166cb-a1ad-5669-8e6c-4f64b28ea00e",
+      "source": "configuration",
+      "component": "sync-service-account",
+      "locator": "bundle:22afbe43-25f3-59ea-bf91-9e6290437bae/e8282a2f-c1b9-50d1-8ca2-5ac175c35598",
+      "retrieved_at": "2026-12-23T17:35:07.613631Z",
+      "observed_at": "2026-12-18T06:05:00Z",
+      "redacted_content": "{\"key_expires\":\"2026-12-01\",\"key_rotation\":\"2026-11-01\"}",
+      "sha256": "ff3e3d61af47849add7ef564d2b2cadf62e9f4556f45a13146e133a2f0c14fbd",
+      "tool_event_id": "03a8c330-9c07-569b-ad4a-b42b6f4b5bd6"
+    },
+    {
+      "id": "b068aa64-42b8-5d00-bc53-ac0b683360aa",
+      "source": "log",
+      "component": "warehouse-sync",
+      "locator": "bundle:22afbe43-25f3-59ea-bf91-9e6290437bae/a116fe5f-c011-5c3a-b5d7-b719ef09b7b0",
+      "retrieved_at": "2026-12-23T17:35:07.614212Z",
+      "observed_at": "2026-12-18T06:17:00Z",
+      "redacted_content": "401 invalid_grant; connection string [REDACTED] aws=[REDACTED]",
+      "sha256": "222cd9e8cb7c4b743e9ef7806bff74b3b88144ec5e4ae8d2fb9922aada61218f",
+      "tool_event_id": "8ed01eab-8e97-5ce2-8d83-554c2fdc6649"
+    }
+  ],
+  "usage": [
+    {
+      "provider": "deterministic",
+      "model": "playbook-v1",
+      "prompt_version": "playbook-1",
+      "seed": null,
+      "input_tokens": null,
+      "output_tokens": null,
+      "model_calls": 0,
+      "tool_calls": 8,
+      "elapsed_ms": 1,
+      "cost_microusd": null
+    },
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "prompt_version": "reason-v2",
+      "seed": 7,
+      "input_tokens": 915,
+      "output_tokens": 855,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 1299,
+      "cost_microusd": null
+    },
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "reason-v2",
+      "seed": 7,
+      "input_tokens": 1938,
+      "output_tokens": 1883,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 2533,
+      "cost_microusd": null
+    }
+  ]
+}
