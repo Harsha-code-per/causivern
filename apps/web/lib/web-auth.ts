@@ -18,3 +18,22 @@ export function authFailure(status: 401 | 503): Response {
     headers: { "Cache-Control": "no-store", ...(status === 401 ? { "WWW-Authenticate": 'Basic realm="Causivern reviewer", charset="UTF-8"' } : {}) },
   });
 }
+
+// Returns the auth failure response for a proxy route, or null when the reviewer is authenticated.
+// Each route calls this itself so it stays protected even if proxy.ts is loosened.
+export function requireReviewer(request: Request): Response | null {
+  const status = webAuthStatus(request.headers.get("authorization"));
+  return status === 200 ? null : authFailure(status);
+}
+
+// Browser-initiated mutations must come from the configured reviewer origin.
+export function isAllowedOrigin(
+  request: Request,
+  configuredOrigin: string | undefined = process.env.CAUSIVERN_WEB_ORIGIN,
+): boolean {
+  const origin = request.headers.get("origin");
+  const allowed = configuredOrigin
+    ? [configuredOrigin]
+    : ["http://localhost:3000", "http://127.0.0.1:3000"];
+  return origin !== null && allowed.includes(origin);
+}

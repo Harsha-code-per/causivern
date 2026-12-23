@@ -68,5 +68,7 @@ jobs:
         run: uv run --locked pytest
       - name: Frontend typecheck
         run: pnpm typecheck
+      - name: Frontend unit tests
+        run: pnpm --filter @causivern/web test
       - name: Frontend production build
         run: pnpm build
