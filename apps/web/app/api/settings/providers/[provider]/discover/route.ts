@@ -1,11 +1,12 @@
 import { apiFetch, getApiConfig } from "../../../../../../lib/api";
-import { isSameOrigin, isValidProvider, noStoreJson } from "../../../../../../lib/byok";
+import { isAllowedOrigin, requireReviewer } from "../../../../../../lib/web-auth";
+import { isValidProvider, noStoreJson } from "../../../../../../lib/byok";
 
 export async function POST(
   request: Request,
   context: { params: Promise<{ provider: string }> },
 ): Promise<Response> {
-  if (!isSameOrigin(request)) {
+  if (!isAllowedOrigin(request)) {
     return noStoreJson({ detail: "cross-origin request denied" }, 403);
   }
   const { provider } = await context.params;
@@ -16,6 +17,8 @@ export async function POST(
   if (!config) {
     return noStoreJson({ detail: "live API is not configured" }, 503);
   }
+  const denied = requireReviewer(request);
+  if (denied) return denied;
 
   const reqUrl = new URL(request.url);
   const confirmed = reqUrl.searchParams.get("free_access_confirmed") === "true";

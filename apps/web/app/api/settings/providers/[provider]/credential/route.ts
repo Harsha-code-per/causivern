@@ -1,6 +1,6 @@
 import { apiFetch, getApiConfig } from "../../../../../../lib/api";
+import { isAllowedOrigin, requireReviewer } from "../../../../../../lib/web-auth";
 import {
-  isSameOrigin,
   isValidProvider,
   noStoreJson,
   readBoundedText,
@@ -12,7 +12,7 @@ export async function PUT(
   request: Request,
   context: { params: Promise<{ provider: string }> },
 ): Promise<Response> {
-  if (!isSameOrigin(request)) {
+  if (!isAllowedOrigin(request)) {
     return noStoreJson({ detail: "cross-origin request denied" }, 403);
   }
   const { provider } = await context.params;
@@ -23,6 +23,8 @@ export async function PUT(
   if (!config) {
     return noStoreJson({ detail: "live API is not configured" }, 503);
   }
+  const denied = requireReviewer(request);
+  if (denied) return denied;
 
   const read = await readBoundedText(request, MAX_KEY_BODY_BYTES);
   if (!read.ok) return noStoreJson({ detail: read.detail }, read.status);
@@ -69,7 +71,7 @@ export async function DELETE(
   request: Request,
   context: { params: Promise<{ provider: string }> },
 ): Promise<Response> {
-  if (!isSameOrigin(request)) {
+  if (!isAllowedOrigin(request)) {
     return noStoreJson({ detail: "cross-origin request denied" }, 403);
   }
   const { provider } = await context.params;
@@ -80,6 +82,8 @@ export async function DELETE(
   if (!config) {
     return noStoreJson({ detail: "live API is not configured" }, 503);
   }
+  const denied = requireReviewer(request);
+  if (denied) return denied;
   try {
     const upstream = await apiFetch(
       config,

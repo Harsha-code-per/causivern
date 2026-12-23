@@ -1,6 +1,8 @@
 // Pure helpers and injectable proxy handlers for incident bundle upload and run start (#84).
 // Keeps handler logic testable under `node --test` without Next.js runtime imports.
 
+import { isAllowedOrigin } from "./web-auth.ts";
+
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -16,17 +18,6 @@ function noStoreJson(body: unknown, status: number): Response {
       "X-Content-Type-Options": "nosniff",
     },
   });
-}
-
-export function isAllowedOrigin(
-  request: Request,
-  configuredOrigin: string | undefined = process.env.CAUSIVERN_WEB_ORIGIN,
-): boolean {
-  const origin = request.headers.get("origin");
-  const allowed = configuredOrigin
-    ? [configuredOrigin]
-    : ["http://localhost:3000", "http://127.0.0.1:3000"];
-  return origin !== null && allowed.includes(origin);
 }
 
 export async function readBoundedText(

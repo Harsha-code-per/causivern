@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { webAuthStatus } from "../../../../../lib/web-auth";
-import { apiFetch, getApiConfig, isUuid } from "../../../../../lib/api";
+import { isAllowedOrigin, webAuthStatus } from "../../../../../lib/web-auth";
+import { RUN_TIMEOUT_MS, apiFetch, getApiConfig, isUuid } from "../../../../../lib/api";
 import type { Decision } from "../../../../../lib/contracts.generated";
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -61,19 +61,11 @@ async function readBoundedText(
   return { ok: true, text: new TextDecoder("utf-8").decode(merged) };
 }
 
-function isSameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  const configured = process.env.CAUSIVERN_WEB_ORIGIN;
-  // Live review mutations require an Origin checked against trusted server configuration.
-  const allowed = configured ? [configured] : ["http://localhost:3000", "http://127.0.0.1:3000"];
-  return origin !== null && allowed.includes(origin);
-}
-
 export async function POST(
   request: Request,
   context: { params: Promise<{ runId: string }> },
 ): Promise<NextResponse> {
-  if (!isSameOrigin(request)) {
+  if (!isAllowedOrigin(request)) {
     return noStoreJson({ detail: "cross-origin review request denied" }, 403);
   }
   const { runId } = await context.params;
@@ -152,7 +144,7 @@ export async function POST(
           feedback: trimmedFeedback,
         }),
       },
-      10_000,
+      RUN_TIMEOUT_MS,
     );
     status = upstream.status;
     ok = upstream.ok;
