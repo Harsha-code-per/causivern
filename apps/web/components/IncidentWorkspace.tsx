@@ -7,6 +7,7 @@ import { AppShell, type ShellSection } from "./AppShell";
 import { AutoRetry } from "./AutoRetry";
 import { BundleUpload } from "./BundleUpload";
 import { IncidentDetail, parseTab, type TabId } from "./incident";
+import { SeverityGlyph, StateDot } from "./glyphs";
 import { StartRunButton } from "./StartRunButton";
 
 type Query = { incident?: string; tab?: string; state?: string; offset: number };
@@ -39,7 +40,7 @@ function IncidentList({
   const shown = state ? packages.filter((pkg) => runOf(pkg).state === state) : packages;
   return (
     <>
-      <nav aria-label="Filter by status" className="filters">
+      <nav aria-label="Filter by status" className="filters glass">
         <a href={link(basePath, { offset })} className="filter" aria-current={!state ? "page" : undefined}>
           All <span className="filter-count">{packages.length}</span>
         </a>
@@ -57,24 +58,23 @@ function IncidentList({
       {shown.length === 0 ? (
         <p className="prose">No incidents have this status on this page.</p>
       ) : (
-        <ol className="incident-list">
+        <ol className="incident-list glass">
           {shown.map((pkg) => {
             const run = runOf(pkg);
             const cls = pkg.classification;
             return (
               <li key={pkg.incident.id}>
                 <a href={link(basePath, { incident: pkg.incident.id, offset })} className="incident-row">
-                  <span className={`sev-bar sev-${cls?.severity ?? "unknown"}`} aria-hidden="true" />
+                  <SeverityGlyph severity={cls?.severity ?? "unknown"} showLabel={false} />
                   <span className="incident-main">
                     <span className="incident-title">{pkg.incident.signals[0]?.summary ?? "Untitled incident"}</span>
                     <span className="incident-sub">
                       {pkg.diagnosis?.root_cause?.statement ?? cls?.rationale ?? "No diagnosis yet"}
                     </span>
                   </span>
-                  <span className="incident-meta">
-                    <span className="badge">{cls ? failureClassLabel(cls.failure_class) : "Unclassified"}</span>
-                    {cls && <span className={`badge badge-sev-${cls.severity}`}>Severity {cls.severity}</span>}
-                    <span className={`badge badge-state-${run.state}`}>{RUN_STATE_LABEL[run.state]}</span>
+                  <span className="incident-class">{cls ? failureClassLabel(cls.failure_class) : "Unclassified"}</span>
+                  <span className="incident-state">
+                    <StateDot state={run.state} />
                   </span>
                 </a>
               </li>

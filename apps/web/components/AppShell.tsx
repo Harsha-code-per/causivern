@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Icon } from "./glyphs";
+import { Heartbeat } from "./Heartbeat";
 
 export type ShellSection = "incidents" | "demo" | "proof" | "providers";
 export type ConnectionStatus = "live" | "sample" | "unreachable";
@@ -9,12 +11,6 @@ const NAV: { section: ShellSection; href: string; label: string }[] = [
   { section: "proof", href: "/proof", label: "Proof" },
   { section: "providers", href: "/settings", label: "Providers" },
 ];
-
-const STATUS_COPY: Record<ConnectionStatus, string> = {
-  live: "Live API, read-only sources",
-  sample: "Sample data",
-  unreachable: "API unreachable",
-};
 
 export function BrandMark() {
   // Two routes converging on one node: many signals, one cause.
@@ -38,16 +34,16 @@ export function AppShell({
   children: ReactNode;
 }) {
   return (
-    <>
+    <div className="console">
       <a href="#main" className="skip-link">
         {skipLabel}
       </a>
-      <header className="app-bar">
+      <header className="rail">
         <a href="/" className="brand">
           <BrandMark />
-          <span>Causivern</span>
+          <span className="rail-label">Causivern</span>
         </a>
-        <nav aria-label="Workspace navigation" className="app-nav">
+        <nav aria-label="Workspace navigation" className="rail-nav">
           {NAV.map((item) => (
             <a
               key={item.section}
@@ -55,18 +51,18 @@ export function AppShell({
               className="nav-link"
               aria-current={item.section === section ? "page" : undefined}
             >
-              {item.label}
+              <Icon name={item.section} />
+              <span className="rail-label">{item.label}</span>
             </a>
           ))}
         </nav>
         {status && (
-          <p className={`conn conn-${status}`}>
-            <span className="conn-dot" aria-hidden="true" />
-            {STATUS_COPY[status]}
-          </p>
+          <div className="rail-foot">
+            <Heartbeat initial={status} />
+          </div>
         )}
       </header>
-      {children}
-    </>
+      <div className="console-main">{children}</div>
+    </div>
   );
 }

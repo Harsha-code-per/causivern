@@ -41,7 +41,7 @@ export function isAllowedOrigin(
 // Pages anyone may open without the reviewer password. They never read live data:
 // the demo renders synthetic fixtures only. Everything else, including every /api route,
 // stays behind reviewer authentication.
-const PUBLIC_PAGES = new Set(["/", "/demo", "/proof"]);
+const PUBLIC_PAGES = new Set(["/", "/demo", "/proof", "/icon.svg"]);
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PAGES.has(pathname) || /^\/images\/[\w.-]+\.webp$/.test(pathname);

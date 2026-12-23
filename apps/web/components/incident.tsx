@@ -7,7 +7,6 @@ import type {
 import type { CSSProperties } from "react";
 import { buildCausalGraph } from "../lib/causal-graph";
 import {
-  RUN_STATE_LABEL,
   callTotals,
   causalEndpoints,
   citationCounts,
@@ -17,6 +16,8 @@ import {
 } from "../lib/view";
 import type { WorkspaceMode } from "../lib/workspace";
 import { InteractiveCausalGraph } from "./CausalGraph";
+import { Dot, SeverityGlyph, StateDot } from "./glyphs";
+import { TelemetryLane } from "./TelemetryLane";
 import { ReviewPanel } from "./ReviewPanel";
 
 export const TABS = [
@@ -76,67 +77,86 @@ function Tags({ ids, ctx }: { ids: readonly string[] | undefined; ctx: Ctx }) {
   );
 }
 
-function VerdictHeader({ pkg, run }: { pkg: ApprovalPackage; run: Run }) {
+function ConfidenceArc({ value, label }: { value: number; label: string }) {
+  const band = confidenceBand(value);
+  const pct = Math.round(value * 100);
+  const circumference = 2 * Math.PI * 34;
+  return (
+    <div
+      className={`arc arc-${band}`}
+      role="meter"
+      aria-label="Diagnosis confidence"
+      aria-valuemin={0}
+      aria-valuemax={1}
+      aria-valuenow={Number(value.toFixed(2))}
+      aria-valuetext={`${value.toFixed(2)}, ${band} confidence`}
+    >
+      <svg viewBox="0 0 80 80" aria-hidden="true" focusable="false">
+        <circle cx="40" cy="40" r="34" className="arc-track" />
+        <circle
+          cx="40"
+          cy="40"
+          r="34"
+          className="arc-fill"
+          strokeDasharray={`${(circumference * pct) / 100} ${circumference}`}
+        />
+      </svg>
+      <span className="arc-value">{pct}%</span>
+      <span className="arc-label">{band} confidence, {label}</span>
+    </div>
+  );
+}
+
+function VerdictHeader({ pkg, run, Title }: { pkg: ApprovalPackage; run: Run; Title: "h1" | "h2" }) {
   const cls = pkg.classification;
   const diagnosis = pkg.diagnosis;
   const confidence = diagnosis?.confidence;
-  const band = confidence !== undefined ? confidenceBand(confidence) : null;
   const title =
     diagnosis?.root_cause?.statement ??
     (cls?.outcome === "false_alarm" ? "No incident found" : diagnosis?.symptom.statement ?? "No root cause yet");
   return (
-    <section aria-labelledby="verdict-title" className="verdict">
-      <p className="verdict-badges">
-        <span className={`badge badge-outcome-${cls?.outcome ?? "uncertain"}`}>
-          {cls ? OUTCOME_LABEL[cls.outcome] : "Unclassified"}
-        </span>
-        {cls && <span className={`badge badge-sev-${cls.severity}`}>Severity {cls.severity}</span>}
-        {cls && <span className="badge">{failureClassLabel(cls.failure_class)}</span>}
-        <span className={`badge badge-state-${run.state}`}>{RUN_STATE_LABEL[run.state]}</span>
-        <span className="badge">Revision {run.revision}</span>
-      </p>
-      <h1 id="verdict-title" className="verdict-title">
-        {title}
-      </h1>
-      <dl className="verdict-facts">
-        <div>
-          <dt>Root cause location</dt>
-          <dd>{diagnosis?.root_cause_location ? <code>{diagnosis.root_cause_location}</code> : "Not located"}</dd>
-        </div>
-        <div>
-          <dt>First affected</dt>
-          <dd>{cls?.first_affected_component ? <code>{cls.first_affected_component}</code> : "Not identified"}</dd>
-        </div>
-        <div>
-          <dt>Impact</dt>
-          <dd>{cls?.business_impact ?? "Not stated in the bundle"}{cls?.sla_impact ? `. SLA: ${cls.sla_impact}` : ""}</dd>
-        </div>
-        <div>
-          <dt>Confidence</dt>
-          <dd>
-            {confidence !== undefined && band !== null ? (
-              <span className="confidence-meter">
-                <span>
-                  {Math.round(confidence * 100)}% ({band}), {COMPLETION_LABEL[pkg.completion].toLowerCase()}
-                </span>
-                <span
-                  role="meter"
-                  aria-label="Diagnosis confidence"
-                  aria-valuemin={0}
-                  aria-valuemax={1}
-                  aria-valuenow={Number(confidence.toFixed(2))}
-                  aria-valuetext={`${confidence.toFixed(2)}, ${band} confidence`}
-                  className="meter-track"
-                >
-                  <span className={`meter-fill meter-${band}`} style={{ width: `${Math.round(confidence * 100)}%` }} />
-                </span>
-              </span>
-            ) : (
-              COMPLETION_LABEL[pkg.completion]
-            )}
-          </dd>
-        </div>
-      </dl>
+    <section aria-labelledby="verdict-title" className="verdict glass">
+      <div className="verdict-body">
+        <p className="verdict-meta">
+          <span className="meta-strong">{cls ? OUTCOME_LABEL[cls.outcome] : "Unclassified"}</span>
+          {cls && <span>{failureClassLabel(cls.failure_class)}</span>}
+          {cls && <SeverityGlyph severity={cls.severity} />}
+          <StateDot state={run.state} />
+          <span>Revision {run.revision}</span>
+        </p>
+        <Title id="verdict-title" className="verdict-title">
+          {title}
+        </Title>
+        <dl className="verdict-facts">
+          <div>
+            <dt>Root cause location</dt>
+            <dd>{diagnosis?.root_cause_location ? <code>{diagnosis.root_cause_location}</code> : "Not located"}</dd>
+          </div>
+          <div>
+            <dt>First affected</dt>
+            <dd>{cls?.first_affected_component ? <code>{cls.first_affected_component}</code> : "Not identified"}</dd>
+          </div>
+          <div>
+            <dt>Impact</dt>
+            <dd>{cls?.business_impact ?? "Not stated in the bundle"}{cls?.sla_impact ? `. SLA: ${cls.sla_impact}` : ""}</dd>
+          </div>
+        </dl>
+      </div>
+      {confidence !== undefined ? (
+        <ConfidenceArc value={confidence} label={COMPLETION_LABEL[pkg.completion].toLowerCase()} />
+      ) : (
+        <p className="arc-none">{COMPLETION_LABEL[pkg.completion]}</p>
+      )}
+      <TelemetryLane
+        events={(pkg.tool_events ?? []).map((event) => ({
+          id: event.id,
+          tool: event.tool,
+          status: event.status,
+          startedAt: event.started_at,
+          finishedAt: event.finished_at,
+          evidence: (event.evidence_ids ?? []).length,
+        }))}
+      />
     </section>
   );
 }
@@ -148,7 +168,7 @@ function SummaryTab({ ctx }: { ctx: Ctx }) {
   const describe = (id: string) => endpoints.get(id) ?? { label: "Claim", statement: "Unknown endpoint" };
   return (
     <>
-      <section aria-labelledby="diagnosis-title" className="panel">
+      <section aria-labelledby="diagnosis-title" className="panel glass">
         <h2 id="diagnosis-title" className="panel-title">Diagnosis</h2>
         {diagnosis ? (
           <dl className="diagnosis">
@@ -183,7 +203,7 @@ function SummaryTab({ ctx }: { ctx: Ctx }) {
         )}
       </section>
       {diagnosis && (diagnosis.causal_chain ?? []).length > 0 && (
-        <section aria-labelledby="chain-title" className="panel">
+        <section aria-labelledby="chain-title" className="panel glass">
           <h2 id="chain-title" className="panel-title">Causal chain</h2>
           <ol className="chain">
             {(diagnosis.causal_chain ?? []).map((link, index) => {
@@ -216,7 +236,7 @@ function SummaryTab({ ctx }: { ctx: Ctx }) {
 function MissingEvidence({ items }: { items: readonly string[] }) {
   if (items.length === 0) return null;
   return (
-    <section aria-labelledby="missing-title" className="panel panel-warn">
+    <section aria-labelledby="missing-title" className="panel glass panel-warn">
       <h2 id="missing-title" className="panel-title">Missing evidence</h2>
       <p className="prose">Causivern did not guess past these gaps.</p>
       <ul>
@@ -237,7 +257,7 @@ function InvestigationTab({ ctx }: { ctx: Ctx }) {
   const graph = buildCausalGraph(pkg);
   return (
     <>
-      <section aria-labelledby="hyp-title" className="panel">
+      <section aria-labelledby="hyp-title" className="panel glass">
         <h2 id="hyp-title" className="panel-title">Hypotheses considered ({hypotheses.length})</h2>
         {hypotheses.length === 0 ? (
           <p className="prose">No hypotheses were recorded.</p>
@@ -245,7 +265,7 @@ function InvestigationTab({ ctx }: { ctx: Ctx }) {
           <ul className="hyp-board">
             {hypotheses.map((hyp) => (
               <li key={hyp.id} className={`hyp hyp-${hyp.status}`}>
-                <span className={`status status-${hyp.status}`}>{HYPOTHESIS_LABEL[hyp.status]}</span>
+                <Dot tone={hyp.status === "supported" ? "live" : hyp.status === "rejected" ? "fault" : "warn"}>{HYPOTHESIS_LABEL[hyp.status]}</Dot>
                 <p>{hyp.statement}</p>
                 {(hyp.supporting_evidence_ids ?? []).length > 0 && (
                   <p className="hyp-meta">
@@ -266,7 +286,7 @@ function InvestigationTab({ ctx }: { ctx: Ctx }) {
         )}
       </section>
       {graph.nodes.length > 0 && (
-        <section aria-labelledby="graph-title" className="panel">
+        <section aria-labelledby="graph-title" className="panel glass">
           <h2 id="graph-title" className="panel-title">Claim graph</h2>
           <InteractiveCausalGraph
             key={pkg.run.id + ":" + pkg.run.revision}
@@ -276,7 +296,7 @@ function InvestigationTab({ ctx }: { ctx: Ctx }) {
           />
         </section>
       )}
-      <section aria-labelledby="timeline-title" className="panel">
+      <section aria-labelledby="timeline-title" className="panel glass">
         <h2 id="timeline-title" className="panel-title">Timeline ({timeline.length} events)</h2>
         {timeline.length === 0 ? (
           <p className="prose">No timestamped events were retrieved.</p>
@@ -297,7 +317,7 @@ function InvestigationTab({ ctx }: { ctx: Ctx }) {
         )}
       </section>
       {(blast || dependencies.length > 0) && (
-        <section aria-labelledby="blast-title" className="panel">
+        <section aria-labelledby="blast-title" className="panel glass">
           <h2 id="blast-title" className="panel-title">Blast radius and dependencies</h2>
           {blast && (
             <div className="blast">
@@ -336,7 +356,7 @@ function EvidenceTab({ ctx }: { ctx: Ctx }) {
   const items = [...ctx.evidence.values()];
   const counts = citationCounts(ctx.pkg);
   return (
-    <section aria-labelledby="evidence-title" className="panel">
+    <section aria-labelledby="evidence-title" className="panel glass">
       <h2 id="evidence-title" className="panel-title">Evidence retrieved ({items.length})</h2>
       <p className="prose">Read-only tools retrieved every record below. Secrets are redacted before display.</p>
       {items.length === 0 ? (
@@ -372,7 +392,7 @@ function ChangeTab({ ctx }: { ctx: Ctx }) {
   const recs = ctx.pkg.recommendations ?? [];
   if (recs.length === 0) {
     return (
-      <section aria-labelledby="change-title" className="panel">
+      <section aria-labelledby="change-title" className="panel glass">
         <h2 id="change-title" className="panel-title">Proposed change</h2>
         <p className="prose">No change is proposed. Without a confirmed root cause, Causivern does not suggest one.</p>
       </section>
@@ -381,7 +401,7 @@ function ChangeTab({ ctx }: { ctx: Ctx }) {
   return (
     <>
       {recs.map((rec, index) => (
-        <section key={`${rec.action}-${index}`} aria-labelledby={`change-title-${index}`} className="panel">
+        <section key={`${rec.action}-${index}`} aria-labelledby={`change-title-${index}`} className="panel glass">
           <p className="not-applied">Proposed only. Nothing has been changed in your systems.</p>
           <h2 id={`change-title-${index}`} className="panel-title">
             {failureClassLabel(rec.action)}
@@ -435,7 +455,7 @@ function AuditTab({ ctx, mode }: { ctx: Ctx; mode: WorkspaceMode }) {
   const usage = pkg.usage ?? [];
   return (
     <>
-      <section aria-labelledby="ledger-title" className="panel">
+      <section aria-labelledby="ledger-title" className="panel glass">
         <h2 id="ledger-title" className="panel-title">Trust ledger</h2>
         <dl className="ledger">
           <div><dt>Writes to your systems</dt><dd>None. Every tool is read-only.</dd></div>
@@ -445,7 +465,7 @@ function AuditTab({ ctx, mode }: { ctx: Ctx; mode: WorkspaceMode }) {
           <div><dt>Data source</dt><dd>{mode === "live" ? "Live API run" : "Synthetic sample data"}</dd></div>
         </dl>
       </section>
-      <section aria-labelledby="tools-title" className="panel">
+      <section aria-labelledby="tools-title" className="panel glass">
         <h2 id="tools-title" className="panel-title">Tool calls ({toolEvents.length})</h2>
         {toolEvents.length === 0 ? (
           <p className="prose">No tool calls were recorded.</p>
@@ -459,7 +479,7 @@ function AuditTab({ ctx, mode }: { ctx: Ctx; mode: WorkspaceMode }) {
                 {toolEvents.map((event) => (
                   <tr key={event.id}>
                     <td><code>{event.tool}</code></td>
-                    <td><span className={`status status-tool-${event.status}`}>{event.status}</span>{event.error_code ? ` ${event.error_code}` : ""}</td>
+                    <td><Dot tone={event.status === "success" ? "live" : event.status === "timeout" ? "warn" : "fault"}>{event.status}</Dot>{event.error_code ? ` ${event.error_code}` : ""}</td>
                     <td>{Math.max(0, Date.parse(event.finished_at) - Date.parse(event.started_at))} ms</td>
                     <td>{(event.evidence_ids ?? []).length}</td>
                   </tr>
@@ -469,7 +489,7 @@ function AuditTab({ ctx, mode }: { ctx: Ctx; mode: WorkspaceMode }) {
           </div>
         )}
       </section>
-      <section aria-labelledby="usage-title" className="panel">
+      <section aria-labelledby="usage-title" className="panel glass">
         <h2 id="usage-title" className="panel-title">Model usage</h2>
         {usage.length === 0 ? (
           <p className="prose">No model was called. The diagnosis comes from the deterministic playbooks alone.</p>
@@ -505,12 +525,15 @@ export function IncidentDetail({
   mode,
   tab,
   href,
+  titleLevel = "h1",
 }: {
   pkg: ApprovalPackage;
   run: Run;
   mode: WorkspaceMode;
   tab: TabId;
   href: (tab: TabId, hash?: string) => string;
+  /** The landing page shows a preview under its own h1. */
+  titleLevel?: "h1" | "h2";
 }) {
   const ctx: Ctx = {
     pkg,
@@ -519,8 +542,8 @@ export function IncidentDetail({
   };
   return (
     <>
-      <VerdictHeader pkg={pkg} run={run} />
-      <nav aria-label="Incident sections" className="tabs">
+      <VerdictHeader pkg={pkg} run={run} Title={titleLevel} />
+      <nav aria-label="Incident sections" className="tabs glass">
         {TABS.map((t) => (
           <a key={t.id} href={href(t.id)} className="tab" aria-current={t.id === tab ? "page" : undefined}>
             {t.label}

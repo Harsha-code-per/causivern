@@ -76,8 +76,8 @@ test("reviews loading state announces itself with the active route and no comple
   assert.match(html, /href="#main" class="skip-link"/);
   assert.match(html, /<nav aria-label="Workspace navigation"/);
   assert.match(html, /<main id="main"/);
-  assert.match(html, /href="\/workspace" class="nav-link" aria-current="page">Incidents/);
-  assert.match(html, /href="\/settings" class="nav-link">Providers/);
+  assert.match(html, /href="\/workspace" class="nav-link" aria-current="page">.*?Incidents<\/span>/);
+  assert.match(html, /href="\/settings" class="nav-link">.*?Providers<\/span>/);
   assert.doesNotMatch(html, /provider settings|quota configuration/i);
   assert.doesNotMatch(html, /\b(applied|approved|rejected)\b/i);
 });
@@ -86,8 +86,8 @@ test("providers loading state names only provider settings and marks its route",
   const html = renderLoading("app/settings/loading.tsx");
   assert.match(html, /<h1 class="page-title">Loading provider settings<\/h1>/);
   assert.match(html, /Retrieving provider status and quota configuration\./);
-  assert.match(html, /href="\/settings" class="nav-link" aria-current="page">Providers/);
-  assert.match(html, /href="\/workspace" class="nav-link">Incidents/);
+  assert.match(html, /href="\/settings" class="nav-link" aria-current="page">.*?Providers<\/span>/);
+  assert.match(html, /href="\/workspace" class="nav-link">.*?Incidents<\/span>/);
   assert.doesNotMatch(html, /incident workspace|review packages/i);
 });
 

@@ -27,6 +27,14 @@ Claim an open [issue](https://github.com/Harsha-code-per/causivern/issues), work
 
 Licensed under [Apache 2.0](LICENSE).
 
+## Web app
+
+- Public pages: `/` (scroll story of one sample incident), `/demo` (synthetic sample workspace, read-only) and `/proof` (evaluation numbers). Everything else, `/workspace`, `/settings` and every `/api` route, needs the reviewer password.
+- The landing page motion uses GSAP with ScrollTrigger (GSAP standard no-charge license) and Lenis (MIT). The server renders every section in its final state, so reduced motion and no-JS show the complete page.
+- The proof numbers and the landing alert feed are generated, not typed: `python3 scripts/generate_proof.py` and `python3 scripts/generate_landing_signals.py` (each has a `--check` mode and a drift test).
+- In live mode the console polls `/api/health` (reviewer-only) for the API heartbeat. The run telemetry lane replays the recorded tool events of a run; it never shows invented progress.
+- Background photo: highway interchange at night by Ishan (@seefromthesky) on [Unsplash](https://unsplash.com/photos/N2HtDFA-AgM), Unsplash License.
+
 ## Local development (foundation)
 
 Requires Docker with Compose. Launch the local API, web shell with persistent SQLite storage:
