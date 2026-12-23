@@ -42,7 +42,7 @@ docker compose up --build
 
 Web: http://localhost:3000 · API health: http://localhost:8000/health · API schema (bearer token required): http://localhost:8000/openapi.json · interactive docs are disabled
 
-Open http://localhost:3000 and sign in as `reviewer` with `$CAUSIVERN_WEB_ACCESS_TOKEN` to upload a v1 bundle, run an investigation and review it. Without `CAUSIVERN_API_TOKEN` the API refuses to start ("workspace token must be at least 12 ASCII characters"); without `CAUSIVERN_WEB_ACCESS_TOKEN` the workspace answers 503. For the protected schema, run `curl -H "Authorization: Bearer $CAUSIVERN_API_TOKEN" http://localhost:8000/openapi.json`. When finished, run `docker compose down`. The local database volume is retained and the containers will not start automatically on boot.
+Open http://localhost:3000 and sign in as `reviewer` with `$CAUSIVERN_WEB_ACCESS_TOKEN` to upload a v1 bundle, run an investigation and review it. Without `CAUSIVERN_API_TOKEN` the API refuses to start ("CAUSIVERN_WORKSPACE_TOKENS is not configured"); without `CAUSIVERN_WEB_ACCESS_TOKEN` the workspace answers 503. For the protected schema, run `curl -H "Authorization: Bearer $CAUSIVERN_API_TOKEN" http://localhost:8000/openapi.json`. When finished, run `docker compose down`. The local database volume is retained and the containers will not start automatically on boot.
 
 For native development install Python 3.12–3.14, uv, Node 22+ and pnpm 11.13.1:
 
