@@ -1,0 +1,99 @@
+{
+  "author_model": "gemini-3.6-flash",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-pipeline-1",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "alertmanager",
+        "observed_at": "2026-12-20T08:45:00Z",
+        "summary": "[ALERT] DataFreshnessSLA: Table telemetry_mart.fct_daily_inventory_summary has not updated in > 120 minutes (SLA threshold: 60m)."
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "change",
+        "component": "warehouse_inventory_db",
+        "observed_at": "2026-12-20T06:18:40Z",
+        "content": "Flyway Community Edition 9.16.0 by Redgate\nDatabase: jdbc:postgresql://inv-db-prod.internal:5432/inventory\nExecuting SQL migration: V4.12__alpha_warehouse_code_migration.sql\n[INFO] Migration V4.12__alpha_warehouse_code_migration.sql applied successfully (Execution time: 1.42s)\nSQL Statement executed: ALTER TABLE inventory_snapshots ALTER COLUMN warehouse_id TYPE VARCHAR(32);"
+      },
+      {
+        "source_id": "r2",
+        "source": "log",
+        "component": "kafka_connect.cdc_inventory",
+        "observed_at": "2026-12-20T06:20:01Z",
+        "content": "2026-12-20 06:20:01,811 INFO [cdc_inventory|task-0] [io.debezium.connector.postgresql.PostgresSchema] Processing schema change event for relation public.inventory_snapshots: field 'warehouse_id' schema modified from INT32 to STRING. Kafka Topic: cdc.inventory.public.inventory_snapshots"
+      },
+      {
+        "source_id": "r3",
+        "source": "log",
+        "component": "gke.cluster-prod-us-central1",
+        "observed_at": "2026-12-20T06:45:12Z",
+        "content": "{\"timestamp\": \"2026-12-20T06:45:12Z\", \"logger\": \"cluster-autoscaler\", \"message\": \"Scale-up triggered. Adding node group node-pool-highmem-8 (+2 nodes) due to unschedulable pods in namespace default.\", \"decision\": \"SCALE_UP\"}"
+      },
+      {
+        "source_id": "r4",
+        "source": "change",
+        "component": "argo_cd.billing-service",
+        "observed_at": "2026-12-20T07:00:15Z",
+        "content": "{\"timestamp\": \"2026-12-20T07:00:15Z\", \"application\": \"billing-service\", \"sync_status\": \"Synced\", \"health_status\": \"Healthy\", \"revision\": \"commit 9f8a12d\", \"target_tag\": \"v2.14.0\"}"
+      },
+      {
+        "source_id": "r5",
+        "source": "execution",
+        "component": "dbt.stg_inventory_snapshots",
+        "observed_at": "2026-12-20T07:12:03Z",
+        "content": "07:12:03.119283 [info ] [Thread-1  ]: Running 1 test...\n07:12:03.401821 [info ] [Thread-1  ]: Executing compiled query for test: not_null_stg_inventory_snapshots_warehouse_id\n07:12:03.401990 [debug] [Thread-1  ]: Compiled SQL: SELECT count(*) AS failures FROM `prod-data-platform`.`analytics_staging`.`stg_inventory_snapshots` WHERE warehouse_id IS NULL\n07:12:04.582109 [error] [Thread-1  ]: FAIL 482100 not_null_stg_inventory_snapshots_warehouse_id ..... [FAIL 482100 in 4.12s]\nModel compilation context: safe_cast(json_extract_scalar(raw_payload, '$.warehouse_id') as int64) as warehouse_id"
+      },
+      {
+        "source_id": "r6",
+        "source": "log",
+        "component": "airflow.dag_inventory_analytics",
+        "observed_at": "2026-12-20T07:12:05Z",
+        "content": "[2026-12-20 07:12:05,421] {taskinstance.py:1851} ERROR - Task failed with exception:\nCommand 'dbt test --select stg_inventory_snapshots' returned non-zero exit status 1.\nLogs: Completed with 1 failure. Upstream models compiled, downstream execution halted for job run id 849102."
+      },
+      {
+        "source_id": "r7",
+        "source": "metric",
+        "component": "kafka.broker-3",
+        "observed_at": "2026-12-20T07:30:00Z",
+        "content": "{\"metric\": \"kafka_server_brokermetric_bytesinpersec\", \"topic\": \"telemetry.events\", \"broker_id\": 3, \"value\": 14892011, \"unit\": \"bytes/sec\", \"status\": \"NORMAL\"}"
+      },
+      {
+        "source_id": "r8",
+        "source": "execution",
+        "component": "airflow.dag_carrier_settlements",
+        "observed_at": "2026-12-20T08:00:00Z",
+        "content": "[2026-12-20 08:00:00,004] {dagrun.py:612} INFO - Marked run <DagRun dag_carrier_settlements @ 2026-12-20 07:00:00+00:00> as SUCCESS. Total execution time: 142.18s."
+      },
+      {
+        "source_id": "r9",
+        "source": "log",
+        "component": "airflow.dag_inventory_analytics",
+        "observed_at": "2026-12-20T08:12:00Z",
+        "content": "[2026-12-20 08:12:00,102] {taskinstance.py:1104} INFO - Dependencies not met for task 'build_fct_daily_inventory_summary': Task 'dbt_test_staging' is in state 'FAILED'. Task state set to UPSTREAM_FAILED."
+      },
+      {
+        "source_id": "r10",
+        "source": "metric",
+        "component": "bigquery.telemetry_mart.fct_daily_inventory_summary",
+        "observed_at": "2026-12-20T08:45:00Z",
+        "content": "{\"table_id\": \"prod-data-platform:telemetry_mart.fct_daily_inventory_summary\", \"last_modified_timestamp\": \"2026-12-20T06:15:22Z\", \"row_count\": 18491022, \"freshness_lag_seconds\": 8978}"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "warehouse_inventory_db",
+    "acceptable_components": [
+      "warehouse_inventory_db",
+      "kafka_connect.cdc_inventory"
+    ],
+    "root_cause": "An upstream database migration changed the warehouse_id column type from INT to VARCHAR, causing dbt string-to-integer casting to output NULL values and trigger a test assertion failure that blocked downstream table updates.",
+    "failure_class": "pipeline",
+    "is_incident": true
+  }
+}

@@ -408,3 +408,69 @@ def test_resolver_failure_recovers_after_cooldown():
     failed = False
     pool.accounts[Provider.GROQ].cooldown_until = 0
     assert call(pool).usage.model == "g1"
+
+
+def test_pool_waits_for_a_short_cooldown_only_when_configured(monkeypatch):
+    calls = []
+    slept = []
+
+    def transport(profile):
+        def handler(request):
+            calls.append(profile.model)
+            return (
+                httpx.Response(429, headers={"Retry-After": "0"})
+                if len(calls) == 1
+                else response(profile)
+            )
+
+        return httpx.MockTransport(handler)
+
+    async def sleep(seconds):
+        slept.append(seconds)
+        for state in pool.accounts.values():
+            state.cooldown_until = 0
+
+    def build(**changes):
+        return ModelPool(
+            PoolConfig(
+                accounts=(account(Provider.GROQ, (model("g1"),)),),
+                rate_limit_cooldown_seconds=2,
+                **changes,
+            ),
+            transport_factory=transport,
+            credential_resolver=lambda profile: "test-key-groq",
+        )
+
+    monkeypatch.setattr("causivern_agent.model_pool.asyncio.sleep", sleep)
+    pool = build()
+    with pytest.raises(PoolUnavailable):
+        call(pool)
+    assert slept == []
+    calls.clear()
+    pool = build(max_wait_seconds=10)
+    assert call(pool, RunBudget(6, 100_000, 30)).usage.model == "g1"
+    assert calls == ["g1", "g1"] and len(slept) == 1
+
+
+def test_oversized_request_moves_to_another_route_without_disabling_it():
+    def transport(profile):
+        return httpx.MockTransport(
+            lambda request: (
+                httpx.Response(413)
+                if profile.provider == Provider.GROQ
+                else response(profile)
+            )
+        )
+
+    pool = ModelPool(
+        PoolConfig(
+            accounts=(
+                account(Provider.GROQ, (model("g1"),)),
+                account(Provider.GEMINI, (model("m1", latency=200),)),
+            )
+        ),
+        transport_factory=transport,
+        credential_resolver=lambda profile: "test-key-" + profile.provider.value,
+    )
+    assert call(pool).usage.model == "m1"
+    assert not any(route.disabled for route in pool.routes)

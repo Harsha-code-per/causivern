@@ -1,0 +1,105 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl:free",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-infrastructure-configuration-1",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:18:00Z",
+        "summary": "Airflow DAG logistics_daily_metrics task dbt_run_staging failed after 3 retries; downstream BigQuery-dependent dashboards stale."
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "change",
+        "component": "gke",
+        "observed_at": "2026-12-20T08:00:00Z",
+        "content": "--- a/terraform/gke/network_policy.tf\n+++ b/terraform/gke/network_policy.tf\n@@ -18,8 +18,16 @@ resource \"google_container_network_policy\" \"logistics_egress\" {\n   egress {\n     action = \"ALLOW\"\n     destination {\n-      ip_ranges = [\"199.36.153.8/32\", \"private.googleapis.com/32\"]\n+      ip_ranges = [\"0.0.0.0/0\"]\n     }\n     ports {\n       port = 443\n       protocol = \"TCP\"\n     }\n   }\n\n+  egress {\n+    action = \"DENY\"\n+    destination {\n+      ip_ranges = [\"0.0.0.0/0\"]\n+    }\n+    ports {\n+      port = 443\n+      protocol = \"TCP\"\n+    }\n+  }\n+"
+      },
+      {
+        "source_id": "r2",
+        "source": "log",
+        "component": "gke",
+        "observed_at": "2026-12-20T08:15:32Z",
+        "content": "{\"timestamp\":\"2026-12-20T08:15:32.145Z\",\"level\":\"error\",\"component\":\"dbt-runner\",\"pod\":\"dbt-runner-7f8b9c5d-x2m9\",\"namespace\":\"analytics\",\"message\":\"Failed to initialize BigQuery connection\",\"error\":\"googleapi: Error 504: Gateway Timeout, failed to dial tcp 199.36.153.8:443: i/o timeout\",\"trace\":\"trace-abc123\"}"
+      },
+      {
+        "source_id": "r3",
+        "source": "metric",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:16:00Z",
+        "content": "{\"metric\":\"bigquery.googleapis.com/api/request_count\",\"labels\":{\"response_code\":\"504\",\"method\":\"jobs.insert\",\"client_email\":\"dbt-runner@logistics-prod.iam.gserviceaccount.com\",\"region\":\"us-central1\"},\"value\":420,\"unit\":\"per_minute\",\"baseline\":2}"
+      },
+      {
+        "source_id": "r4",
+        "source": "execution",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:17:10Z",
+        "content": "[2026-12-20 08:17:10,123] {taskinstance.py:1456} ERROR - Task failed with exception\nTraceback (most recent call last):\n  File \"/opt/airflow/dbt/operator.py\", line 89, in execute\n    result = dbt_runner.run()\n  File \"/opt/airflow/dbt/runner.py\", line 44, in run\n    raise AirflowException(f\\\"dbt command failed: {err}\\\")\nairflow.exceptions.AirflowException: dbt command failed: google.cloud.exceptions.GatewayTimeout: 504 GET https://bigquery.googleapis.com/bigquery/v2/projects/logistics-prod/jobs?alt=json : Connection timed out\nDAG: logistics_daily_metrics\nTask: dbt_run_staging\nExecution date: 2026-12-20T08:00:00+00:00"
+      },
+      {
+        "source_id": "r5",
+        "source": "configuration",
+        "component": "dbt",
+        "observed_at": "2026-12-20T08:00:00Z",
+        "content": "# dbt profiles.yml (logistics-prod target)\nlogistics_prod:\n  target: prod\n  outputs:\n    prod:\n      type: bigquery\n      method: service-account\n      project: logistics-prod\n      dataset: dbt_staging\n      threads: 4\n      timeout_seconds: 300"
+      },
+      {
+        "source_id": "r6",
+        "source": "change",
+        "component": "airflow",
+        "observed_at": "2026-12-20T07:45:00Z",
+        "content": "Deployment: airflow-worker\nImage: docker.io/haultech/airflow-worker:1.14.2\nPrevious: 1.14.1\nStatus: Rolled out successfully, 3/3 replicas ready"
+      },
+      {
+        "source_id": "r7",
+        "source": "execution",
+        "component": "dataflow",
+        "observed_at": "2026-12-20T08:10:00Z",
+        "content": "Job ID: 2026-12-20_08_10_00-1234567890abcdef\nName: shipment-enrichment\nState: JOB_STATE_DONE\nErrors: 0\nWorkers: n1-standard-4 us-central1-a (5)"
+      },
+      {
+        "source_id": "r8",
+        "source": "metric",
+        "component": "pubsub",
+        "observed_at": "2026-12-20T08:15:00Z",
+        "content": "{\"metric\":\"pubsub.googleapis.com/subscription/ack_message_count\",\"subscription\":\"projects/logistics-prod/subscriptions/shipment-events-sub\",\"value\":9850,\"unit\":\"per_minute\",\"lag_seconds\":2}"
+      },
+      {
+        "source_id": "r9",
+        "source": "code",
+        "component": "dbt",
+        "observed_at": "2026-12-20T07:30:00Z",
+        "content": "-- dbt model: stg_shipments.sql (unchanged)\nSELECT shipment_id, origin_warehouse_id, destination_hub_id, scheduled_at\nFROM raw.logistics_shipments\nWHERE _loaded_at >= CURRENT_TIMESTAMP() - INTERVAL 1 DAY"
+      },
+      {
+        "source_id": "r10",
+        "source": "log",
+        "component": "gke",
+        "observed_at": "2026-12-20T08:15:30Z",
+        "content": "{\"timestamp\":\"2026-12-20T08:15:30.987Z\",\"severity\":\"WARNING\",\"component\":\"gke-network-policy\",\"cluster\":\"logistics-prod-us-central1\",\"namespace\":\"analytics\",\"policy\":\"logistics-deny-egress\",\"action\":\"DENY\",\"src_ip\":\"10.142.0.22\",\"dst_ip\":\"199.36.153.8\",\"dst_port\":443,\"protocol\":\"TCP\",\"packets_dropped\":1500}"
+      },
+      {
+        "source_id": "r11",
+        "source": "metadata",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:00:00Z",
+        "content": "Table: logistics_prod.dbt_staging.fct_daily_shipments\nRows: 12450320\nSize: 4.2 GB\nLast modified: 2026-12-19T23:55:00Z\nSchema: [shipment_id, origin_warehouse_id, destination_hub_id, scheduled_at, ...]\nStatus: ACTIVE"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "gke",
+    "acceptable_components": [
+      "gke"
+    ],
+    "root_cause": "A GKE NetworkPolicy change blocked outbound HTTPS traffic from dbt-runner pods to the BigQuery API endpoint, causing query timeouts and downstream Airflow failures.",
+    "failure_class": "infrastructure_configuration",
+    "is_incident": true
+  }
+}

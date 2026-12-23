@@ -1,0 +1,99 @@
+{
+  "author_model": "gemini-3.6-flash",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-data-quality-2",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "dbt-runner",
+        "observed_at": "2026-12-20T09:00:00Z",
+        "summary": "DBT Test Failure: not_null_fct_carrier_performance_event_timestamp failed with 1420 assertion failures in dataset analytics_prod"
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "execution",
+        "component": "dbt-runner",
+        "observed_at": "2026-12-20T08:58:30Z",
+        "content": "08:58:30  Running with dbt=1.8.2\n08:58:31  Found 42 models, 118 tests, 8 sources, 0 exposures\n08:58:32  1 of 1 START test not_null_fct_carrier_performance_event_timestamp ... [RUN]\n08:58:35  1 of 1 FAIL 1420 not_null_fct_carrier_performance_event_timestamp ... [FAIL 1420 in 3.12s]\n08:58:35  Finished running 1 test in 0 hours 0 minutes 4.85 seconds.\n08:58:35  Completed with 1 failure"
+      },
+      {
+        "source_id": "r2",
+        "source": "change",
+        "component": "dbt-runner",
+        "observed_at": "2026-12-20T08:35:00Z",
+        "content": "Commit: 8f9b1a030c4e12 (main)\nAuthor: dev-dataops <dev-dataops@internal.net>\nSubject: Merge pull request #412 from feature/carrier-metrics-refactor\n\nDiff:\n--- a/models/marts/fct_carrier_performance.sql\n+++ b/models/marts/fct_carrier_performance.sql\n@@ -12,3 +12,3 @@ SELECT\n   carrier_id,\n   event_timestamp,\n-  transit_duration_minutes\n+  ROUND(transit_duration_minutes, 2) AS transit_duration_minutes\n FROM {{ ref('stg_carrier_events') }}"
+      },
+      {
+        "source_id": "r3",
+        "source": "execution",
+        "component": "gke-cluster-prod",
+        "observed_at": "2026-12-20T08:36:12Z",
+        "content": "k8s_event: {kind: Deployment, name: dbt-runner-cron, namespace: data-workloads, reason: ScalingReplicaSet, message: Scaled up replica set dbt-runner-cron-7b89f9c94 to 1, status: True}"
+      },
+      {
+        "source_id": "r4",
+        "source": "execution",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:45:00Z",
+        "content": "TaskInstance <TaskInstance: dag_hourly_warehouse_ingest.load_bq_raw 2026-12-20T08:00:00+00:00 [success]> State: SUCCESS, duration: 41.8s"
+      },
+      {
+        "source_id": "r5",
+        "source": "metric",
+        "component": "kafka-connect",
+        "observed_at": "2026-12-20T08:50:00Z",
+        "content": "kafka_connect_connector_status{connector=\"sink-bq-telemetry\",state=\"running\"} 1.0\nkafka_connect_consumer_lag{connector=\"sink-bq-telemetry\",topic=\"telemetry.ingest\"} 0"
+      },
+      {
+        "source_id": "r6",
+        "source": "metric",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:55:00Z",
+        "content": "bigquery_slots_allocated{project_id=\"logistics-analytics-prod\",reservation=\"default\"} 1250\nbigquery_slots_total{project_id=\"logistics-analytics-prod\"} 2000"
+      },
+      {
+        "source_id": "r7",
+        "source": "source_data",
+        "component": "pubsub",
+        "observed_at": "2026-12-20T08:02:15Z",
+        "content": "Topic: projects/logistics-prod/topics/partner-tracking-events\nPublishTime: 2026-12-20T08:02:14.881Z\nMessageID: 10948839201\nPayload: {\"event_id\": \"trk_8839201\", \"carrier\": \"ApexFreight\", \"event_type\": \"DELIVERED\", \"event_timestamp\": \"2026/12/20 08:01:45\", \"shipment_id\": \"shp_9041\"}"
+      },
+      {
+        "source_id": "r8",
+        "source": "source_data",
+        "component": "pubsub",
+        "observed_at": "2026-12-20T07:55:00Z",
+        "content": "Topic: projects/logistics-prod/topics/partner-tracking-events\nPublishTime: 2026-12-20T07:55:01.102Z\nMessageID: 10948838100\nPayload: {\"event_id\": \"trk_8838100\", \"carrier\": \"ApexFreight\", \"event_type\": \"IN_TRANSIT\", \"event_timestamp\": \"2026-12-20T07:54:12Z\", \"shipment_id\": \"shp_9010\"}"
+      },
+      {
+        "source_id": "r9",
+        "source": "log",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:52:10Z",
+        "content": "Job ID: bqjob_r7c9a102_0001\nUser: dbt-service-account@logistics-analytics-prod.iam.gserviceaccount.com\nQuery: CREATE OR REPLACE TABLE `logistics-analytics-prod.analytics_staging.stg_carrier_events` AS SELECT event_id, carrier AS carrier_id, SAFE.PARSE_TIMESTAMP('%Y-%m-%dT%H:%M:%SZ', JSON_VALUE(raw_json, '$.event_timestamp')) AS event_timestamp FROM `logistics-analytics-prod.raw_landing.partner_tracking_events` WHERE _ingested_at >= '2026-12-20T08:00:00Z'\nJob Execution Summary: total_rows_written=1420, null_event_timestamp_count=1420, status=SUCCESS"
+      },
+      {
+        "source_id": "r10",
+        "source": "log",
+        "component": "dbt-runner",
+        "observed_at": "2026-12-20T08:58:34Z",
+        "content": "Compiled SQL for test.not_null_fct_carrier_performance_event_timestamp:\nSELECT count(*) AS validation_failures\nFROM `logistics-analytics-prod`.`analytics_prod`.`fct_carrier_performance`\nWHERE event_timestamp IS NULL;\nResult: 1420 rows"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "pubsub",
+    "acceptable_components": [
+      "pubsub",
+      "partner-tracking-events"
+    ],
+    "root_cause": "Upstream partner ApexFreight changed the event_timestamp payload format from ISO-8601 (YYYY-MM-DDTHH:mm:ssZ) to slash-separated strings (YYYY/MM/DD HH:mm:ss), causing BigQuery SAFE.PARSE_TIMESTAMP to fail and emit NULL values.",
+    "failure_class": "data_quality",
+    "is_incident": true
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "author_model": "gemini-3.6-flash",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-schema-contract-2",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "airflow-scheduler",
+        "observed_at": "2026-12-20T08:22:15Z",
+        "summary": "DAG workflow_finance_billing task run_dbt_finance_models failed with return code 1"
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "log",
+        "component": "dbt-runner",
+        "observed_at": "2026-12-20T08:22:14Z",
+        "content": "[2026-12-20 08:22:14,310] {pod_launcher.py:156} INFO - 08:22:14  Database error while running model fct_daily_manifest_summary\n[2026-12-20 08:22:14,311] {pod_launcher.py:156} INFO - ERROR: 400 Query error: Bad int64 value: 45.99 at [42:15] in query:\n  SELECT\n    manifest_id,\n    carrier_id,\n    CAST(raw_payload.fuel_surcharge_amount AS INT64) AS fuel_surcharge_cents\n  FROM `logistics-prod.raw_ingress.telemetry_events`"
+      },
+      {
+        "source_id": "r2",
+        "source": "change",
+        "component": "dbt-analytics",
+        "observed_at": "2026-12-20T08:05:00Z",
+        "content": "{\n  \"event\": \"pull_request.closed\",\n  \"repository\": \"logistics-data/dbt-analytics\",\n  \"pull_request\": {\n    \"number\": 1420,\n    \"title\": \"Upgrade dbt-core to 1.7.3 and refactor fct_daily_manifest_summary\",\n    \"merged_by\": \"dev-user-49@fictional-logistics.io\",\n    \"merged_at\": \"2026-12-20T08:05:00Z\",\n    \"head_branch\": \"feature/dbt-1.7-upgrade\"\n  }\n}"
+      },
+      {
+        "source_id": "r3",
+        "source": "code",
+        "component": "dbt-analytics",
+        "observed_at": "2026-12-20T08:05:05Z",
+        "content": "diff --git a/dbt_project.yml b/dbt_project.yml\nindex 8f2a1b9..3c4d5e6 100644\n--- a/dbt_project.yml\n+++ b/dbt_project.yml\n-require-dbt-version: \">=1.6.0\"\n+require-dbt-version: \">=1.7.3\"\n\ndiff --git a/models/finance/fct_daily_manifest_summary.sql b/models/finance/fct_daily_manifest_summary.sql\nindex 11aa22bb..99cc33dd 100644\n--- a/models/finance/fct_daily_manifest_summary.sql\n+++ b/models/finance/fct_daily_manifest_summary.sql\n@@ -1,4 +1,4 @@\n--- Model: fct_daily_manifest_summary\n+-- Model: fct_daily_manifest_summary (Updated standard headers)\n SELECT\n   manifest_id,\n   carrier_id,\n   CAST(raw_payload.fuel_surcharge_amount AS INT64) AS fuel_surcharge_cents"
+      },
+      {
+        "source_id": "r4",
+        "source": "change",
+        "component": "telemetry-ingest-service",
+        "observed_at": "2026-12-20T08:08:30Z",
+        "content": "{\n  \"kind\": \"DeploymentUpdate\",\n  \"namespace\": \"ingestion\",\n  \"deployment\": \"telemetry-ingest-service\",\n  \"image_previous\": \"gcr.io/logistics-prod/telemetry-ingest:v3.1.4\",\n  \"image_new\": \"gcr.io/logistics-prod/telemetry-ingest:v3.2.0-rc1\",\n  \"commit_msg\": \"Bump schema-sdk to v3.0: format currency values to decimal float strings instead of integer cents\",\n  \"deployed_by\": \"ci-cd-bot@fictional-logistics.io\"\n}"
+      },
+      {
+        "source_id": "r5",
+        "source": "source_data",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:15:00Z",
+        "content": "[\n  {\"event_id\": \"evt-88401\", \"timestamp\": \"2026-12-20T08:06:50Z\", \"raw_payload\": {\"manifest_id\": \"m-9921\", \"carrier_id\": 102, \"fuel_surcharge_amount\": \"4500\"}},\n  {\"event_id\": \"evt-88402\", \"timestamp\": \"2026-12-20T08:11:10Z\", \"raw_payload\": {\"manifest_id\": \"m-9922\", \"carrier_id\": 104, \"fuel_surcharge_amount\": \"45.99\"}},\n  {\"event_id\": \"evt-88403\", \"timestamp\": \"2026-12-20T08:14:22Z\", \"raw_payload\": {\"manifest_id\": \"m-9923\", \"carrier_id\": 101, \"fuel_surcharge_amount\": \"12.50\"}}\n]"
+      },
+      {
+        "source_id": "r6",
+        "source": "log",
+        "component": "gke-cluster-autoscaler",
+        "observed_at": "2026-12-20T08:10:00Z",
+        "content": "I1220 08:10:00.104231 1 scale_up.go:441] Scale-up: setting group k8s-node-pool-dbt-workers size to 14"
+      },
+      {
+        "source_id": "r7",
+        "source": "metric",
+        "component": "kafka",
+        "observed_at": "2026-12-20T08:15:00Z",
+        "content": "{\n  \"metric\": \"kafka_consumergroup_lag\",\n  \"labels\": {\"consumergroup\": \"inventory-sync-processor\", \"topic\": \"inventory-events\"},\n  \"value\": 42\n}"
+      },
+      {
+        "source_id": "r8",
+        "source": "execution",
+        "component": "dbt-runner",
+        "observed_at": "2026-12-20T08:21:40Z",
+        "content": "08:21:40  Completed model dim_locations successfully in 12.42s"
+      },
+      {
+        "source_id": "r9",
+        "source": "metric",
+        "component": "pubsub",
+        "observed_at": "2026-12-20T08:20:00Z",
+        "content": "{\n  \"metric\": \"pubsub.googleapis.com/topic/send_message_requests\",\n  \"labels\": {\"topic_id\": \"shipment-status-v1\"},\n  \"value\": 1420,\n  \"status\": \"OK\"\n}"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "telemetry-ingest-service",
+    "acceptable_components": [
+      "telemetry-ingest-service",
+      "ingestion/telemetry-ingest-service",
+      "gcr.io/logistics-prod/telemetry-ingest"
+    ],
+    "root_cause": "The telemetry-ingest-service was updated to v3.2.0-rc1, changing the fuel_surcharge_amount payload format from integer cents to decimal dollars, which broke downstream dbt CAST AS INT64 conversions.",
+    "failure_class": "schema_contract",
+    "is_incident": true
+  }
+}

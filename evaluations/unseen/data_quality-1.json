@@ -1,0 +1,100 @@
+{
+  "author_model": "gemini-3.6-flash",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-data-quality-1",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "dag_hourly_shipment_analytics",
+        "observed_at": "2026-12-20T08:45:12Z",
+        "summary": "Airflow DAG dag_hourly_shipment_analytics failed on task test_dbt_models with exit code 1"
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "log",
+        "component": "dag_hourly_shipment_analytics",
+        "observed_at": "2026-12-20T08:45:10Z",
+        "content": "[2026-12-20 08:45:10,102] {pod_launcher.py:156} INFO - Running command: dbt test --select stg_shipments\n[2026-12-20 08:45:11,884] {pod_launcher.py:170} INFO - 08:45:11 | 1 of 1 START test not_null_stg_shipments_weight_kg ........ [RUN]\n[2026-12-20 08:45:12,041] {pod_launcher.py:170} INFO - 08:45:12 | 1 of 1 FAIL 4120 not_null_stg_shipments_weight_kg ... [FAIL 4120 in 0.16s]\n[2026-12-20 08:45:12,055] {pod_launcher.py:170} INFO - Finished running 1 test: 0 passed, 1 failed."
+      },
+      {
+        "source_id": "r2",
+        "source": "execution",
+        "component": "dbt_runner",
+        "observed_at": "2026-12-20T08:45:11Z",
+        "content": "{\"test_name\": \"not_null_stg_shipments_weight_kg\", \"status\": \"fail\", \"failures\": 4120, \"compiled_sql\": \"SELECT count(*) AS failures FROM (SELECT weight_kg FROM `logistics-prod-dw`.`dw_staging`.`stg_shipments` WHERE weight_kg IS NULL AND _ingested_at >= '2026-12-20T08:00:00Z') dbt_subquery\"}"
+      },
+      {
+        "source_id": "r3",
+        "source": "source_data",
+        "component": "raw_logistics.kafka_shipment_events",
+        "observed_at": "2026-12-20T08:32:15Z",
+        "content": "{\"table_name\": \"raw_logistics.kafka_shipment_events\", \"sample_rows\": [{\"event_id\": \"evt_8830192\", \"ingested_at\": \"2026-12-20T08:31:00Z\", \"raw_payload\": \"{\\\"shipment_id\\\": \\\"SHP-90214\\\", \\\"origin\\\": \\\"LAX\\\", \\\"destination\\\": \\\"ORD\\\", \\\"weight_kg\\\": \\\"14.50 kg\\\", \\\"status\\\": \\\"IN_TRANSIT\\\"}\"}, {\"event_id\": \"evt_8830193\", \"ingested_at\": \"2026-12-20T08:31:05Z\", \"raw_payload\": \"{\\\"shipment_id\\\": \\\"SHP-90215\\\", \\\"origin\\\": \\\"DFW\\\", \\\"destination\\\": \\\"JFK\\\", \\\"weight_kg\\\": \\\"8.20 kg\\\", \\\"status\\\": \\\"DEPARTED\\\"}\"}]}"
+      },
+      {
+        "source_id": "r4",
+        "source": "code",
+        "component": "stg_shipments",
+        "observed_at": "2026-12-20T08:00:00Z",
+        "content": "WITH source AS (\n    SELECT * FROM {{ source('raw_logistics', 'kafka_shipment_events') }}\n)\nSELECT\n    JSON_VALUE(raw_payload, '$.shipment_id') AS shipment_id,\n    SAFE_CAST(JSON_VALUE(raw_payload, '$.weight_kg') AS FLOAT64) AS weight_kg,\n    JSON_VALUE(raw_payload, '$.status') AS status,\n    ingested_at AS _ingested_at\nFROM source"
+      },
+      {
+        "source_id": "r5",
+        "source": "change",
+        "component": "partner-gateway-service",
+        "observed_at": "2026-12-20T07:55:00Z",
+        "content": "{\"deploy_id\": \"dep-772109\", \"service\": \"partner-gateway-service\", \"environment\": \"production\", \"version\": \"v3.12.0\", \"commit_sha\": \"a8f1b92\", \"author\": \"rel-eng-bot\", \"summary\": \"Apply string formatting transformer to external payload exporter\"}"
+      },
+      {
+        "source_id": "r6",
+        "source": "metric",
+        "component": "gke_node_pool",
+        "observed_at": "2026-12-20T08:15:00Z",
+        "content": "metric: container.googleapis.com/node/cpu/utilization, node_pool: dataflow-worker-pool, value: 0.42, state: OK"
+      },
+      {
+        "source_id": "r7",
+        "source": "change",
+        "component": "bigquery_iam",
+        "observed_at": "2026-12-20T08:20:00Z",
+        "content": "{\"action\": \"SetIamPolicy\", \"resource\": \"projects/logistics-prod-dw/datasets/dw_reporting\", \"principal\": \"serviceAccount:svc-tableau-analytics@logistics-prod.iam.gserviceaccount.com\", \"role\": \"roles/bigquery.dataViewer\"}"
+      },
+      {
+        "source_id": "r8",
+        "source": "metric",
+        "component": "kafka_consumer_group",
+        "observed_at": "2026-12-20T08:35:00Z",
+        "content": "metric: kafka_consumergroup_lag, topic: telemetry-truck-gps, group: gps-ingest-group, lag: 14"
+      },
+      {
+        "source_id": "r9",
+        "source": "execution",
+        "component": "dbt_runner",
+        "observed_at": "2026-12-20T08:30:15Z",
+        "content": "Completed dbt run for models [dim_customers, dim_warehouses]. Pass: 2, Fail: 0, Skip: 0. Total elapsed time: 14.2s."
+      },
+      {
+        "source_id": "r10",
+        "source": "metric",
+        "component": "pubsub_subscription",
+        "observed_at": "2026-12-20T08:40:00Z",
+        "content": "metric: pubsub.googleapis.com/subscription/num_undelivered_messages, subscription_id: sub-order-events-bq, count: 0"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "partner-gateway-service",
+    "acceptable_components": [
+      "partner-gateway-service",
+      "raw_logistics.kafka_shipment_events",
+      "stg_shipments"
+    ],
+    "root_cause": "The partner-gateway-service deployment formatted the weight_kg JSON field into strings with unit suffixes (e.g., '14.50 kg'), causing BigQuery SAFE_CAST to return NULL and fail downstream dbt data quality tests.",
+    "failure_class": "data_quality",
+    "is_incident": true
+  }
+}

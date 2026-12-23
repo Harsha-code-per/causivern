@@ -1,0 +1,96 @@
+{
+  "author_model": "gemini-3.6-flash",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-false-alarm-2",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "dbt",
+        "observed_at": "2026-12-20T08:50:00Z",
+        "summary": "DataFreshnessCritical: Source table 'carrier_db.raw_manifests' has not received fresh records for 172 minutes (threshold: 120 minutes)."
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "execution",
+        "component": "dbt",
+        "observed_at": "2026-12-20T08:48:30Z",
+        "content": "{\"job_name\": \"dbt_source_freshness_check\", \"status\": \"FAIL\", \"freshness_results\": [{\"source_name\": \"carrier_db\", \"table_name\": \"raw_manifests\", \"max_loaded_at\": \"2026-12-20T05:56:12Z\", \"snapshotted_at\": \"2026-12-20T08:48:00Z\", \"age_seconds\": 10308, \"warn_after\": 3600, \"error_after\": 7200}]}"
+      },
+      {
+        "source_id": "r2",
+        "source": "change",
+        "component": "GKE",
+        "observed_at": "2026-12-20T06:15:00Z",
+        "content": "{\"action\": \"deployment_update\", \"cluster\": \"gke-prod-us-central1\", \"namespace\": \"ingestion\", \"deployment\": \"carrier-ingest-gateway\", \"image\": \"gcr.io/logistics-platform/carrier-ingest:v3.1.4-patch2\", \"deployed_by\": \"ci-runner-bot\", \"status\": \"REVISION_COMPLETED\"}"
+      },
+      {
+        "source_id": "r3",
+        "source": "log",
+        "component": "GKE",
+        "observed_at": "2026-12-20T06:00:15Z",
+        "content": "2026-12-20T06:00:15.102Z [INFO] carrier-ingest-gateway-6d4b85994-x7p2q: Polling partner endpoint https://api.apex-logistics-partner.net/v2/manifests returned HTTP 204 No Content. Header: X-Partner-Status: MAINTENANCE_WINDOW (06:00-10:00 UTC). Suppressing poll error retries."
+      },
+      {
+        "source_id": "r4",
+        "source": "configuration",
+        "component": "metadata",
+        "observed_at": "2026-12-20T05:00:00Z",
+        "content": "{\"partner_id\": \"apex_freight_v2\", \"endpoint\": \"https://api.apex-logistics-partner.net/v2/manifests\", \"sla\": {\"availability_target\": 0.999}, \"scheduled_downtime\": {\"weekly_window\": {\"day_of_week\": \"Sunday\", \"start_time_utc\": \"06:00:00\", \"end_time_utc\": \"10:00:00\", \"reason\": \"Upstream database index re-build and vendor backup\"}}, \"freshness_alert_suppression\": {\"configured\": false}}"
+      },
+      {
+        "source_id": "r5",
+        "source": "metric",
+        "component": "Pub/Sub",
+        "observed_at": "2026-12-20T08:50:00Z",
+        "content": "{\"metric\": \"pubsub.googleapis.com/subscription/num_undelivered_messages\", \"resource\": {\"subscription_id\": \"carrier-manifests-sub\"}, \"time_series\": [{\"timestamp\": \"2026-12-20T05:50:00Z\", \"value\": 14}, {\"timestamp\": \"2026-12-20T06:05:00Z\", \"value\": 0}, {\"timestamp\": \"2026-12-20T07:00:00Z\", \"value\": 0}, {\"timestamp\": \"2026-12-20T08:50:00Z\", \"value\": 0}]}"
+      },
+      {
+        "source_id": "r6",
+        "source": "log",
+        "component": "Airflow",
+        "observed_at": "2026-12-20T08:30:00Z",
+        "content": "[2026-12-20 08:30:00,112] {taskinstance.py:1280} INFO - Marking task 'dim_vehicles_daily' as SUCCESS in DAG 'etl_warehouse_daily'"
+      },
+      {
+        "source_id": "r7",
+        "source": "metric",
+        "component": "BigQuery",
+        "observed_at": "2026-12-20T08:50:00Z",
+        "content": "{\"metric\": \"bigquery.googleapis.com/slots/total_allocated_for_project\", \"project_id\": \"logistics-analytics-prod\", \"mean_slots\": 420, \"peak_slots\": 510, \"quota\": 2000}"
+      },
+      {
+        "source_id": "r8",
+        "source": "change",
+        "component": "dbt",
+        "observed_at": "2026-12-20T05:30:00Z",
+        "content": "{\"git_commit\": \"4f9d12a\", \"author\": \"dev-user-31@internal.net\", \"repo\": \"analytics-dbt\", \"message\": \"docs: update column descriptions for dim_carriers table\", \"files_changed\": [\"models/marts/dim_carriers.sql\"]}"
+      },
+      {
+        "source_id": "r9",
+        "source": "log",
+        "component": "Kafka",
+        "observed_at": "2026-12-20T08:45:00Z",
+        "content": "2026-12-20T08:45:00.043Z [INFO] [kafka-broker-3] Group Coordinator for group 'telemetry-consumer' has state Stable with 8 active members."
+      },
+      {
+        "source_id": "r10",
+        "source": "execution",
+        "component": "Dataflow",
+        "observed_at": "2026-12-20T08:40:00Z",
+        "content": "{\"job_id\": \"2026-12-20_00_00_01-1492048102940294\", \"job_name\": \"pubsub-to-bq-warehouse-stream\", \"state\": \"JOB_STATE_RUNNING\", \"system_lag_seconds\": 0.41, \"elements_processed_last_10m\": 0}"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": null,
+    "acceptable_components": [],
+    "root_cause": "The data freshness alert for carrier_db.raw_manifests is a false alarm caused by a scheduled Sunday maintenance window (06:00-10:00 UTC) at the external partner API (Apex Logistics), during which no new records are produced.",
+    "failure_class": null,
+    "is_incident": false
+  }
+}

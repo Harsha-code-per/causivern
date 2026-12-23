@@ -1,0 +1,94 @@
+{
+  "max_attempts": 6,
+  "rate_limit_cooldown_seconds": 8,
+  "transient_cooldown_seconds": 4,
+  "accounts": [
+    {
+      "provider": "groq",
+      "calls_per_minute": 25,
+      "daily_calls": 900,
+      "daily_tokens": 20000000,
+      "models": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "tier": "fast",
+          "context_tokens": 65536,
+          "max_output_tokens": 4096,
+          "timeout_seconds": 40,
+          "response_mode": "json_object",
+          "initial_latency_ms": 610
+        },
+        {
+          "model": "qwen/qwen3.8-27b",
+          "tier": "balanced",
+          "context_tokens": 65536,
+          "max_output_tokens": 4096,
+          "timeout_seconds": 40,
+          "response_mode": "json_object",
+          "initial_latency_ms": 278
+        },
+        {
+          "model": "openai/gpt-oss-120b",
+          "tier": "deep",
+          "context_tokens": 65536,
+          "max_output_tokens": 4096,
+          "timeout_seconds": 40,
+          "response_mode": "json_object",
+          "initial_latency_ms": 952
+        }
+      ]
+    },
+    {
+      "provider": "gemini",
+      "calls_per_minute": 10,
+      "daily_calls": 400,
+      "daily_tokens": 20000000,
+      "models": [
+        {
+          "model": "gemini-3.1-flash-lite",
+          "tier": "fast",
+          "context_tokens": 65536,
+          "max_output_tokens": 6000,
+          "timeout_seconds": 40,
+          "response_mode": "json_object",
+          "initial_latency_ms": 979,
+          "allowed_returned_models": [
+            "models/gemini-3.1-flash-lite"
+          ]
+        },
+        {
+          "model": "gemini-3.5-flash-lite",
+          "tier": "deep",
+          "context_tokens": 65536,
+          "max_output_tokens": 6000,
+          "timeout_seconds": 40,
+          "response_mode": "json_object",
+          "initial_latency_ms": 2003,
+          "allowed_returned_models": [
+            "models/gemini-3.5-flash-lite"
+          ]
+        }
+      ]
+    },
+    {
+      "provider": "openrouter",
+      "calls_per_minute": 15,
+      "daily_calls": 45,
+      "daily_tokens": 20000000,
+      "models": [
+        {
+          "model": "nvidia/nemotron-3.5-lightning:free",
+          "tier": "fast",
+          "context_tokens": 65536,
+          "max_output_tokens": 4096,
+          "timeout_seconds": 60,
+          "response_mode": "prompt_json",
+          "allowed_returned_models": [
+            "nvidia/nemotron-3.5-lightning"
+          ]
+        }
+      ]
+    }
+  ],
+  "max_wait_seconds": 45
+}

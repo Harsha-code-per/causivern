@@ -1,0 +1,130 @@
+"""Score the agent on incidents written by an independent model (#99).
+
+    uv run python evaluations/run_unseen.py            # playbooks only, no network
+    CAUSIVERN_FREE_MODELS=1 uv run python evaluations/run_unseen.py --live [--out FILE]
+
+Labels are read only after each investigation. A component is correct when it is the
+labeled one or one the author listed as acceptable. Results, including misses, are
+written as they are.
+"""
+
+import argparse
+import asyncio
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from statistics import median
+from time import perf_counter
+from typing import Any
+from uuid import NAMESPACE_URL, uuid5
+
+from causivern_agent.model_pool import ModelPool, pool_config_from_env
+from causivern_agent.orchestrator import run_resumable_investigation
+from causivern_agent.redaction import redact
+from causivern_connectors.bundles import BundleAdapter
+
+UNSEEN = Path(__file__).parent / "unseen"
+CLOCK = datetime(2026, 12, 20, 12, tzinfo=UTC)
+
+
+async def run_case(
+    path: Path, pool: ModelPool | None, gate: asyncio.Semaphore
+) -> dict[str, Any]:
+    case = json.loads(path.read_text())
+    async with gate:
+        started = perf_counter()
+        result, checkpoint = await run_resumable_investigation(
+            BundleAdapter.from_json(json.dumps(case["bundle"]).encode()),
+            redact,
+            run_id=uuid5(NAMESPACE_URL, f"causivern:unseen:{path.stem}"),
+            model_pool=pool,
+            data_kind="synthetic",
+            clock=(lambda: datetime.now(UTC)) if pool else (lambda: CLOCK),
+        )
+        seconds = perf_counter() - started
+    package, label = result.package, case["label"]
+    diagnosis, classification = package.diagnosis, package.classification
+    root = diagnosis.root_cause_location if diagnosis else None
+    failure_class = classification.failure_class.value if classification else None
+    outcome = classification.outcome if classification else None
+    if label["is_incident"]:
+        class_ok = failure_class == label["failure_class"]
+        root_ok = root is not None and root in {
+            label["root_cause_component"],
+            *label.get("acceptable_components", ()),
+        }
+    else:
+        class_ok = root_ok = outcome == "false_alarm"
+    row = {
+        "id": path.stem,
+        "class_ok": class_ok,
+        "root_ok": root_ok,
+        "abstained": outcome != "false_alarm" and root is None,
+        "expected": [label["failure_class"], label["root_cause_component"]],
+        "got": [failure_class if outcome != "false_alarm" else "false_alarm", root],
+        "confidence": diagnosis.confidence if diagnosis else None,
+        "completion": package.completion,
+        "stopped": checkpoint.stopped_reason,
+        "seconds": round(seconds, 2),
+        "model_calls": package.run.model_calls,
+        "tool_calls": package.run.tool_calls,
+        "tokens": sum(
+            (u.input_tokens or 0) + (u.output_tokens or 0) for u in package.usage
+        ),
+        "models": sorted(
+            {f"{u.provider}/{u.model}" for u in package.usage if u.model_calls}
+        ),
+    }
+    print(
+        f"{'ok ' if class_ok and root_ok else 'BAD'} {path.stem:32}"
+        f" want {row['expected']} got {row['got']} conf={row['confidence']}"
+        f" {row['seconds']}s {row['stopped'] or ''}",
+        flush=True,
+    )
+    return row
+
+
+async def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--live", action="store_true")
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--workers", type=int, default=3)
+    args = parser.parse_args()
+    pool = None
+    if args.live:
+        config = pool_config_from_env()
+        if config is None:
+            raise SystemExit(
+                "Set CAUSIVERN_FREE_MODELS=1 and at least one provider key."
+            )
+        pool = ModelPool(config)
+    gate = asyncio.Semaphore(args.workers)
+    rows = await asyncio.gather(
+        *(run_case(path, pool, gate) for path in sorted(UNSEEN.glob("*.json")))
+    )
+    total = len(rows)
+    summary = {
+        "mode": "live" if pool else "offline",
+        "cases": total,
+        "class_correct": sum(row["class_ok"] for row in rows),
+        "root_correct": sum(row["root_ok"] for row in rows),
+        "abstained": sum(row["abstained"] for row in rows),
+        "confident_and_wrong": sum(
+            not row["root_ok"] and (row["confidence"] or 0) >= 0.7 for row in rows
+        ),
+        "median_seconds": median(row["seconds"] for row in rows),
+        "max_seconds": max(row["seconds"] for row in rows),
+        "model_calls": sum(row["model_calls"] for row in rows),
+        "tool_calls": sum(row["tool_calls"] for row in rows),
+        "tokens": sum(row["tokens"] for row in rows),
+        "models": sorted({model for row in rows for model in row["models"]}),
+    }
+    print(json.dumps(summary, indent=2))
+    if args.out:
+        args.out.write_text(
+            json.dumps({"summary": summary, "cases": rows}, indent=2) + "\n"
+        )
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
