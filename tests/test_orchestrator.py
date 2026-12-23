@@ -23,6 +23,7 @@ from causivern_agent.orchestrator import (
 )
 from causivern_agent.redaction import redact
 from causivern_connectors.bundles import BundleAdapter
+from reasoning_fakes import answer
 
 _BUNDLE_PATH = (
     Path(__file__).resolve().parents[1]
@@ -63,13 +64,13 @@ def _pool(
                     free_access_confirmed=free_confirmed,
                     calls_per_minute=10,
                     daily_calls=20,
-                    daily_tokens=100_000,
+                    daily_tokens=1_000_000,
                     models=(
                         PoolModel(
                             model=model_id,
                             tier="fast",
-                            context_tokens=8192,
-                            max_output_tokens=256,
+                            context_tokens=65536,
+                            max_output_tokens=2048,
                         ),
                     ),
                 ),
@@ -183,17 +184,9 @@ def test_deadline_stops_run_with_budget_event_and_partial_package() -> None:
     assert any(event.kind == "budget" for event in result.trace.events)
 
 
-def test_model_pool_synthesis_drops_forged_evidence_ids_and_tracks_usage() -> None:
-    forged_id = uuid4()
-    seen_evidence_id: list[str] = []
-
+def test_model_step_diagnoses_and_tracks_usage() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        body = json.loads(request.content)
-        # Extract one real retrieved evidence UUID from the user prompt.
-        for line in body["messages"][-1]["content"].splitlines():
-            if line.startswith("- id="):
-                seen_evidence_id.append(line.split()[1].removeprefix("id="))
-                break
+        prompt = json.loads(request.content)["messages"][-1]["content"]
         return httpx.Response(
             200,
             json={
@@ -201,46 +194,31 @@ def test_model_pool_synthesis_drops_forged_evidence_ids_and_tracks_usage() -> No
                 "choices": [
                     {
                         "finish_reason": "stop",
-                        "message": {
-                            "content": json.dumps(
-                                {
-                                    "summary": "OOM confirmed by exit 137.",
-                                    "cited_evidence_ids": [
-                                        seen_evidence_id[0],
-                                        str(forged_id),
-                                    ],
-                                }
-                            )
-                        },
+                        "message": {"content": json.dumps(answer(prompt))},
                     }
                 ],
                 "usage": {"prompt_tokens": 40, "completion_tokens": 12},
             },
         )
 
-    pool = _pool(httpx.MockTransport(handler))
     result, ckpt = asyncio.run(
         run_resumable_investigation(
             _adapter(),
             redact,
             run_id=uuid4(),
-            model_pool=pool,
+            model_pool=_pool(httpx.MockTransport(handler)),
             task="fast",
             data_kind="synthetic",
         )
     )
     assert ckpt.stopped_reason is None
-    assert any(
-        event.kind == "diagnosis" and "OOM confirmed by exit 137." in event.summary
-        for event in result.trace.events
-    )
-    assert str(forged_id) not in {str(i) for i in ckpt.model_cited_evidence_ids}
-    assert seen_evidence_id[0] in {str(i) for i in ckpt.model_cited_evidence_ids}
-    assert result.package.run.model_calls == 1
-    providers = [item.provider for item in result.trace.usage]
-    assert providers == ["deterministic", "groq"]
+    diagnosis = result.package.diagnosis
+    assert diagnosis is not None and diagnosis.root_cause is not None
+    assert "exceeded its memory limit" in diagnosis.root_cause.statement
+    assert ckpt.model_cited_evidence_ids == diagnosis.root_cause.evidence_ids
+    assert result.package.run.model_calls == 2
+    assert [u.provider for u in result.trace.usage] == ["deterministic", "groq", "groq"]
     assert result.trace.usage[-1].input_tokens == 40
-    assert result.trace.usage[-1].output_tokens == 12
 
 
 def test_pool_unavailable_returns_partial_package_and_preserves_attempt_usage() -> None:

@@ -1,0 +1,106 @@
+{
+  "author_model": "gemini-3.6-flash",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-sql-transformation-2",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "dbt/models/marts/fct_shipment_billing.sql",
+        "observed_at": "2026-12-20T08:35:12Z",
+        "summary": "DataQualityAlert: Unusually high NULL rate (98.4%) detected for column 'dispatch_id' and 'total_billed_amount' in dataset analytics_billing.fct_shipment_billing."
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "alert",
+        "component": "dbt/models/marts/fct_shipment_billing.sql",
+        "observed_at": "2026-12-20T08:35:00Z",
+        "content": "Alert Rule ID: dq_fct_shipment_billing_null_check\nSeverity: HIGH\nTarget: analytics_billing.fct_shipment_billing\nMetric: count(dispatch_id IS NULL) / count(*)\nObserved: 0.984\nThreshold: > 0.05\nDetails: 48,102 out of 48,880 rows produced NULL values for dispatch_id and total_billed_amount in the latest execution window."
+      },
+      {
+        "source_id": "r2",
+        "source": "change",
+        "component": "dbt/models/marts/fct_shipment_billing.sql",
+        "observed_at": "2026-12-20T08:12:00Z",
+        "content": "Git Commit: 9b1e4a7c\nRepo: analytics-dw-models\nAuthor: dev-billing-team\nMessage: 'PR #882: Refactor fct_shipment_billing.sql to add multi-currency window aggregations'\nFiles Modified: dbt/models/marts/fct_shipment_billing.sql"
+      },
+      {
+        "source_id": "r3",
+        "source": "code",
+        "component": "dbt/models/marts/fct_shipment_billing.sql",
+        "observed_at": "2026-12-20T08:12:00Z",
+        "content": "--- dbt/models/marts/fct_shipment_billing.sql (PR #882)\n+++ dbt/models/marts/fct_shipment_billing.sql\n@@ -14,5 +14,8 @@\n-    b.dispatch_id,\n-    b.base_charge_usd\n+    b.dispatch_id,\n+    b.base_charge_usd,\n+    SUM(b.base_charge_usd) OVER (\n+        PARTITION BY b.dispatch_id, b.currency_code\n+    ) AS total_billed_amount\n FROM {{ ref('stg_dispatch_events') }} d\n LEFT JOIN {{ ref('stg_billing_line_items') }} b\n-  ON d.dispatch_id = b.dispatch_id\n+  ON d.dispatch_id = b.dispatch_id"
+      },
+      {
+        "source_id": "r4",
+        "source": "log",
+        "component": "Airflow",
+        "observed_at": "2026-12-20T08:31:05Z",
+        "content": "[2026-12-20T08:31:05.124Z] {pod_launcher.py:156} INFO - Running command: dbt run --select fct_shipment_billing\n[2026-12-20T08:31:18.441Z] {pod_launcher.py:180} INFO - 1 of 1 START model analytics_billing.fct_shipment_billing ... [RUN]\n[2026-12-20T08:31:24.890Z] {pod_launcher.py:210} INFO - 1 of 1 OK created sql table model analytics_billing.fct_shipment_billing ... [CREATE TABLE (48.8k rows affected in 6.45s)]"
+      },
+      {
+        "source_id": "r5",
+        "source": "log",
+        "component": "Dataflow",
+        "observed_at": "2026-12-20T07:35:10Z",
+        "content": "Job ID: 2026-12-20_00_35_10-184920491823901\nPipeline: pubsub-to-bq-dispatches\nLog Payload Sample:\n{\n  \"event_id\": \"evt_991824\",\n  \"event_timestamp\": \"2026-12-20T07:34:58Z\",\n  \"raw_json\": \"{\\\"dispatch_id\\\": \\\"DSP-8849201\\\", \\\"carrier_code\\\": \\\"CR-94\\\", \\\"status\\\": \\\"DISPATCHED\\\"}\"\n}"
+      },
+      {
+        "source_id": "r6",
+        "source": "code",
+        "component": "dbt/models/staging/stg_dispatch_events.sql",
+        "observed_at": "2026-12-20T08:25:00Z",
+        "content": "-- dbt/models/staging/stg_dispatch_events.sql\nWITH raw_source AS (\n    SELECT * FROM {{ source('raw_ingestion', 'pubsub_dispatch_events') }}\n)\nSELECT\n    event_id,\n    event_timestamp,\n    SAFE_CAST(JSON_EXTRACT_SCALAR(raw_json, '$.dispatch_id') AS INT64) AS dispatch_id,\n    JSON_EXTRACT_SCALAR(raw_json, '$.carrier_code') AS carrier_code,\n    JSON_EXTRACT_SCALAR(raw_json, '$.status') AS dispatch_status\nFROM raw_source\nWHERE event_timestamp >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 24 HOUR)"
+      },
+      {
+        "source_id": "r7",
+        "source": "change",
+        "component": "GKE",
+        "observed_at": "2026-12-20T08:05:00Z",
+        "content": "Deployment Update: cluster=prod-us-central1, namespace=routing\nDeployment Name: carrier-assignment-service\nImage updated: gcr.io/logistics-platform/carrier-assignment:v2.14.0 -> gcr.io/logistics-platform/carrier-assignment:v2.14.1\nStatus: 6/6 pods ready. Zero restart count."
+      },
+      {
+        "source_id": "r8",
+        "source": "execution",
+        "component": "Airflow",
+        "observed_at": "2026-12-20T08:26:12Z",
+        "content": "DAG: dw_hourly_staging_ingest\nExecution ID: manual__2026-12-20T08:25:00+00:00\nTask: run_dbt_staging_models\nStatus: SUCCESS\nDuration: 62.4s\nModels compiled and executed: stg_dispatch_events, stg_billing_line_items, stg_carrier_nodes."
+      },
+      {
+        "source_id": "r9",
+        "source": "metric",
+        "component": "BigQuery",
+        "observed_at": "2026-12-20T08:30:00Z",
+        "content": "Metric Name: query_execution_slots_total\nDataset: analytics_billing\nValues:\n  08:00:00Z - 42 slots\n  08:15:00Z - 58 slots\n  08:30:00Z - 61 slots\nStatus: NORMAL (Well below quota limit of 2000 slots)"
+      },
+      {
+        "source_id": "r10",
+        "source": "metric",
+        "component": "Kafka",
+        "observed_at": "2026-12-20T08:30:00Z",
+        "content": "Topic: telemetry.vehicle-location-events\nGroup: location-ingest-cg\nLag: 14 messages\nStatus: HEALTHY"
+      },
+      {
+        "source_id": "r11",
+        "source": "log",
+        "component": "BigQuery",
+        "observed_at": "2026-12-20T08:26:30Z",
+        "content": "Query Execution Summary (Job ID: bqjob_r771a098_19382109):\nTable destination: analytics_staging.stg_dispatch_events\nTotal rows written: 48,880\nMetadata summary: column 'dispatch_id' non-null count: 0 / 48880 (100% NULL)."
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "dbt/models/staging/stg_dispatch_events.sql",
+    "acceptable_components": [
+      "dbt/models/staging/stg_dispatch_events.sql",
+      "stg_dispatch_events"
+    ],
+    "root_cause": "The staging model stg_dispatch_events.sql uses SAFE_CAST(... AS INT64) on dispatch_id, which evaluated to NULL for all rows after the upstream payload format was changed to string values prefixed with 'DSP-'.",
+    "failure_class": "sql_transformation",
+    "is_incident": true
+  }
+}

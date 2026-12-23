@@ -43,6 +43,9 @@ class Signature:
     pattern: re.Pattern[str]
     context: re.Pattern[str] | None = None
     corroborating: bool = False
+    # A weak signature often describes a symptom of another class. It is used only
+    # when no specific signature of any class matched.
+    weak: bool = False
 
     def matches(self, item: Evidence) -> bool:
         if item.source not in self.kinds:
@@ -83,6 +86,8 @@ class Playbook:
     validation: tuple[str, ...]
     rollback: tuple[str, ...]
     evidence_queries: tuple[SupportQuery, ...] = ()
+    # What belongs to this class, and what does not. Used to brief a reasoning model.
+    guidance: str = ""
 
 
 def _query(source: SourceKind, phrase: str) -> SupportQuery:
@@ -105,6 +110,7 @@ def _sig(
     context: str | None = None,
     corroborating: bool = False,
     case_sensitive: bool = False,
+    weak: bool = False,
 ) -> Signature:
     flags = 0 if case_sensitive else re.IGNORECASE
     return Signature(
@@ -112,6 +118,7 @@ def _sig(
         re.compile(pattern, flags),
         re.compile(context, re.IGNORECASE) if context else None,
         corroborating,
+        weak,
     )
 
 
@@ -126,9 +133,19 @@ _DATA = SourceKind.SOURCE_DATA
 PLAYBOOKS: tuple[Playbook, ...] = (
     Playbook(
         failure_class=FailureClass.PIPELINE,
+        guidance="orchestration, scheduling, dependency order, task resources, late or missing upstream files, stuck or skipped runs.",
         summary="A pipeline task failed or was killed",
         signatures=(
             _sig([_LOG, _EXEC], r"OOMKilled|exited 137|out of memory|status FAILED"),
+            _sig(
+                [_LOG, _EXEC],
+                r"sensor(?:Timeout| (?:has )?timed out)|worker (?:lost|died)|heartbeat (?:lost|timed? ?out)|zombie|deadlock detected|missed (?:its )?schedule",
+            ),
+            _sig(
+                [_LOG, _EXEC],
+                r"upstream_failed|\btask (?:failed|timed out)|[\"'\s:=]state[\"'\s:=]+failed|dag ?run (?:failed|timed out)",
+                weak=True,
+            ),
         ),
         evidence_queries=_queries(
             [_LOG, _EXEC],
@@ -144,11 +161,16 @@ PLAYBOOKS: tuple[Playbook, ...] = (
     ),
     Playbook(
         failure_class=FailureClass.SCHEMA,
+        guidance="a producer changed, renamed, removed or retyped a field, table or message contract that a consumer relies on.",
         summary="A response or table schema changed incompatibly",
         signatures=(
             _sig(
                 [_CHANGE, _LOG],
                 r"removed field|KeyError|schema (?:mismatch|violation|incompatible)|contract (?:violation|failed|broken)",
+            ),
+            _sig(
+                [_CHANGE, _LOG],
+                r"has changed type|type mismatch|schema (?:does not match|drift)|does not match (?:table|schema)|unrecognized name|no such (?:field|column)|(?:column|field)\b[^\n]{0,60}\b(?:not found|does not exist|renamed|was removed)|(?:renamed?|dropped?|removed?) (?:the )?(?:column|field)",
             ),
         ),
         evidence_queries=_queries(
@@ -172,6 +194,7 @@ PLAYBOOKS: tuple[Playbook, ...] = (
     ),
     Playbook(
         failure_class=FailureClass.SQL,
+        guidance="query or model logic is wrong: joins, filters, aggregation, deduplication, incremental or partition logic. The code runs but returns wrong rows, or the SQL itself errors.",
         summary="A transformation filter or join changed",
         # A clause alone is ordinary SQL. A change marker in the same record is required.
         signatures=(
@@ -180,6 +203,15 @@ PLAYBOOKS: tuple[Playbook, ...] = (
                 r"\b(?:WHERE|JOIN|GROUP BY|HAVING)\b",
                 context=r"\b(?:was|previously|formerly|changed from)\b",
                 case_sensitive=True,
+            ),
+            _sig(
+                [_CHANGE],
+                r"\b(?:join|where|filter|group by|having|dedup(?:e|lication)?|partition by)\b",
+                context=r"\b(?:was|previously|dropped|removed|replaced?|refactor(?:ed)?|changed?|instead of)\b",
+            ),
+            _sig(
+                [_LOG],
+                r"syntax error[^\n]{0,40}\bat\b|division by zero|ambiguous column|aggregate function|must match at most one source row",
             ),
         ),
         evidence_queries=_queries([_CODE], ("WHERE", "JOIN", "GROUP BY", "HAVING")),
@@ -191,11 +223,21 @@ PLAYBOOKS: tuple[Playbook, ...] = (
     ),
     Playbook(
         failure_class=FailureClass.GCP,
+        guidance="a managed Google Cloud service is degraded, out of quota or slots, or its own settings are wrong (BigQuery, Pub/Sub, Dataflow, Composer, GCS).",
         summary="A managed cloud service is unavailable",
         signatures=(
             _sig(
                 [_LOG],
                 r"ServiceUnavailable|googleapis[^\n]{0,80}\b(?:503|unavailable)\b",
+            ),
+            _sig(
+                [_LOG],
+                r"quota exceeded|resourcesExceeded|RESOURCE_EXHAUSTED|backendError|slots? (?:are )?exhausted|exceeded quota",
+            ),
+            _sig(
+                [_CONFIG, _CHANGE],
+                r"slot_capacity|max_slots|reservation",
+                corroborating=True,
             ),
             _sig(
                 [_METRIC],
@@ -214,9 +256,18 @@ PLAYBOOKS: tuple[Playbook, ...] = (
     ),
     Playbook(
         failure_class=FailureClass.IDENTITY,
+        guidance="credentials, IAM roles, certificates, secrets, DNS, firewall or network reachability stop one component from reaching another.",
         summary="A credential is expired or denied",
         signatures=(
             _sig([_LOG], r"invalid_grant|PERMISSION_DENIED|token expired"),
+            _sig(
+                [_LOG],
+                r"\b(?:401 Unauthorized|403 Forbidden)\b|access denied|does not have [^\n]{0,80}\b(?:access|permission)|permission denied|certificate has expired|x509:|authentication failed|invalid credentials",
+            ),
+            _sig(
+                [_CHANGE, _CONFIG],
+                r"(?:removed?|revoked?|deleted?)[^\n]{0,80}\b(?:roles?/|iam|binding|permission|grant)",
+            ),
             _sig([_CONFIG], r"key_expires", corroborating=True),
         ),
         evidence_queries=(
@@ -231,9 +282,18 @@ PLAYBOOKS: tuple[Playbook, ...] = (
     ),
     Playbook(
         failure_class=FailureClass.INFRASTRUCTURE,
+        guidance="compute, cluster, container, scaling, storage or deployment configuration changed or ran out (GKE, Kafka, Terraform, Helm), outside managed-service quotas.",
         summary="A timeout in gateway configuration is too strict",
         signatures=(
             _sig([_LOG], r"timed out after"),
+            _sig(
+                [_LOG],
+                r"cpu throttl|\bevicted\b|CrashLoopBackOff|no space left on device|disk pressure|FailedScheduling|insufficient (?:cpu|memory)|liveness probe failed",
+            ),
+            _sig(
+                [_CHANGE],
+                r"\b(?:replicas?|resources\.|limits?|requests?|machine_type|node_pool|firewall|subnet)\b[^\n]{0,60}(?:->|=>|\bfrom\b[^\n]{0,30}\bto\b)",
+            ),
             _sig([_CONFIG], r"timeout_seconds=\d", corroborating=True),
         ),
         evidence_queries=(
@@ -248,9 +308,14 @@ PLAYBOOKS: tuple[Playbook, ...] = (
     ),
     Playbook(
         failure_class=FailureClass.API,
+        guidance="an external or internal API, or a library dependency, fails, throttles, times out or changes version.",
         summary="An upstream API is rate limiting requests",
         signatures=(
             _sig([_LOG], r"\b429\b|Too Many Requests"),
+            _sig(
+                [_LOG],
+                r"circuit breaker[^\n]{0,20}\bopen|https?://[^\n]{0,120}\b50[0234]\b|\b50[0234]\b[^\n]{0,40}https?://|max retries exceeded|rate limit(?:ed| exceeded)|ModuleNotFoundError|ImportError",
+            ),
             _sig(
                 [_METRIC],
                 r"http_429(?:_ratio|_count)?[\"\s:=]+(?:count\s+)?(?:[1-9]\d*|0\.\d*[1-9])",
@@ -268,8 +333,15 @@ PLAYBOOKS: tuple[Playbook, ...] = (
     ),
     Playbook(
         failure_class=FailureClass.DATA_QUALITY,
+        guidance="the source delivered bad data: duplicates, nulls, wrong units, late, partial, malformed or out-of-range values. The code and schema did not change.",
         summary="Source data is missing required values",
-        signatures=(_sig([_DATA], r"\bnull\b|missing values"),),
+        signatures=(
+            _sig([_DATA], r"\bnull\b|missing values"),
+            _sig(
+                [_DATA, _LOG],
+                r"\bduplicates?\b[^\n]{0,40}\b(?:rows?|records?|keys?|numbers?|ids?|files?)|delivered twice|out of range|malformed (?:row|record|csv|json)|empty file|unexpected value|failed expectation",
+            ),
+        ),
         evidence_queries=_queries([_DATA], ("null", "missing values")),
         action="data",
         change="Restore the required field in the {component} export or quarantine affected rows",
@@ -279,8 +351,15 @@ PLAYBOOKS: tuple[Playbook, ...] = (
     ),
     Playbook(
         failure_class=FailureClass.APPLICATION,
+        guidance="a bug in service or framework code: exceptions, wrong logic, time zones, concurrency, memory leaks, or a framework upgrade that changed behaviour.",
         summary="Application code throws errors after a change",
-        signatures=(_sig([_LOG], r"TypeError|ReferenceError|NullPointer|cannot read"),),
+        signatures=(
+            _sig([_LOG], r"TypeError|ReferenceError|NullPointer|cannot read"),
+            _sig(
+                [_LOG],
+                r"\b(?:Value|Attribute|Index|Assertion|Runtime)Error\b|panic:|unhandled exception|IllegalStateException|ConcurrentModification",
+            ),
+        ),
         evidence_queries=_queries(
             [_LOG], ("TypeError", "ReferenceError", "NullPointer", "cannot read")
         ),
@@ -293,7 +372,8 @@ PLAYBOOKS: tuple[Playbook, ...] = (
 )
 
 RECOVERY = re.compile(
-    r"back to|reclaimed|maintenance window|within threshold|below threshold",
+    r"back to|reclaimed|maintenance window|within threshold|below threshold"
+    r"|auto-?resolved|(?:reduced|lower|no) (?:volume|traffic|data) (?:is )?expected|planned (?:backfill|pause|downtime)",
     re.IGNORECASE,
 )
 # A recovery phrase preceded by one of these (e.g. "not back to baseline") is not recovery.
@@ -341,12 +421,16 @@ def _associated(item: Evidence, primary: Evidence) -> bool:
     )
 
 
-def matches(playbook: Playbook, items: Sequence[Evidence]) -> tuple[Evidence, ...]:
+def matches(
+    playbook: Playbook, items: Sequence[Evidence], *, weak: bool = False
+) -> tuple[Evidence, ...]:
     primary = {
         item.id
         for item in items
         if any(
-            sig.matches(item) for sig in playbook.signatures if not sig.corroborating
+            sig.matches(item)
+            for sig in playbook.signatures
+            if not sig.corroborating and (weak or not sig.weak)
         )
     }
     if not primary:

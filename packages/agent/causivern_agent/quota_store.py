@@ -490,6 +490,15 @@ class DurableAccountQuota(AccountQuota):
             and snap.recent_calls_count < self.calls_per_minute
         )
 
+    def minute_full(self) -> bool:
+        snap = self.snapshot()
+        return (
+            not snap.disabled
+            and snap.recent_calls_count >= self.calls_per_minute
+            and snap.daily_calls < self.max_daily_calls
+            and snap.daily_tokens < self.max_daily_tokens
+        )
+
     def reserve(self, tokens: int) -> None:
         self.store.reserve(
             self.scope_key,

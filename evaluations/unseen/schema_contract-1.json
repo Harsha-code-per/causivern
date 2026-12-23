@@ -1,0 +1,106 @@
+{
+  "author_model": "gemini-3.6-flash",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-schema-contract-1",
+    "created_at": "2026-12-20T08:20:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:16:02Z",
+        "summary": "DAG task failure: dag_billing_daily_summary.dbt_test_fct_shipment_billing"
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "alert",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:16:00Z",
+        "content": "{\"dag_id\": \"dag_billing_daily_summary\", \"task_id\": \"dbt_test_fct_shipment_billing\", \"execution_date\": \"2026-12-20T08:00:00Z\", \"state\": \"failed\", \"log_url\": \"http://airflow.internal.logistics.local/log?dag_id=dag_billing_daily_summary&task_id=dbt_test_fct_shipment_billing&execution_date=2026-12-20T08:00:00Z\"}"
+      },
+      {
+        "source_id": "r2",
+        "source": "log",
+        "component": "dbt",
+        "observed_at": "2026-12-20T08:15:45Z",
+        "content": "15:45:42 Running 1 test on model fct_shipment_billing...\n15:45:44 FAILURE test not_null_fct_shipment_billing_package_weight_kg [FAIL 4821 in 1.82s]\n15:45:44 Compiled SQL for failing test:\nSELECT count(*) as failures FROM `prod_analytics`.`fct_shipment_billing` WHERE package_weight_kg IS NULL;"
+      },
+      {
+        "source_id": "r3",
+        "source": "code",
+        "component": "dbt",
+        "observed_at": "2026-12-20T08:15:00Z",
+        "content": "-- models/staging/stg_warehouse_events.sql\nWITH raw AS (\n  SELECT payload_json, ingested_at FROM {{ source('raw_events', 'warehouse_telemetry') }}\n)\nSELECT\n  JSON_VALUE(payload_json, '$.event_id') AS event_id,\n  JSON_VALUE(payload_json, '$.package_id') AS package_id,\n  SAFE_CAST(JSON_VALUE(payload_json, '$.package_weight') AS FLOAT64) AS package_weight_kg,\n  ingested_at\nFROM raw"
+      },
+      {
+        "source_id": "r4",
+        "source": "change",
+        "component": "warehouse-fulfillment-service",
+        "observed_at": "2026-12-20T06:45:10Z",
+        "content": "commit 8f3a19b4c0211d7e8b912a\nAuthor: dev-team-alpha <dev-alpha@fictional-logistics.internal>\nDate: Sun Dec 20 06:42:15 2026\n\n    feat(events): update package weight schema to include measurement unit\n\n--- a/src/events/schemas/package_dispatched.py\n+++ b/src/events/schemas/package_dispatched.py\n@@ -12,3 +12,4 @@ class PackageDispatchedEvent:\n-    package_weight: float\n+    package_weight: dict  # {\"val\": float, \"unit\": str}"
+      },
+      {
+        "source_id": "r5",
+        "source": "source_data",
+        "component": "pubsub",
+        "observed_at": "2026-12-20T07:12:04Z",
+        "content": "{\"subscription\": \"projects/logistics-data-prod/subscriptions/raw-warehouse-telemetry-sub\", \"message_id\": \"981273918231\", \"publish_time\": \"2026-12-20T07:12:03.112Z\", \"data\": {\"event_id\": \"evt_883109\", \"package_id\": \"PKG-90412\", \"package_weight\": {\"val\": 18.45, \"unit\": \"kg\"}, \"timestamp\": 1797750723}}"
+      },
+      {
+        "source_id": "r6",
+        "source": "metric",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:00:00Z",
+        "content": "{\"metric\": \"table_null_ratio\", \"project\": \"logistics-data-prod\", \"dataset\": \"analytics_staging\", \"table\": \"stg_warehouse_events\", \"column\": \"package_weight_kg\", \"timestamps\": [\"06:00\", \"07:00\", \"08:00\"], \"values\": [0.0001, 0.4215, 1.0000]}"
+      },
+      {
+        "source_id": "r7",
+        "source": "change",
+        "component": "dbt",
+        "observed_at": "2026-12-19T14:00:00Z",
+        "content": "packages.yml diff:\n- package: dbt-labs/dbt_utils\n  version: 1.1.1\n+ package: dbt-labs/dbt_utils\n  version: 1.3.0"
+      },
+      {
+        "source_id": "r8",
+        "source": "log",
+        "component": "airflow",
+        "observed_at": "2026-12-20T07:45:12Z",
+        "content": "[2026-12-20 07:45:12,301] {taskinstance.py:1150} INFO - Starting attempt 2 of 3 for task sync_customer_crm in dag dag_crm_ingest\n[2026-12-20 07:45:18,912] {taskinstance.py:1280} INFO - TaskInstance mark_success: dag_id=dag_crm_ingest, task_id=sync_customer_crm"
+      },
+      {
+        "source_id": "r9",
+        "source": "metric",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:00:00Z",
+        "content": "{\"metric\": \"slots_allocated_avg\", \"project\": \"logistics-data-prod\", \"reservation\": \"prod-analytics-reservation\", \"timestamps\": [\"06:00\", \"07:00\", \"08:00\"], \"values\": [42.1, 48.5, 45.2], \"limit\": 500}"
+      },
+      {
+        "source_id": "r10",
+        "source": "log",
+        "component": "dataflow",
+        "observed_at": "2026-12-20T07:05:33Z",
+        "content": "2026-12-20T07:05:33.412Z INFO [org.apache.beam.runners.dataflow.util.MonitoringUtil] Autoscaling: Resizing worker pool from 4 to 2 workers based on throughput trends."
+      },
+      {
+        "source_id": "r11",
+        "source": "past_incident",
+        "component": "pubsub",
+        "observed_at": "2026-10-14T11:20:00Z",
+        "content": "{\"incident_id\": \"INC-4091\", \"title\": \"PubSub quota rate limit exceeded on warehouse-telemetry topic\", \"root_cause\": \"Publisher client burst without backoff\", \"resolution\": \"Increased publisher quota to 50MB/s\"}"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "warehouse-fulfillment-service",
+    "acceptable_components": [
+      "warehouse-fulfillment-service",
+      "pubsub"
+    ],
+    "root_cause": "The warehouse-fulfillment-service deployed a schema change updating the package_weight field from a numeric scalar to a nested JSON object containing value and unit, causing downstream BigQuery dbt JSON extraction to evaluate to NULL.",
+    "failure_class": "schema_contract",
+    "is_incident": true
+  }
+}

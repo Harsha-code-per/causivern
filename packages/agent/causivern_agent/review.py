@@ -112,6 +112,8 @@ class ReviewStore:
                     )
                 return replay
 
+            if record.state == "investigating":
+                raise ReviewError(409, "the investigation is still running")
             if record.state != "awaiting_review":
                 raise ReviewError(409, "run is already final")
             run = record.result.package.run

@@ -1,0 +1,107 @@
+{
+  "author_model": "gemini-3.6-flash",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-gcp-service-1",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:45:12Z",
+        "summary": "Airflow DAG dag_hourly_shipment_metrics task dbt_aggregate_shipments failed after 3 retries"
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "alert",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:45:12Z",
+        "content": "{\"alert_name\": \"AirflowTaskFailed\", \"dag_id\": \"dag_hourly_shipment_metrics\", \"task_id\": \"dbt_aggregate_shipments\", \"execution_date\": \"2026-12-20T08:00:00Z\", \"state\": \"failed\", \"try_number\": 3, \"severity\": \"critical\"}"
+      },
+      {
+        "source_id": "r2",
+        "source": "execution",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:45:08Z",
+        "content": "[2026-12-20 08:45:08,114] {taskinstance.py:1150} ERROR - Task failed with exception:\nTraceback (most recent call last):\n  File \"/usr/local/lib/python3.10/site-packages/airflow/operators/bash.py\", line 180, in execute\n    raise AirflowException(f\"Bash command failed. Exit code {returncode}\")\nairflow.exceptions.AirflowException: Bash command failed. Exit code 1"
+      },
+      {
+        "source_id": "r3",
+        "source": "log",
+        "component": "dbt",
+        "observed_at": "2026-12-20T08:45:05Z",
+        "content": "08:45:05.802 [error] [Thread-1]: Database Error in model stg_shipment_events (models/staging/stg_shipment_events.sql)\n  403 Access Denied: BigQuery BigQuery: Permission 'cloudkms.cryptoKeyVersions.useToDecrypt' denied on resource 'projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key' (or it may not exist).\n  Caller: service-948271049281@gcp-sa-bigquery.iam.gserviceaccount.com\n  compiled Code at target/compiled/shipment_analytics/models/staging/stg_shipment_events.sql"
+      },
+      {
+        "source_id": "r4",
+        "source": "change",
+        "component": "terraform",
+        "observed_at": "2026-12-20T08:28:44Z",
+        "content": "Terraform Cloud Run ID: run-9fK3mN7qP0xL2\nWorkspace: infra-security-prod\nApplied by: deployment-bot\nDiff summary:\n~ resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\" {\n      id          = \"projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key/roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n      role        = \"roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n    ~ members     = [\n        - \"serviceAccount:service-948271049281@gcp-sa-bigquery.iam.gserviceaccount.com\",\n        + \"serviceAccount:dataflow-worker-sa@logistics-platform-prod.iam.gserviceaccount.com\",\n      ]\n  }"
+      },
+      {
+        "source_id": "r5",
+        "source": "metric",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:50:00Z",
+        "content": "metric: bigquery.googleapis.com/query/count\nfilter: dataset_id=\"shipment_analytics_prod\" AND status=\"FAILURE\"\ntimestamps: [\"08:20:00\", \"08:30:00\", \"08:40:00\", \"08:50:00\"]\nvalues: [0, 4, 38, 42]"
+      },
+      {
+        "source_id": "r6",
+        "source": "log",
+        "component": "gke",
+        "observed_at": "2026-12-20T08:15:30Z",
+        "content": "2026-12-20T08:15:30.912Z [info] kube-scheduler: Successfully assigned default/fleet-routing-api-7d4b8f6c5-x291b to gke-data-cluster-primary-pool-88a10c"
+      },
+      {
+        "source_id": "r7",
+        "source": "metric",
+        "component": "kafka",
+        "observed_at": "2026-12-20T08:45:00Z",
+        "content": "metric: kafka.server:type=BrokerTopicMetrics,name=BytesInPerSec\nbroker_id: 101\nmean_rate: 14.82 MB/s\nstatus: healthy"
+      },
+      {
+        "source_id": "r8",
+        "source": "execution",
+        "component": "dataflow",
+        "observed_at": "2026-12-20T08:40:11Z",
+        "content": "Dataflow Job ID: 2026-12-20_00_30_12-14829104859102\nName: telemetry-ingest-pipeline\nStatus: JOB_STATE_RUNNING\nCurrent vCPU Usage: 32 cores\nSystem Lag: 1.2s"
+      },
+      {
+        "source_id": "r9",
+        "source": "log",
+        "component": "pubsub",
+        "observed_at": "2026-12-20T08:42:00Z",
+        "content": "2026-12-20T08:42:00.003Z [INFO] pubsub.googleapis.com subscription projects/logistics-platform-prod/subscriptions/telemetry-raw-sub publish rate 4500 msg/sec, ack rate 4498 msg/sec"
+      },
+      {
+        "source_id": "r10",
+        "source": "past_incident",
+        "component": "airflow",
+        "observed_at": "2026-11-14T14:10:00Z",
+        "content": "Incident INC-3902: dbt_aggregate_shipments failed due to missing column 'carrier_code' after upstream schema change. Resolution: Updated dbt model schema definition."
+      },
+      {
+        "source_id": "r11",
+        "source": "configuration",
+        "component": "terraform",
+        "observed_at": "2026-12-20T08:28:00Z",
+        "content": "resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\" {\n  crypto_key_id = google_kms_crypto_key.bq_key.id\n  role          = \"roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n  members = [\n    \"serviceAccount:dataflow-worker-sa@logistics-platform-prod.iam.gserviceaccount.com\",\n  ]\n}"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "terraform",
+    "acceptable_components": [
+      "terraform",
+      "gcp.kms",
+      "gcp.iam"
+    ],
+    "root_cause": "Terraform IAM update removed the BigQuery service account from the KMS key encrypter/decrypter role for the analytics dataset encryption key.",
+    "failure_class": "gcp_service",
+    "is_incident": true
+  }
+}

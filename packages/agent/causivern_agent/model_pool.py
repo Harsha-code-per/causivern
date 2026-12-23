@@ -1,7 +1,12 @@
 """Explicitly approved free model pool with shared account quotas and failover."""
 
-from collections.abc import Callable, Sequence
+import asyncio
+import json
+import os
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from importlib.resources import files
+from pathlib import Path
 from threading import RLock
 from time import monotonic
 from time import time as wall_time
@@ -18,7 +23,13 @@ from .budget import (
     QuotaExceeded,
     RunBudget,
 )
-from .model_config import DEFAULT_ENDPOINTS, ModelProfile, Provider, validate_endpoint
+from .model_config import (
+    DEFAULT_ENDPOINTS,
+    DEFAULT_KEYS,
+    ModelProfile,
+    Provider,
+    validate_endpoint,
+)
 from .model_gateway import (
     Completion,
     GatewayError,
@@ -98,6 +109,8 @@ class PoolConfig(BaseModel):
     max_attempts: Annotated[int, Field(ge=1, le=8)] = 4
     rate_limit_cooldown_seconds: Annotated[int, Field(ge=1, le=3600)] = 60
     transient_cooldown_seconds: Annotated[int, Field(ge=1, le=3600)] = 15
+    # How long one request may wait for a rate-limited account instead of giving up.
+    max_wait_seconds: Annotated[int, Field(ge=0, le=120)] = 0
 
     @model_validator(mode="after")
     def unique_providers(self) -> Self:
@@ -106,6 +119,31 @@ class PoolConfig(BaseModel):
         if len({account.provider for account in self.accounts}) != len(self.accounts):
             raise ValueError("one account per provider is supported per pool")
         return self
+
+
+def pool_config_from_env(env: Mapping[str, str] = os.environ) -> PoolConfig | None:
+    """Build the free pool from provider keys already in the operator's environment.
+
+    `CAUSIVERN_FREE_MODELS=1` is the operator's statement that these accounts are free
+    and may receive redacted incident data. Without it no external call is possible.
+    """
+    if env.get("CAUSIVERN_FREE_MODELS") != "1":
+        return None
+    path = env.get("CAUSIVERN_MODEL_POOL_FILE")
+    raw = json.loads(
+        Path(path).read_text(encoding="utf-8")
+        if path
+        else files("causivern_agent").joinpath("default_pool.json").read_text("utf-8")
+    )
+    raw["accounts"] = [
+        account
+        | {"free_access_confirmed": True, "external_redacted_data_approved": True}
+        for account in raw["accounts"]
+        if env.get(
+            account.get("key_env") or DEFAULT_KEYS[Provider(account["provider"])]
+        )
+    ]
+    return PoolConfig.model_validate(raw) if raw["accounts"] else None
 
 
 @dataclass
@@ -259,6 +297,46 @@ class ModelPool:
             ),
         )
 
+    def _cooldown_wait(
+        self,
+        data_kind: Literal["synthetic", "redacted"],
+        waited: float,
+        budget: RunBudget,
+    ) -> float:
+        """Seconds until a cooling account can be tried again, or 0 to give up."""
+        now = monotonic()
+        waits = [
+            until - now
+            for route in self.routes
+            if route.model.enabled
+            and not route.disabled
+            and not self.accounts[route.gateway.profile.provider].disabled
+            and route.gateway.profile.free_access_confirmed
+            and (
+                data_kind == "synthetic"
+                or route.gateway.profile.external_redacted_data_approved
+            )
+            and (
+                until := max(
+                    route.cooldown_until,
+                    self.accounts[route.gateway.profile.provider].cooldown_until,
+                    # A full per-minute window frees up gradually, so check again soon.
+                    now + 2
+                    if self.accounts[route.gateway.profile.provider].quota.minute_full()
+                    else 0,
+                )
+            )
+            > now
+        ]
+        wait = min(waits, default=0.0) + 0.05
+        if (
+            not waits
+            or waited + wait > self.config.max_wait_seconds
+            or wait >= budget.remaining_seconds
+        ):
+            return 0.0
+        return wait
+
     async def complete[T: BaseModel](
         self,
         messages: Sequence[Message],
@@ -274,14 +352,27 @@ class ModelPool:
             raise GatewayError("invalid model routing task or data classification")
         attempted: set[int] = set()
         initial_calls = budget.calls
+        waited = 0.0
         while budget.calls - initial_calls < self.config.max_attempts:
             budget.check(0)
             with self._selection_lock:
                 if self.retired:
                     break
                 available = self._available(task, data_kind, attempted)
-                if not available:
+                wait = (
+                    0.0 if available else self._cooldown_wait(data_kind, waited, budget)
+                )
+                if not available and not wait:
                     break
+            if wait:
+                waited += wait
+                await asyncio.sleep(wait)
+                attempted.clear()
+                continue
+            with self._selection_lock:
+                available = self._available(task, data_kind, attempted)
+                if not available:
+                    continue
                 route = available[0]
                 attempted.add(route.order)
                 account = self.accounts[route.gateway.profile.provider]
@@ -348,6 +439,9 @@ class ModelPool:
                     )
             except GatewayError as exc:
                 route.last_error = str(exc)
+                if str(exc) == "provider_http_413":
+                    # Too large for this route's own limit. A larger route may fit it.
+                    continue
                 if str(exc) in (
                     "provider_http_401",
                     "provider_http_402",
