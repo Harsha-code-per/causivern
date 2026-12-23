@@ -116,7 +116,7 @@ export function reviewEligibility(
       canReject: false,
       canRequestMore: false,
       reason:
-        "Offline synthetic fixture mode is read-only. Configure CAUSIVERN_API_URL and CAUSIVERN_API_TOKEN on the server to submit real decisions.",
+        "This is sample data, so review is read-only. Decisions are recorded in the reviewer workspace when it is connected to the live API.",
     };
   }
   if (state !== "awaiting_review") {
@@ -266,4 +266,20 @@ export function failureClassLabel(value: string): string {
   return value
     .replaceAll("_", " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+/** How many times each evidence record is cited anywhere in the package. */
+export function citationCounts(pkg: ApprovalPackage): Map<string, number> {
+  const lists: (readonly string[] | undefined)[] = [
+    ...allClaims(pkg).map((claim) => claim.evidence_ids),
+    ...(pkg.diagnosis?.causal_chain ?? []).map((link) => link.evidence_ids),
+    ...(pkg.hypotheses ?? []).flatMap((hyp) => [hyp.supporting_evidence_ids, hyp.refuting_evidence_ids]),
+    ...(pkg.timeline ?? []).map((event) => event.evidence_ids),
+    ...(pkg.dependencies ?? []).map((edge) => edge.evidence_ids),
+    pkg.blast_radius?.evidence_ids,
+    ...(pkg.recommendations ?? []).map((rec) => rec.evidence_ids),
+  ];
+  const counts = new Map<string, number>();
+  for (const id of lists.flatMap((list) => list ?? [])) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return counts;
 }

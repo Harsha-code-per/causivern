@@ -68,15 +68,15 @@ function renderLoading(relativePath: string): string {
 }
 
 test("reviews loading state announces itself with the active route and no completion claim", () => {
-  const html = renderLoading("app/loading.tsx");
+  const html = renderLoading("app/workspace/loading.tsx");
   assert.match(html, /role="status"/);
   assert.match(html, /aria-live="polite"/);
-  assert.match(html, /<h1>Loading incident workspace<\/h1>/);
+  assert.match(html, /<h1 class="page-title">Loading incident workspace<\/h1>/);
   assert.match(html, /Retrieving the latest review packages and evidence\./);
   assert.match(html, /href="#main" class="skip-link"/);
   assert.match(html, /<nav aria-label="Workspace navigation"/);
   assert.match(html, /<main id="main"/);
-  assert.match(html, /href="\/" class="nav-link" aria-current="page">Reviews/);
+  assert.match(html, /href="\/workspace" class="nav-link" aria-current="page">Incidents/);
   assert.match(html, /href="\/settings" class="nav-link">Providers/);
   assert.doesNotMatch(html, /provider settings|quota configuration/i);
   assert.doesNotMatch(html, /\b(applied|approved|rejected)\b/i);
@@ -84,15 +84,15 @@ test("reviews loading state announces itself with the active route and no comple
 
 test("providers loading state names only provider settings and marks its route", () => {
   const html = renderLoading("app/settings/loading.tsx");
-  assert.match(html, /<h1>Loading provider settings<\/h1>/);
+  assert.match(html, /<h1 class="page-title">Loading provider settings<\/h1>/);
   assert.match(html, /Retrieving provider status and quota configuration\./);
   assert.match(html, /href="\/settings" class="nav-link" aria-current="page">Providers/);
-  assert.match(html, /href="\/" class="nav-link">Reviews/);
+  assert.match(html, /href="\/workspace" class="nav-link">Incidents/);
   assert.doesNotMatch(html, /incident workspace|review packages/i);
 });
 
 test("loading skeleton is hidden from assistive tech and honours reduced motion", () => {
-  const html = renderLoading("app/loading.tsx");
+  const html = renderLoading("app/workspace/loading.tsx");
   assert.match(html, /class="loading-skeleton" aria-hidden="true"/);
   assert.match(styles, /\.loading-bar\s*\{[^}]*animation:\s*loading-pulse/);
   const reducedMotion = styles.match(

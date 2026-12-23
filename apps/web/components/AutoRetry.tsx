@@ -1,0 +1,32 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+// The hosted API sleeps when idle and answers 502 for about 25 seconds while it wakes.
+// Reload the server data a few times before asking the reviewer to act.
+const DELAY_MS = 6000;
+const MAX_ATTEMPTS = 8;
+
+export function AutoRetry() {
+  const router = useRouter();
+  const [attempt, setAttempt] = useState(1);
+  const exhausted = attempt > MAX_ATTEMPTS;
+
+  useEffect(() => {
+    if (exhausted) return;
+    const timer = setTimeout(() => {
+      router.refresh();
+      setAttempt((value) => value + 1);
+    }, DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [attempt, exhausted, router]);
+
+  return (
+    <p role="status" className="retry-note">
+      {exhausted
+        ? "The API is still not answering. Check that it is running, then reload this page."
+        : `The API may be waking up. Retrying automatically (attempt ${attempt} of ${MAX_ATTEMPTS}).`}
+    </p>
+  );
+}

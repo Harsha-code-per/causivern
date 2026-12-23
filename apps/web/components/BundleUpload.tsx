@@ -116,7 +116,7 @@ export function BundleUpload({
         setStatus("Investigation started. Opening incident...");
         if (fileRef.current) fileRef.current.value = "";
         setSelectedName(null);
-        router.push(`/?offset=${ingestRes.status === 201 ? 0 : offset}&incident=${encodeURIComponent(incidentId)}`);
+        router.push(`/workspace?offset=${ingestRes.status === 201 ? 0 : offset}&incident=${encodeURIComponent(incidentId)}`);
         router.refresh();
       } else {
         attemptKeyRef.current = null;

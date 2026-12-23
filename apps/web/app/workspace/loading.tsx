@@ -1,4 +1,4 @@
-import { WorkspaceLoading } from "../components/WorkspaceLoading";
+import { WorkspaceLoading } from "../../components/WorkspaceLoading";
 
 export default function Loading() {
   return <WorkspaceLoading route="reviews" />;

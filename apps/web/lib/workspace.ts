@@ -21,7 +21,12 @@ export type WorkspaceResult = PageContext & (
   | { status: "empty"; mode: WorkspaceMode; message?: string }
   | { status: "error"; mode: WorkspaceMode; message: string });
 
-export async function loadWorkspace(view: string | undefined, offset = 0): Promise<WorkspaceResult> {
+// "fixture" forces synthetic data, for the public demo: it never calls the live API.
+export async function loadWorkspace(
+  view: string | undefined,
+  offset = 0,
+  source: "auto" | "fixture" = "auto",
+): Promise<WorkspaceResult> {
   if (view === "empty") {
     return { status: "empty", mode: "fixture" };
   }
@@ -33,7 +38,7 @@ export async function loadWorkspace(view: string | undefined, offset = 0): Promi
         "Incidents could not be loaded. Reload the page. If this keeps happening, the API is not reachable.",
     };
   }
-  const config = getApiConfig();
+  const config = source === "auto" ? getApiConfig() : null;
   if (config) {
     try {
       const snapshot = await fetchLiveWorkspace(config, offset);

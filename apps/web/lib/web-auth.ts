@@ -37,3 +37,12 @@ export function isAllowedOrigin(
     : ["http://localhost:3000", "http://127.0.0.1:3000"];
   return origin !== null && allowed.includes(origin);
 }
+
+// Pages anyone may open without the reviewer password. They never read live data:
+// the demo renders synthetic fixtures only. Everything else, including every /api route,
+// stays behind reviewer authentication.
+const PUBLIC_PAGES = new Set(["/", "/demo", "/proof"]);
+
+export function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PAGES.has(pathname) || /^\/images\/[\w.-]+\.webp$/.test(pathname);
+}

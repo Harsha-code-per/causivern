@@ -5,6 +5,8 @@ import { chromium } from "playwright";
 // Run against a local fixture or authenticated server on 127.0.0.1.
 // Verifies 200% zoom/reflow (640px and 320px CSS widths), reduced motion,
 // semantic landmarks, duplicate IDs, form labels, and visible keyboard focus.
+// The complete synthetic fixture incident, rendered on the public demo.
+const SAMPLE = "f77d6361-b6eb-54f7-80f9-ffc33aefa12b";
 const VIEWPORTS = [
   { name: "desktop-1440", width: 1440, height: 900 },
   { name: "zoom-200-1280", width: 640, height: 360 },
@@ -28,7 +30,7 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
     });
     const page = await context.newPage();
 
-    for (const route of ["/", "/settings"]) {
+    for (const route of ["/", "/demo", `/demo?incident=${SAMPLE}&tab=evidence`, "/proof", "/workspace", "/settings"]) {
       for (const vp of VIEWPORTS) {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         const response = await page.goto(new URL(route, url).href, {
