@@ -19,6 +19,7 @@ import sqlite3
 import stat
 import tempfile
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -35,12 +36,13 @@ from causivern_agent.byok import (
     load_master_key_from_env,
 )
 from causivern_agent.investigation import InvestigationResult, investigate
-from causivern_agent.model_pool import PoolAccount
+from causivern_agent.model_pool import ModelPool, PoolAccount, pool_config_from_env
 from causivern_agent.orchestrator import (
     CheckpointBusyError,
     CheckpointStore,
     FileCheckpointStore,
     OrchestrationError,
+    pending_result,
     run_resumable_investigation,
 )
 from causivern_agent.pg_connection import PostgresConnection
@@ -60,6 +62,7 @@ from causivern_contracts.models import (
     ReviewRequest,
     Run,
     RunEvent,
+    RunState,
     RunTrace,
     StartRunRequest,
 )
@@ -73,6 +76,10 @@ from .settings_api import create_settings_router, install_safe_validation_handle
 from .storage import decode_run, encode_run
 
 _WORKSPACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+
+# Only one investigation per incident may be running or waiting for a decision.
+_OPEN_STATES = ("investigating", "awaiting_review")
+MAX_BACKGROUND_RUNS = 2
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS mw_incidents (
@@ -393,7 +400,7 @@ class RelationalWorkspaceStore:
                 "WHERE a.workspace_id = ? AND a.incident_id = ?",
                 (workspace_id, str(incident_id)),
             ).fetchone()
-            return row is not None and row[0] == "awaiting_review"
+            return row is not None and row[0] in _OPEN_STATES
 
     def create_run_atomic(
         self,
@@ -428,9 +435,9 @@ class RelationalWorkspaceStore:
                     "WHERE a.workspace_id = ? AND a.incident_id = ?",
                     (workspace_id, str(incident_id)),
                 ).fetchone()
-                if active is not None and active[0] == "awaiting_review":
+                if active is not None and active[0] in _OPEN_STATES:
                     raise StoreConflictError(
-                        "an investigation for this incident is awaiting review"
+                        "an investigation for this incident is running or awaiting review"
                     )
                 self._db.execute(
                     "INSERT INTO mw_runs (workspace_id, id, incident_id, version, state, document) "
@@ -715,6 +722,7 @@ def create_scoped_app(
     *,
     byok_service: ByokSettingsService | None = None,
     checkpoints: CheckpointStore | None = None,
+    free_pool: ModelPool | None = None,
 ) -> FastAPI:
     """Build a workspace-scoped FastAPI application safe for multi-worker use."""
     app = FastAPI(
@@ -757,6 +765,83 @@ def create_scoped_app(
 
     def _now() -> datetime:
         return datetime.now(UTC)
+
+    def pool_for(workspace_id: str) -> ModelPool | None:
+        """The workspace's own provider keys first, then the operator's free pool."""
+        own = byok_service.durable_pool_for(workspace_id) if byok_service else None
+        return own or free_pool
+
+    progress: dict[UUID, tuple[RunEvent, ...]] = {}
+    working: set[tuple[UUID, int]] = set()
+    working_lock = threading.Lock()
+    executor = ThreadPoolExecutor(
+        max_workers=MAX_BACKGROUND_RUNS, thread_name_prefix="investigation"
+    )
+    app.router.on_shutdown.append(lambda: executor.shutdown(wait=False))
+
+    def finish_in_background(workspace_id: str, run_id: UUID) -> None:
+        """Run or resume a stored `investigating` run and save its result.
+
+        The checkpoint claim allows one worker per run. A run left behind by a stopped
+        process resumes from its last committed step.
+        """
+        found = store.get_run(workspace_id, run_id)
+        if found is None or found[1].state != RunState.INVESTIGATING:
+            return
+        version, record = found
+        package = record.result.package
+        stored = store.get_incident(workspace_id, package.incident.id)
+        if stored is None or checkpoints is None:
+            return
+
+        def report(events: tuple[RunEvent, ...]) -> None:
+            progress[run_id] = events
+
+        try:
+            result, _ = asyncio.run(
+                run_resumable_investigation(
+                    BundleAdapter.from_json(stored[1]),
+                    redact,
+                    run_id=run_id,
+                    revision=package.run.revision,
+                    checkpoints=checkpoints,
+                    model_pool=pool_for(workspace_id),
+                    data_kind="redacted",
+                    clock=_now,
+                    on_events=report,
+                )
+            )
+            finished = RunRecord(result=result)
+        except CheckpointBusyError:
+            return
+        except Exception as exc:  # noqa: BLE001 - a run must never stay stuck
+            logging.getLogger(__name__).warning(
+                "background investigation failed (%s)", type(exc).__name__
+            )
+            finished = RunRecord(result=record.result, state=RunState.FAILED)
+        store.update_run_cas(
+            workspace_id, run_id, version, finished.state, encode_run(finished)
+        )
+
+    def ensure_running(workspace_id: str, record: RunRecord) -> None:
+        """Start the run here unless this process already works on it."""
+        key = (record.run_id, record.result.package.run.revision)
+        if record.state != RunState.INVESTIGATING or checkpoints is None:
+            return
+        with working_lock:
+            if key in working:
+                return
+            working.add(key)
+
+        def work() -> None:
+            try:
+                finish_in_background(workspace_id, record.run_id)
+            finally:
+                progress.pop(record.run_id, None)
+                with working_lock:
+                    working.discard(key)
+
+        executor.submit(work)
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -826,6 +911,7 @@ def create_scoped_app(
         body: StartRunRequest,
         response: Response,
         workspace_id: str = Depends(require_workspace),
+        prefer: Annotated[str | None, Header(max_length=200)] = None,
     ) -> Run:
         response.headers["Cache-Control"] = "no-store"
         prior = await run_in_threadpool(
@@ -847,7 +933,8 @@ def create_scoped_app(
                 response.status_code = 200
                 return replay.run()
             raise HTTPException(
-                409, "an investigation for this incident is awaiting review"
+                409,
+                "an investigation for this incident is running or awaiting review",
             )
         adapter = BundleAdapter.from_json(stored[1])
         # Stable, scoped identity survives a crash between checkpoint and Run commit.
@@ -856,6 +943,31 @@ def create_scoped_app(
                 f"{workspace_id}:{incident_id}:{body.idempotency_key}".encode()
             )[:32]
         )
+        # RFC 7240: the caller may ask for the run to continue after the response.
+        if checkpoints is not None and "respond-async" in (prefer or "").lower():
+            pending = RunRecord(
+                result=pending_result(adapter, redact, run_id=run_id, now=_now()),
+                state=RunState.INVESTIGATING,
+            )
+            try:
+                created, saved = await run_in_threadpool(
+                    store.create_run_atomic,
+                    workspace_id,
+                    incident_id,
+                    body.idempotency_key,
+                    run_id,
+                    encode_run(pending),
+                    pending.state,
+                )
+            except StoreNotFoundError:
+                raise HTTPException(404, "incident not found") from None
+            except StoreConflictError as exc:
+                raise HTTPException(409, str(exc)) from None
+            ensure_running(workspace_id, saved)
+            response.headers["Preference-Applied"] = "respond-async"
+            if not created:
+                response.status_code = 200
+            return saved.run()
         if checkpoints is not None:
             try:
                 result, _ = await run_in_threadpool(
@@ -865,9 +977,7 @@ def create_scoped_app(
                             redact,
                             run_id=run_id,
                             checkpoints=checkpoints,
-                            model_pool=byok_service.durable_pool_for(workspace_id)
-                            if byok_service
-                            else None,
+                            model_pool=pool_for(workspace_id),
                             data_kind="redacted",
                             clock=_now,
                         )
@@ -924,10 +1034,10 @@ def create_scoped_app(
         response.headers["Cache-Control"] = "no-store"
         if not store.incident_exists(workspace_id, incident_id):
             raise HTTPException(404, "incident not found")
-        return [
-            record.run()
-            for record in store.list_runs(workspace_id, incident_id, limit=limit)
-        ]
+        records = store.list_runs(workspace_id, incident_id, limit=limit)
+        for record in records:
+            ensure_running(workspace_id, record)
+        return [record.run() for record in records]
 
     @app.get("/runs/{run_id}", response_model=Run)
     def get_run(
@@ -939,6 +1049,7 @@ def create_scoped_app(
         found = store.get_run(workspace_id, run_id)
         if found is None:
             raise HTTPException(404, "run not found")
+        ensure_running(workspace_id, found[1])
         return found[1].run()
 
     def result_for(record: RunRecord, revision: int | None) -> InvestigationResult:
@@ -974,10 +1085,21 @@ def create_scoped_app(
         if found is None:
             raise HTTPException(404, "run not found")
         record = found[1]
+        ensure_running(workspace_id, record)
+        live = (
+            progress.get(run_id, ()) if record.state == RunState.INVESTIGATING else ()
+        )
+        if record.state == RunState.INVESTIGATING and not live and checkpoints:
+            # Another worker owns the run: show its last committed step.
+            saved = checkpoints.load(run_id, record.result.package.run.revision)
+            live = saved.events if saved else ()
         return [
             event
-            for result in (*record.history, record.result)
-            for event in result.trace.events
+            for events in (
+                *(result.trace.events for result in (*record.history, record.result)),
+                live,
+            )
+            for event in events
             if event.sequence > after
         ]
 
@@ -992,6 +1114,8 @@ def create_scoped_app(
         found = store.get_run(workspace_id, run_id)
         if found is None:
             raise HTTPException(404, "run not found")
+        if found[1].state == RunState.INVESTIGATING and revision is None:
+            raise HTTPException(409, "the investigation is still running")
         return result_for(found[1], revision).package
 
     class MarkdownResponse(PlainTextResponse):
@@ -1051,9 +1175,7 @@ def create_scoped_app(
                             run_id=run_id,
                             revision=revision,
                             checkpoints=checkpoints,
-                            model_pool=byok_service.durable_pool_for(workspace_id)
-                            if byok_service
-                            else None,
+                            model_pool=pool_for(workspace_id),
                             data_kind="redacted",
                             clock=_now,
                             sequence_start=sequence_start,
@@ -1177,6 +1299,20 @@ def create_scoped_app_from_env() -> FastAPI:
             approved_accounts=approved_accounts,
             quota_store=quota_store,
         )
+    free_config = pool_config_from_env()
+    free_pool: ModelPool | None = None
+    if free_config is not None:
+        quota_path = Path(
+            os.environ.get("CAUSIVERN_QUOTA_DB_PATH")
+            or db_path.with_name("causivern-quotas.sqlite3")
+        )
+        free_pool = ModelPool(
+            free_config,
+            quota_store=PostgresQuotaStore(dsn)
+            if dsn
+            else SqliteQuotaStore(quota_path),
+            quota_scope_prefix="operator",
+        )
     checkpoint_dir = os.environ.get("CAUSIVERN_CHECKPOINT_DIR")
     checkpoints: CheckpointStore | None = (
         PostgresCheckpointStore(dsn)
@@ -1190,4 +1326,5 @@ def create_scoped_app_from_env() -> FastAPI:
         authenticator,
         byok_service=byok_service,
         checkpoints=checkpoints,
+        free_pool=free_pool,
     )
