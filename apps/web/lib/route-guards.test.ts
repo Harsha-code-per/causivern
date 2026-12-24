@@ -17,16 +17,28 @@ function routeFiles(dir: string): string[] {
   });
 }
 
-test("every API proxy route checks reviewer auth itself", () => {
+// The one public route: it wakes the sleeping API host for visitors.
+const WAKE = join(API_DIR, "wake", "route.ts");
+
+const body = (file: string) =>
+  readFileSync(file, "utf8")
+    .split("\n")
+    .filter((line) => !/^\s*(import|\/\/|\/\*\*)/.test(line))
+    .join("\n");
+
+test("the public wake-up route takes no input and never uses the API credentials", () => {
+  const code = body(WAKE);
+  assert.match(code, /GET\(\)/);
+  assert.doesNotMatch(code, /token|authorization|apiFetch|request\b|POST|PUT|DELETE/i);
+  assert.deepEqual([...code.matchAll(/\$\{baseUrl\}([^`]*)/g)].map((match) => match[1]), ["/health"]);
+});
+
+test("every other API proxy route checks reviewer auth itself", () => {
   const files = routeFiles(API_DIR);
   assert.ok(files.length >= 9, "expected the API proxy routes to be found");
-  for (const file of files) {
-    const code = readFileSync(file, "utf8")
-      .split("\n")
-      .filter((line) => !line.trimStart().startsWith("import"))
-      .join("\n");
+  for (const file of files.filter((path) => path !== WAKE)) {
     assert.match(
-      code,
+      body(file),
       /requireReviewer\(|webAuthStatus\(|authStatus:\s*webAuthStatus/,
       `${file} does not check reviewer auth`,
     );

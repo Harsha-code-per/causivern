@@ -7,6 +7,8 @@ import { chromium } from "playwright";
 // semantic landmarks, duplicate IDs, form labels, and visible keyboard focus.
 // The complete synthetic fixture incident, rendered on the public demo.
 const SAMPLE = "f77d6361-b6eb-54f7-80f9-ffc33aefa12b";
+// A recorded run whose proposed change adds and removes lines.
+const WITH_PATCH = "5e5c8c09-09d7-52a9-8ed1-890f711241da";
 const VIEWPORTS = [
   { name: "desktop-1440", width: 1440, height: 900 },
   { name: "zoom-200-1280", width: 640, height: 360 },
@@ -271,6 +273,156 @@ test("baseline checks reject unnamed buttons and nonpainted or clipped focus", a
       await page.keyboard.press("Tab");
       assert.equal((await page.evaluate(inspectFocus)).indicator, false, css);
     }
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the sidebar collapses, keeps its names, stays collapsed, and the logo becomes the expand button", async () => {
+  const url = new URL(process.env.CAUSIVERN_TEST_WEB_URL ?? "http://127.0.0.1:3000");
+  const browser = await chromium.launch({ executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.goto(new URL("/demo", url).href, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Collapse sidebar" }).click();
+    await page.reload({ waitUntil: "networkidle" });
+    const expand = page.getByRole("button", { name: "Expand sidebar" });
+    assert.equal(await expand.getAttribute("aria-expanded"), "false");
+    await page.waitForFunction(() => document.querySelector(".rail").getBoundingClientRect().width < 100);
+    assert.equal(await page.getByRole("link", { name: "Results" }).count(), 1);
+    const opacity = (selector) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).opacity);
+    await page.mouse.move(600, 400);
+    await page.waitForTimeout(300);
+    assert.deepEqual([await opacity(".rail .brand-mark"), await opacity(".rail-toggle")], ["1", "0"]);
+    await page.locator(".rail-head").hover();
+    await page.waitForTimeout(300);
+    assert.deepEqual([await opacity(".rail .brand-mark"), await opacity(".rail-toggle")], ["0", "1"]);
+    await expand.click();
+    await page.waitForFunction(() => document.querySelector(".rail").getBoundingClientRect().width > 150);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a narrow window starts collapsed and opens the sidebar over the page", async () => {
+  const url = new URL(process.env.CAUSIVERN_TEST_WEB_URL ?? "http://127.0.0.1:3000");
+  const browser = await chromium.launch({ executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined });
+  try {
+    const page = await browser.newPage({ viewport: { width: 800, height: 800 } });
+    await page.goto(new URL("/demo", url).href, { waitUntil: "networkidle" });
+    const railWidth = (test) => page.waitForFunction(test);
+    await railWidth(() => document.querySelector(".rail").getBoundingClientRect().width < 100);
+    const mainLeft = () => page.locator("main").evaluate((el) => el.getBoundingClientRect().left);
+    const before = await mainLeft();
+    await page.getByRole("button", { name: "Expand sidebar" }).click();
+    await railWidth(() => document.querySelector(".rail").getBoundingClientRect().width > 250);
+    assert.equal(await mainLeft(), before, "the page moved when the sidebar opened over it");
+    assert.ok(await page.getByRole("navigation", { name: "Recent incidents" }).getByRole("link").count() > 0);
+    await page.keyboard.press("Escape");
+    await railWidth(() => document.querySelector(".rail").getBoundingClientRect().width < 100);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the landing navbar spans the screen, stays bare over the hero, and the claim is centred", async () => {
+  const url = new URL(process.env.CAUSIVERN_TEST_WEB_URL ?? "http://127.0.0.1:3000");
+  const browser = await chromium.launch({ executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(new URL("/", url).href, { waitUntil: "networkidle" });
+    const nav = page.locator(".site-nav");
+    const look = () => nav.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return { left: box.left, width: box.width, page: document.documentElement.clientWidth, background: getComputedStyle(el).backgroundColor };
+    });
+    const bare = await look();
+    assert.deepEqual([bare.left, bare.width, bare.background], [0, bare.page, "rgba(0, 0, 0, 0)"]);
+    const offCentre = await page.locator("h1").evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return Math.abs(box.left + box.width / 2 - document.documentElement.clientWidth / 2);
+    });
+    assert.ok(offCentre < 2, `the claim is ${offCentre}px off centre`);
+
+    const state = (name) => page.waitForFunction((want) => document.querySelector(".site-nav").dataset.state === want, name);
+    await page.mouse.move(700, 450);
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);
+    await state("away");
+    await page.mouse.wheel(0, -300);
+    await state("back");
+
+    // Every hidden-until-seen block must appear once a visitor has scrolled past it.
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let y = 0; y <= height; y += 600) {
+      await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), y);
+      await page.waitForTimeout(40);
+    }
+    assert.equal(await page.locator("[data-reveal]:not([data-in])").count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the landing page shows all its content without JavaScript", async () => {
+  const url = new URL(process.env.CAUSIVERN_TEST_WEB_URL ?? "http://127.0.0.1:3000");
+  const browser = await chromium.launch({ executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined });
+  try {
+    const page = await browser.newPage({ javaScriptEnabled: false });
+    await page.goto(new URL("/", url).href);
+    for (const name of ["Find what broke first.", "This is where it began.", "Guess.", "Now watch it work."]) {
+      const heading = page.getByRole("heading", { name });
+      assert.equal(await heading.evaluate((el) => getComputedStyle(el.firstElementChild ?? el).transform + getComputedStyle(el).opacity), "none1", name);
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test("text on every public page has readable contrast", async () => {
+  const url = new URL(process.env.CAUSIVERN_TEST_WEB_URL ?? "http://127.0.0.1:3000");
+  const browser = await chromium.launch({ executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined });
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+    const tabs = ["", "&tab=investigation", "&tab=evidence", "&tab=change", "&tab=audit"].map((tab) => `/demo?incident=${SAMPLE}${tab}`);
+    await Promise.all(["/", "/demo", "/proof", `/demo?incident=${WITH_PATCH}&tab=change`, ...tabs].map(async (route) => {
+      const page = await context.newPage();
+      await page.goto(new URL(route, url).href, { waitUntil: "networkidle" });
+      const poor = await page.evaluate(() => {
+        // Paint colours through a canvas, so any CSS colour syntax becomes plain RGBA.
+        const pen = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+        const rgba = (color) => {
+          pen.clearRect(0, 0, 1, 1);
+          pen.fillStyle = color;
+          pen.fillRect(0, 0, 1, 1);
+          const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+          return [r, g, b, a / 255];
+        };
+        const over = (top, base) => [0, 1, 2].map((i) => top[i] * top[3] + base[i] * (1 - top[3]));
+        const light = (color) => {
+          const [r, g, b] = color.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const found = [];
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const el = node.parentElement;
+          if (!node.textContent.trim() || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || el.closest("script,style,.skip-link")) continue;
+          const chain = [];
+          for (let at = el; at; at = at.parentElement) chain.unshift(rgba(getComputedStyle(at).backgroundColor));
+          // The page's own gradient is darkest at #07061a and lightest near #1c1650; use the lighter end.
+          const base = chain.reduce((under, layer) => over(layer, under), [28, 22, 80]);
+          const text = over(rgba(getComputedStyle(el).color), base);
+          const [a, b] = [light(text), light(base)].sort((x, y) => y - x);
+          const ratio = (a + 0.05) / (b + 0.05);
+          if (ratio < 4.5) found.push(`${ratio.toFixed(2)} ${el.className || el.tagName}: ${node.textContent.trim().slice(0, 40)}`);
+        }
+        return [...new Set(found)].slice(0, 8);
+      });
+      assert.deepEqual(poor, [], `${route}: text is hard to read`);
+    }));
   } finally {
     await browser.close();
   }

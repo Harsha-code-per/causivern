@@ -327,7 +327,7 @@ function InvestigationTab({ ctx }: { ctx: Ctx }) {
               </p>
               <p className="blast-row blast-origin">
                 <span className="blast-label">Origin</span>
-                <code>{blast.origin}</code>
+                <code>{blast.origin}</code> <Tags ids={blast.evidence_ids} ctx={ctx} />
               </p>
               <p className="blast-row">
                 <span className="blast-label">Downstream</span>

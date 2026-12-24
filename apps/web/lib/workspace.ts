@@ -3,9 +3,14 @@
 // synthetic fixtures from scripts/generate_ui_fixtures.py (checked by test_ui_fixtures.py).
 import { fetchLiveWorkspace, getApiConfig, type LiveWorkspaceSnapshot } from "./api";
 import type { ApprovalPackage, Run } from "./contracts.generated";
+import { RECORDED } from "./recorded";
 import fixtures from "./workspace-fixtures.json";
 
-const PACKAGES = fixtures.packages as unknown as ApprovalPackage[];
+// Real recorded agent runs first, then the small hand-built fixtures the UI tests rely on.
+const PACKAGES = [
+  ...RECORDED.map((run) => run.package),
+  ...(fixtures.packages as unknown as ApprovalPackage[]),
+];
 
 export type WorkspaceMode = "live" | "fixture";
 

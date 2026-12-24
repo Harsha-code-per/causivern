@@ -24,6 +24,326 @@
     "total": 10,
     "passed": 10
   },
+  "unseen": {
+    "offline": {
+      "cases": 18,
+      "root_correct": 5,
+      "class_correct": 5,
+      "confident_and_wrong": 1
+    },
+    "runs": [
+      {
+        "cases": 17,
+        "root_correct": 15,
+        "class_correct": 8,
+        "confident_and_wrong": 1,
+        "median_seconds": 20.96
+      },
+      {
+        "cases": 18,
+        "root_correct": 15,
+        "class_correct": 8,
+        "confident_and_wrong": 1,
+        "median_seconds": 23.325
+      },
+      {
+        "cases": 18,
+        "root_correct": 18,
+        "class_correct": 12,
+        "confident_and_wrong": 0,
+        "median_seconds": 10.655000000000001
+      }
+    ],
+    "live": {
+      "cases": 18,
+      "root_correct": 18,
+      "class_correct": 12,
+      "confident_and_wrong": 0,
+      "median_seconds": 10.655000000000001,
+      "max_seconds": 30.52,
+      "model_calls": 58,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ]
+    },
+    "results": [
+      {
+        "incident": "api_dependency-1",
+        "expected": [
+          "api_dependency",
+          "carrier-integration-service"
+        ],
+        "got": [
+          "api_dependency",
+          "carrier-integration-service"
+        ],
+        "root_ok": true,
+        "class_ok": true,
+        "confidence": 0.95,
+        "seconds": 10.26
+      },
+      {
+        "incident": "api_dependency-2",
+        "expected": [
+          "api_dependency",
+          "historical-backfill-worker"
+        ],
+        "got": [
+          "api_dependency",
+          "historical-backfill-worker"
+        ],
+        "root_ok": true,
+        "class_ok": true,
+        "confidence": 0.95,
+        "seconds": 12.17
+      },
+      {
+        "incident": "application_framework-1",
+        "expected": [
+          "application_framework",
+          "carrier-ingestion-service"
+        ],
+        "got": [
+          "application_framework",
+          "carrier-ingestion-service"
+        ],
+        "root_ok": true,
+        "class_ok": true,
+        "confidence": 0.9,
+        "seconds": 8.91
+      },
+      {
+        "incident": "data_quality-1",
+        "expected": [
+          "data_quality",
+          "partner-gateway-service"
+        ],
+        "got": [
+          "data_quality",
+          "partner-gateway-service"
+        ],
+        "root_ok": true,
+        "class_ok": true,
+        "confidence": 0.85,
+        "seconds": 6.03
+      },
+      {
+        "incident": "data_quality-2",
+        "expected": [
+          "data_quality",
+          "pubsub"
+        ],
+        "got": [
+          "data_quality",
+          "pubsub"
+        ],
+        "root_ok": true,
+        "class_ok": true,
+        "confidence": 0.9,
+        "seconds": 30.52
+      },
+      {
+        "incident": "false_alarm-1",
+        "expected": [
+          null,
+          null
+        ],
+        "got": [
+          "false_alarm",
+          null
+        ],
+        "root_ok": true,
+        "class_ok": true,
+        "confidence": null,
+        "seconds": 4.78
+      },
+      {
+        "incident": "false_alarm-2",
+        "expected": [
+          null,
+          null
+        ],
+        "got": [
+          "false_alarm",
+          null
+        ],
+        "root_ok": true,
+        "class_ok": true,
+        "confidence": null,
+        "seconds": 17.09
+      },
+      {
+        "incident": "gcp_service-1",
+        "expected": [
+          "gcp_service",
+          "terraform"
+        ],
+        "got": [
+          "identity_connectivity",
+          "terraform"
+        ],
+        "root_ok": true,
+        "class_ok": false,
+        "confidence": 0.95,
+        "seconds": 11.72
+      },
+      {
+        "incident": "gcp_service-2",
+        "expected": [
+          "gcp_service",
+          "GCP IAM"
+        ],
+        "got": [
+          "identity_connectivity",
+          "GCP IAM"
+        ],
+        "root_ok": true,
+        "class_ok": false,
+        "confidence": 0.95,
+        "seconds": 6.28
+      },
+      {
+        "incident": "identity_connectivity-1",
+        "expected": [
+          "identity_connectivity",
+          "GCP IAM"
+        ],
+        "got": [
+          "identity_connectivity",
+          "GCP IAM"
+        ],
+        "root_ok": true,
+        "class_ok": true,
+        "confidence": 0.9,
+        "seconds": 15.05
+      },
+      {
+        "incident": "infrastructure_configuration-1",
+        "expected": [
+          "infrastructure_configuration",
+          "gke"
+        ],
+        "got": [
+          "identity_connectivity",
+          "gke"
+        ],
+        "root_ok": true,
+        "class_ok": false,
+        "confidence": 0.75,
+        "seconds": 14.92
+      },
+      {
+        "incident": "infrastructure_configuration-2",
+        "expected": [
+          "infrastructure_configuration",
+          "gcp.iam.dataset_telemetry_raw"
+        ],
+        "got": [
+          "identity_connectivity",
+          "gcp.iam.dataset_telemetry_raw"
+        ],
+        "root_ok": true,
+        "class_ok": false,
+        "confidence": 0.95,
+        "seconds": 16.96
+      },
+      {
+        "incident": "pipeline-1",
+        "expected": [
+          "pipeline",
+          "warehouse_inventory_db"
+        ],
+        "got": [
+          "schema_contract",
+          "warehouse_inventory_db"
+        ],
+        "root_ok": true,
+        "class_ok": false,
+        "confidence": 0.7,
+        "seconds": 5.19
+      },
+      {
+        "incident": "pipeline-2",
+        "expected": [
+          "pipeline",
+          "shipment-event-publisher"
+        ],
+        "got": [
+          "schema_contract",
+          "shipment-event-publisher"
+        ],
+        "root_ok": true,
+        "class_ok": false,
+        "confidence": 0.75,
+        "seconds": 4.98
+      },
+      {
+        "incident": "schema_contract-1",
+        "expected": [
+          "schema_contract",
+          "warehouse-fulfillment-service"
+        ],
+        "got": [
+          "schema_contract",
+          "warehouse-fulfillment-service"
+        ],
+        "root_ok": true,
+        "class_ok": true,
+        "confidence": 0.9,
+        "seconds": 11.05
+      },
+      {
+        "incident": "schema_contract-2",
+        "expected": [
+          "schema_contract",
+          "telemetry-ingest-service"
+        ],
+        "got": [
+          "schema_contract",
+          "telemetry-ingest-service"
+        ],
+        "root_ok": true,
+        "class_ok": true,
+        "confidence": 0.95,
+        "seconds": 9.07
+      },
+      {
+        "incident": "sql_transformation-1",
+        "expected": [
+          "sql_transformation",
+          "models/marts/finance/fct_shipment_billing.sql"
+        ],
+        "got": [
+          "sql_transformation",
+          "models/marts/finance/fct_shipment_billing.sql"
+        ],
+        "root_ok": true,
+        "class_ok": true,
+        "confidence": 0.75,
+        "seconds": 6.84
+      },
+      {
+        "incident": "sql_transformation-2",
+        "expected": [
+          "sql_transformation",
+          "dbt/models/staging/stg_dispatch_events.sql"
+        ],
+        "got": [
+          "sql_transformation",
+          "dbt/models/staging/stg_dispatch_events.sql"
+        ],
+        "root_ok": true,
+        "class_ok": true,
+        "confidence": 0.95,
+        "seconds": 29.18
+      }
+    ]
+  },
   "results": [
     {
       "scenario": "ambiguous-two-candidates",

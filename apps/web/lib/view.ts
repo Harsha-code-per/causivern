@@ -265,6 +265,7 @@ export function reviewFormReducer(
 export function failureClassLabel(value: string): string {
   return value
     .replaceAll("_", " ")
+    .replace(/\b(api|gcp|sql)\b/g, (word) => word.toUpperCase())
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 

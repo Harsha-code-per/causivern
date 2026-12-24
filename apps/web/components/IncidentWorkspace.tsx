@@ -3,12 +3,18 @@ import { PAGE_SIZE } from "../lib/api";
 import type { ApprovalPackage, Run, RunState } from "../lib/contracts.generated";
 import { RUN_STATE_LABEL, failureClassLabel } from "../lib/view";
 import type { WorkspaceResult } from "../lib/workspace";
-import { AppShell, type ShellSection } from "./AppShell";
+import { AppShell, type RecentItem, type ShellSection } from "./AppShell";
 import { AutoRetry } from "./AutoRetry";
 import { BundleUpload } from "./BundleUpload";
+import { Overview } from "./Overview";
+import { RunProgress, RunReplay } from "./RunSteps";
+import { recordedByRun } from "../lib/recorded";
 import { IncidentDetail, parseTab, type TabId } from "./incident";
 import { SeverityGlyph, StateDot } from "./glyphs";
 import { StartRunButton } from "./StartRunButton";
+
+/** How many incidents the sidebar lists. */
+const RECENT = 8;
 
 type Query = { incident?: string; tab?: string; state?: string; offset: number };
 
@@ -128,12 +134,15 @@ export function IncidentWorkspace({
   );
 
   if (result.status !== "ready") {
+    // Incidents that nobody has started are not an outage: retrying would not change them.
+    const missing = result.page?.unavailable ?? [];
+    const unstarted = missing.length > 0 && missing.every((item) => item.status === "unstarted");
     return (
       <AppShell section={section} status={status}>
         <main id="main" className="page page-narrow" tabIndex={-1}>
-          <h1 className="page-title">{result.status === "error" ? "Incidents unavailable" : "No incidents yet"}</h1>
-          {result.status === "error" && <p role="alert" className="prose">{result.message}</p>}
-          {result.status === "error" && live && <AutoRetry />}
+          <h1 className="page-title">{unstarted ? "Nothing investigated yet" : result.status === "error" ? "Incidents unavailable" : "No incidents yet"}</h1>
+          {result.status === "error" && <p role={unstarted ? "status" : "alert"} className="prose">{result.message}</p>}
+          {result.status === "error" && live && !unstarted && <AutoRetry />}
           {paging}
           {live ? (
             <BundleUpload heading="Upload an incident bundle to start an investigation" offset={offset} />
@@ -145,11 +154,17 @@ export function IncidentWorkspace({
     );
   }
 
+  const recent: RecentItem[] = result.packages.slice(0, RECENT).map((pkg) => ({
+    id: pkg.incident.id,
+    href: link(basePath, { incident: pkg.incident.id, offset }),
+    title: pkg.incident.signals[0]?.summary ?? "Untitled incident",
+    current: pkg.incident.id === query.incident,
+  }));
   const selected = query.incident ? result.packages.find((pkg) => pkg.incident.id === query.incident) : undefined;
 
   if (query.incident && !selected) {
     return (
-      <AppShell section={section} status={status}>
+      <AppShell section={section} status={status} recent={recent}>
         <main id="main" className="page page-narrow" tabIndex={-1}>
           <h1 className="page-title">Incident not found on this page</h1>
           {paging}
@@ -160,19 +175,35 @@ export function IncidentWorkspace({
   }
 
   if (selected) {
+    const run = result.latestRuns[selected.incident.id] ?? selected.run;
+    if (live && run.state === "investigating") {
+      return (
+        <AppShell section={section} status={status} recent={recent} skipLabel="Skip to investigation">
+          <main id="main" className="page page-narrow" tabIndex={-1}>
+            <p className="crumb">
+              <a href={link(basePath, { offset })}>All incidents</a>
+            </p>
+            <h1 className="page-title">{selected.incident.signals[0]?.summary ?? "Investigating"}</h1>
+            <RunProgress runId={run.id} />
+          </main>
+        </AppShell>
+      );
+    }
+    const recording = live ? undefined : recordedByRun(run.id);
     const tab: TabId = parseTab(query.tab);
     const href = (t: TabId, hash?: string) =>
       link(basePath, { incident: selected.incident.id, tab: t === "summary" ? undefined : t, offset }, hash);
     return (
-      <AppShell section={section} status={status} skipLabel="Skip to investigation">
+      <AppShell section={section} status={status} recent={recent} skipLabel="Skip to investigation">
         <main id="main" className="page" tabIndex={-1}>
           {result.notice && <p role="status" className="review-notice">{result.notice}</p>}
           <p className="crumb">
             <a href={link(basePath, { offset })}>All incidents</a>
           </p>
+          {recording && tab === "summary" && <RunReplay events={recording.events} />}
           <IncidentDetail
             pkg={selected}
-            run={result.latestRuns[selected.incident.id] ?? selected.run}
+            run={run}
             mode={result.mode}
             tab={tab}
             href={href}
@@ -183,17 +214,22 @@ export function IncidentWorkspace({
   }
 
   return (
-    <AppShell section={section} status={status}>
+    <AppShell section={section} status={status} recent={recent}>
       <main id="main" className="page" tabIndex={-1}>
         <div className="page-head">
-          <h1 className="page-title">Incidents</h1>
+          <h1 className="page-title">{live ? "Incidents" : "Demo incidents"}</h1>
           <p className="prose">
             {live
               ? "Each incident shows its latest investigation. Open one to review the evidence and record your decision."
-              : "Synthetic sample incidents, investigated by the same pipeline. Decisions are read-only here."}
+              : "Synthetic incidents that Causivern investigated with free models. Open one to watch the run and check its evidence. You cannot record a decision here."}
           </p>
         </div>
         {result.notice && <p role="status" className="review-notice">{result.notice}</p>}
+        <Overview
+          packages={result.packages}
+          latestRuns={result.latestRuns}
+          hrefFor={(incident) => link(basePath, { incident, offset })}
+        />
         <div className={live ? "list-layout list-layout-side" : "list-layout"}>
           <div>
             <IncidentList

@@ -31,7 +31,7 @@ export function BundleUpload({
     if (busy) return;
     const file = fileRef.current?.files?.[0];
     if (!file) {
-      setError("Choose a v1 JSON incident bundle file first.");
+      setError("Choose a JSON file first.");
       setStatus("");
       return;
     }
@@ -56,13 +56,13 @@ export function BundleUpload({
       try {
         text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
         const parsed: unknown = JSON.parse(text);
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-          setError("Incident bundle must be a JSON object.");
+        if (!parsed || typeof parsed !== "object") {
+          setError("The file must hold a JSON object or list.");
           setStatus("");
           return;
         }
       } catch {
-        setError("Incident bundle must be valid JSON.");
+        setError("This file is not valid JSON.");
         setStatus("");
         return;
       }
@@ -143,7 +143,7 @@ export function BundleUpload({
     >
       <p className="bundle-upload-title">{heading}</p>
       <label htmlFor={inputId} className="field-label">
-        Incident bundle (JSON, max 4 MiB)
+        Incident export (any JSON, max 4 MiB)
       </label>
       <input
         id={inputId}
@@ -162,7 +162,7 @@ export function BundleUpload({
       <p id={hintId} className="bundle-hint">
         {selectedName
           ? `Selected: ${selectedName}. Investigated systems remain read-only.`
-          : "Never upload unredacted credentials. Investigated systems remain read-only."}
+          : "Logs, configs, metrics or alerts in one file. Remove credentials first. Investigated systems remain read-only."}
       </p>
       <label className="bundle-checkbox-row">
         <input

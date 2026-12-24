@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_Condensed } from "next/font/google";
 import type { ReactNode } from "react";
+import { RAIL_SCRIPT } from "../components/rail";
 import "./globals.css";
 
 // Plex is an engineering typeface; the condensed cut reads like hub and dock signage.
@@ -16,7 +17,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable}`}>
+    <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: RAIL_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );

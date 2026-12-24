@@ -213,3 +213,28 @@ test("start-run conflict recovers a stored run but preserves in-progress retry",
   assert.equal(running.status, 409);
   assert.match((await running.json()).detail, /Retry with the same request key/);
 });
+
+test("a run starts in the background, and a conflict may find it still investigating", async () => {
+  let prefer: string | null = null;
+  let conflict = false;
+  const running = { id: RUN_ID, state: "investigating", revision: 1 };
+  const start = () =>
+    handleStartRun(
+      makeReq(`http://127.0.0.1:3000/api/incidents/${INC_ID}/runs`, JSON.stringify({ idempotency_key: KEY })),
+      INC_ID,
+      {
+        hasConfig: true,
+        configuredOrigin: ORIGIN,
+        authStatus: () => 200,
+        fetchUpstream: async (_path, init) => {
+          if (init?.method !== "POST") return Response.json([running]);
+          prefer = new Headers(init.headers).get("prefer");
+          return conflict ? new Response("{}", { status: 409 }) : Response.json(running, { status: 202 });
+        },
+      },
+    );
+  assert.deepEqual([(await start()).status, prefer], [202, "respond-async"]);
+  conflict = true;
+  const joined = await start();
+  assert.deepEqual([joined.ok, ((await joined.json()) as { state: string }).state], [true, "investigating"]);
+});

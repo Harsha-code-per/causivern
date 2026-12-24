@@ -1,0 +1,66 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { BrandMark } from "./AppShell";
+import { Icon } from "./glyphs";
+import { LiveStatus } from "./LiveStatus";
+
+const LINKS = [
+  { href: "/#story", label: "How it works" },
+  { href: "/proof", label: "Results" },
+  { href: "/demo", label: "Demo" },
+];
+
+/**
+ * The public navbar: the full width of the screen and bare over the hero. Past the hero it
+ * leaves while the visitor reads down and comes back, frosted, when they scroll up.
+ */
+export function SiteNav() {
+  const [state, setState] = useState<"bare" | "away" | "back">("bare");
+  const menu = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let last = scrollY;
+    const onScroll = () => {
+      const moved = scrollY - last;
+      if (scrollY < innerHeight * 0.5) setState("bare");
+      else if (Math.abs(moved) > 6) setState(moved > 0 ? "away" : "back");
+      if (Math.abs(moved) > 6) last = scrollY;
+    };
+    onScroll();
+    addEventListener("scroll", onScroll, { passive: true });
+    return () => removeEventListener("scroll", onScroll);
+  }, []);
+
+  return (
+    <header className="site-nav" data-state={state}>
+      <a href="/" className="brand" aria-label="Causivern home">
+        <BrandMark />
+        <span>Causivern</span>
+      </a>
+      <nav aria-label="Site" className="site-links">
+        {LINKS.map((item) => (
+          <a key={item.href} href={item.href}>{item.label}</a>
+        ))}
+      </nav>
+      <div className="site-live">
+        <LiveStatus />
+        <a href="/workspace" className="site-signin">Reviewer sign-in</a>
+      </div>
+      <button type="button" className="site-menu-button" popoverTarget="site-menu" aria-label="Open menu">
+        <Icon name="menu" />
+      </button>
+      {/* A native popover: Escape and focus return come with the browser. */}
+      <div id="site-menu" popover="auto" ref={menu} className="site-menu">
+        <button type="button" className="site-menu-button" popoverTarget="site-menu" popoverTargetAction="hide" aria-label="Close menu">
+          <Icon name="close" />
+        </button>
+        <nav aria-label="Menu">
+          {[...LINKS, { href: "/workspace", label: "Reviewer sign-in" }].map((item) => (
+            <a key={item.href} href={item.href} onClick={() => menu.current?.hidePopover()}>{item.label}</a>
+          ))}
+        </nav>
+      </div>
+    </header>
+  );
+}

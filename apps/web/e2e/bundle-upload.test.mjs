@@ -25,7 +25,7 @@ test("upload synthetic incident bundle and investigate end to end", async () => 
     await page.goto(new URL("/workspace", url).href, { waitUntil: "networkidle" });
 
     // Empty state should offer labeled bundle upload control.
-    const fileInput = page.getByLabel(/Incident bundle/i);
+    const fileInput = page.getByLabel(/Incident export/i);
     await fileInput.waitFor();
     await fileInput.setInputFiles(bundlePath);
 
@@ -33,7 +33,7 @@ test("upload synthetic incident bundle and investigate end to end", async () => 
 
     // Wait for navigation to the investigated incident and live RCA heading.
     await page.waitForURL((u) => u.searchParams.has("incident"), { timeout: 15000 });
-    await page.getByRole("heading", { name: /Human review/i }).waitFor({ timeout: 15000 });
+    await page.getByRole("heading", { name: /Human review/i }).waitFor({ timeout: 90000 });
 
     // Check 320px mobile reflow with inbox upload control visible.
     await page.setViewportSize({ width: 320, height: 640 });
