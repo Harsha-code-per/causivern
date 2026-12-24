@@ -40,11 +40,14 @@
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s, border-color 0.3s;
 }
 
+/* It leaves as it was: bare from the hero, frosted from further down. */
 .site-nav[data-state="away"]:not(:focus-within) {
   transform: translateY(-100%);
+  transition-delay: 0s, 0.45s, 0.45s;
 }
 
-.site-nav:not([data-state="bare"]) {
+.site-nav[data-state="back"],
+.site-nav[data-state="away"]:focus-within {
   border-color: var(--rule);
   background: rgba(10, 8, 34, 0.92);
   backdrop-filter: blur(18px);

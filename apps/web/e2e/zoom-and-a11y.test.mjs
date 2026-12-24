@@ -353,6 +353,12 @@ test("the landing navbar spans the screen, stays bare over the hero, and the cla
     // Let each glide finish, or it fights the next scroll.
     const settled = () => page.waitForFunction(() => !document.documentElement.classList.contains("lenis-scrolling"));
     await settled();
+    assert.equal((await look()).background, "rgba(0, 0, 0, 0)", "it leaves the hero without a dark bar");
+    // A nudge up while reading is not a request for the navbar.
+    await page.mouse.wheel(0, -150);
+    await page.waitForTimeout(200);
+    await settled();
+    assert.equal(await nav.getAttribute("data-state"), "away");
     await page.mouse.wheel(0, -300);
     await state("back");
     await settled();
