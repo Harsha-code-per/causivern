@@ -70,8 +70,12 @@
   text-decoration: none;
 }
 
-.site-signin {
+.site-live {
   justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  white-space: nowrap;
 }
 
 /* The underline draws in from the left and leaves to the right. */
@@ -147,8 +151,13 @@
   }
 
   .site-links,
-  .site-signin {
+  .site-signin,
+  .site-live .rail-label {
     display: none;
+  }
+
+  .site-nav {
+    grid-template-columns: 1fr auto auto;
   }
 
   .site-menu-button {

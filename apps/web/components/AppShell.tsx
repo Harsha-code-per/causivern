@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Icon } from "./glyphs";
 import { Heartbeat } from "./Heartbeat";
+import { LiveStatus } from "./LiveStatus";
 import { RailToggle } from "./RailToggle";
 
 export type ShellSection = "incidents" | "demo" | "proof" | "providers";
@@ -76,11 +77,10 @@ export function AppShell({
             </nav>
           )}
         </div>
-        {status && (
-          <div className="rail-foot">
-            <Heartbeat initial={status} />
-          </div>
-        )}
+        <div className="rail-foot">
+          {(section === "demo" || section === "proof") && <LiveStatus />}
+          {status && <Heartbeat initial={status} />}
+        </div>
       </header>
       <div className="console-main">{children}</div>
     </div>

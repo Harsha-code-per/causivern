@@ -140,8 +140,8 @@ export default function ProofPage() {
                 {proof.results.map((row) => (
                   <tr key={row.scenario}>
                     <td><code>{row.scenario}</code></td>
-                    <td>{row.failure_class ? failureClassLabel(row.failure_class) : "None"}</td>
-                    <td>{row.abstained ? "Yes" : "No"}</td>
+                    <td>{row.failure_class ? failureClassLabel(row.failure_class) : "No result"}</td>
+                    <td>{row.abstained === null ? "No result" : row.abstained ? "Yes" : "No"}</td>
                   </tr>
                 ))}
               </tbody>

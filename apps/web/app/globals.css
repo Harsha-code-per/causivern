@@ -651,7 +651,7 @@ a.tag:focus-visible .tag-peek {
 .patch {
   margin: 0.6rem 0 0;
   padding: 0.6rem 0.75rem;
-  background: #f6f6fb;
+  background: var(--field);
   border: 1px solid var(--surface-muted);
   border-radius: 4px;
   font-family: var(--mono);
@@ -1520,6 +1520,48 @@ a.tag:focus-visible .tag-peek {
   margin-top: auto;
 }
 
+/* The live API starting up: a lamp that breathes, then settles. */
+.live-status:not(:empty) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.rail-foot .live-status:not(:empty) {
+  display: flex;
+  gap: 1.25rem;
+  height: 3rem;
+  padding: 0 1.25rem;
+}
+
+.live-lamp {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sodium);
+}
+
+.live-ready .live-lamp {
+  background: var(--live);
+}
+
+.live-down .live-lamp {
+  background: var(--fault);
+}
+
+.live-lamp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  opacity: 0;
+}
+
 .beat {
   display: flex;
   align-items: center;
@@ -2243,7 +2285,12 @@ button.beat:hover {
   }
 }
 
-@media (min-width: 900px) {
+/* The row measures its own list: the sidebar and the upload form both change its width. */
+.incident-list {
+  container-type: inline-size;
+}
+
+@container (min-width: 46rem) {
   .incident-row {
     grid-template-columns: 1.25rem minmax(0, 1fr) 11rem 10rem;
   }
@@ -2252,7 +2299,9 @@ button.beat:hover {
   .incident-state {
     grid-column: auto;
   }
+}
 
+@media (min-width: 900px) {
   .verdict {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -2389,6 +2438,14 @@ button.beat:hover {
   .console .page > :nth-child(3) { animation-delay: 0.1s; }
   .console .page > :nth-child(n + 4) { animation-delay: 0.15s; }
 
+  .live-waking .live-lamp::after {
+    animation: ping 1.4s ease-out infinite;
+  }
+
+  .live-ready .live-lamp::after {
+    animation: ping 1.4s ease-out 2;
+  }
+
   .bar {
     animation: grow 0.9s 0.25s cubic-bezier(0.16, 1, 0.3, 1) backwards;
     transform-origin: 0 50%;
@@ -2417,6 +2474,16 @@ button.beat:hover {
 @keyframes grow {
   from {
     transform: scaleX(0);
+  }
+}
+
+@keyframes ping {
+  from {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0;
+    transform: scale(4.5);
   }
 }
 

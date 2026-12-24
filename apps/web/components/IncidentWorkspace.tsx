@@ -134,12 +134,15 @@ export function IncidentWorkspace({
   );
 
   if (result.status !== "ready") {
+    // Incidents that nobody has started are not an outage: retrying would not change them.
+    const missing = result.page?.unavailable ?? [];
+    const unstarted = missing.length > 0 && missing.every((item) => item.status === "unstarted");
     return (
       <AppShell section={section} status={status}>
         <main id="main" className="page page-narrow" tabIndex={-1}>
-          <h1 className="page-title">{result.status === "error" ? "Incidents unavailable" : "No incidents yet"}</h1>
-          {result.status === "error" && <p role="alert" className="prose">{result.message}</p>}
-          {result.status === "error" && live && <AutoRetry />}
+          <h1 className="page-title">{unstarted ? "Nothing investigated yet" : result.status === "error" ? "Incidents unavailable" : "No incidents yet"}</h1>
+          {result.status === "error" && <p role={unstarted ? "status" : "alert"} className="prose">{result.message}</p>}
+          {result.status === "error" && live && !unstarted && <AutoRetry />}
           {paging}
           {live ? (
             <BundleUpload heading="Upload an incident bundle to start an investigation" offset={offset} />

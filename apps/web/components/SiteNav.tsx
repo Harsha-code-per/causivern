@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BrandMark } from "./AppShell";
 import { Icon } from "./glyphs";
+import { LiveStatus } from "./LiveStatus";
 
 const LINKS = [
   { href: "/#story", label: "How it works" },
@@ -42,7 +43,10 @@ export function SiteNav() {
           <a key={item.href} href={item.href}>{item.label}</a>
         ))}
       </nav>
-      <a href="/workspace" className="site-signin">Reviewer sign-in</a>
+      <div className="site-live">
+        <LiveStatus />
+        <a href="/workspace" className="site-signin">Reviewer sign-in</a>
+      </div>
       <button type="button" className="site-menu-button" popoverTarget="site-menu" aria-label="Open menu">
         <Icon name="menu" />
       </button>

@@ -378,3 +378,50 @@ test("the landing page shows all its content without JavaScript", async () => {
     await browser.close();
   }
 });
+
+test("text on every public page has readable contrast", async () => {
+  const url = new URL(process.env.CAUSIVERN_TEST_WEB_URL ?? "http://127.0.0.1:3000");
+  const browser = await chromium.launch({ executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined });
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+    const tabs = ["", "&tab=investigation", "&tab=evidence", "&tab=change", "&tab=audit"].map((tab) => `/demo?incident=${SAMPLE}${tab}`);
+    await Promise.all(["/", "/demo", "/proof", ...tabs].map(async (route) => {
+      const page = await context.newPage();
+      await page.goto(new URL(route, url).href, { waitUntil: "networkidle" });
+      const poor = await page.evaluate(() => {
+        // Paint colours through a canvas, so any CSS colour syntax becomes plain RGBA.
+        const pen = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+        const rgba = (color) => {
+          pen.clearRect(0, 0, 1, 1);
+          pen.fillStyle = color;
+          pen.fillRect(0, 0, 1, 1);
+          const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+          return [r, g, b, a / 255];
+        };
+        const over = (top, base) => [0, 1, 2].map((i) => top[i] * top[3] + base[i] * (1 - top[3]));
+        const light = (color) => {
+          const [r, g, b] = color.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const found = [];
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const el = node.parentElement;
+          if (!node.textContent.trim() || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || el.closest("script,style,.skip-link")) continue;
+          const chain = [];
+          for (let at = el; at; at = at.parentElement) chain.unshift(rgba(getComputedStyle(at).backgroundColor));
+          // The page's own gradient is darkest at #07061a and lightest near #1c1650; use the lighter end.
+          const base = chain.reduce((under, layer) => over(layer, under), [28, 22, 80]);
+          const text = over(rgba(getComputedStyle(el).color), base);
+          const [a, b] = [light(text), light(base)].sort((x, y) => y - x);
+          const ratio = (a + 0.05) / (b + 0.05);
+          if (ratio < 4.5) found.push(`${ratio.toFixed(2)} ${el.className || el.tagName}: ${node.textContent.trim().slice(0, 40)}`);
+        }
+        return [...new Set(found)].slice(0, 8);
+      });
+      assert.deepEqual(poor, [], `${route}: text is hard to read`);
+    }));
+  } finally {
+    await browser.close();
+  }
+});
