@@ -81,6 +81,7 @@ _WORKSPACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 # Only one investigation per incident may be running or waiting for a decision.
 _OPEN_STATES = ("investigating", "awaiting_review")
 MAX_BACKGROUND_RUNS = 2
+LOCAL_WORKSPACE = "local"
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS mw_incidents (
@@ -536,6 +537,53 @@ class SqliteWorkspaceStore(RelationalWorkspaceStore):
             self._db.executescript(_SCHEMA)
         finally:
             os.close(lock_fd)
+
+    def import_single_tenant(self, workspace_id: str) -> int:
+        """Copy history written by the older single-token API into one workspace.
+
+        Both APIs share this file, the fingerprint key and the run document format. The
+        old tables are only read, and rows already imported or since changed are kept,
+        so running this at every start is safe. Returns the number of new incidents.
+        """
+        with self._lock:
+            found = self._db.execute(
+                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN "
+                "('incidents', 'runs', 'start_keys', 'active_runs')"
+            ).fetchone()[0]
+            if found != 4:
+                return 0
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                imported = self._db.execute(
+                    "INSERT OR IGNORE INTO mw_incidents "
+                    "(workspace_id, id, digest, bundle, incident) "
+                    "SELECT ?, id, digest, bundle, incident FROM incidents ORDER BY rowid",
+                    (workspace_id,),
+                ).rowcount
+                self._db.execute(
+                    "INSERT OR IGNORE INTO mw_runs "
+                    "(workspace_id, id, incident_id, state, document) "
+                    "SELECT ?, id, incident_id, json_extract(document, '$.state'), document "
+                    "FROM runs ORDER BY rowid",
+                    (workspace_id,),
+                )
+                self._db.execute(
+                    "INSERT OR IGNORE INTO mw_start_keys "
+                    "(workspace_id, incident_id, idempotency_key, run_id) "
+                    "SELECT ?, incident_id, idempotency_key, run_id FROM start_keys",
+                    (workspace_id,),
+                )
+                self._db.execute(
+                    "INSERT OR IGNORE INTO mw_active_runs "
+                    "(workspace_id, incident_id, run_id) "
+                    "SELECT ?, incident_id, run_id FROM active_runs",
+                    (workspace_id,),
+                )
+                self._db.execute("COMMIT")
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+            return int(imported)
 
 
 class PostgresWorkspaceStore(RelationalWorkspaceStore):
@@ -1244,7 +1292,20 @@ def _parse_approved_accounts(policy: str) -> dict[str, tuple[PoolAccount, ...]]:
 
 def create_scoped_app_from_env() -> FastAPI:
     """Entrypoint factory for: uvicorn causivern_api.multiworker:create_scoped_app_from_env --factory."""
-    authenticator = WorkspaceAuthenticator.from_env("CAUSIVERN_WORKSPACE_TOKENS")
+    # One operator with one token (local Compose) needs no JSON token map. Hosted
+    # deployments never fall back: they must name their workspaces.
+    single_token = (
+        os.environ.get("CAUSIVERN_API_TOKEN", "")
+        if not os.environ.get("CAUSIVERN_WORKSPACE_TOKENS")
+        and not os.environ.get("CAUSIVERN_PRINCIPALS")
+        and os.environ.get("CAUSIVERN_REQUIRE_POSTGRES") != "1"
+        else ""
+    )
+    authenticator = (
+        WorkspaceAuthenticator({LOCAL_WORKSPACE: single_token})
+        if single_token
+        else WorkspaceAuthenticator.from_env("CAUSIVERN_WORKSPACE_TOKENS")
+    )
     db_path = Path(os.environ.get("CAUSIVERN_DB_PATH") or "data/causivern.sqlite3")
     dsn = os.environ.get("CAUSIVERN_DATABASE_URL")
     if os.environ.get("CAUSIVERN_REQUIRE_POSTGRES") == "1":
@@ -1270,6 +1331,8 @@ def create_scoped_app_from_env() -> FastAPI:
         if dsn
         else SqliteWorkspaceStore(db_path)
     )
+    if single_token and isinstance(store, SqliteWorkspaceStore):
+        store.import_single_tenant(LOCAL_WORKSPACE)
     byok_service: ByokSettingsService | None = None
     if os.environ.get("CAUSIVERN_VAULT_KEY"):
         master_key = load_master_key_from_env("CAUSIVERN_VAULT_KEY")
