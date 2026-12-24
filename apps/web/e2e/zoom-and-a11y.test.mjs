@@ -7,6 +7,8 @@ import { chromium } from "playwright";
 // semantic landmarks, duplicate IDs, form labels, and visible keyboard focus.
 // The complete synthetic fixture incident, rendered on the public demo.
 const SAMPLE = "f77d6361-b6eb-54f7-80f9-ffc33aefa12b";
+// A recorded run whose proposed change adds and removes lines.
+const WITH_PATCH = "5e5c8c09-09d7-52a9-8ed1-890f711241da";
 const VIEWPORTS = [
   { name: "desktop-1440", width: 1440, height: 900 },
   { name: "zoom-200-1280", width: 640, height: 360 },
@@ -385,7 +387,7 @@ test("text on every public page has readable contrast", async () => {
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
     const tabs = ["", "&tab=investigation", "&tab=evidence", "&tab=change", "&tab=audit"].map((tab) => `/demo?incident=${SAMPLE}${tab}`);
-    await Promise.all(["/", "/demo", "/proof", ...tabs].map(async (route) => {
+    await Promise.all(["/", "/demo", "/proof", `/demo?incident=${WITH_PATCH}&tab=change`, ...tabs].map(async (route) => {
       const page = await context.newPage();
       await page.goto(new URL(route, url).href, { waitUntil: "networkidle" });
       const poor = await page.evaluate(() => {
