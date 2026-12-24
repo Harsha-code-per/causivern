@@ -1,7 +1,6 @@
-// Workspace data loader. Uses the authenticated live API when CAUSIVERN_API_URL and
-// CAUSIVERN_API_TOKEN are configured on the server; otherwise serves validated offline
+// Workspace data loader. Reads the live API as the given caller; without one it serves validated offline
 // synthetic fixtures from scripts/generate_ui_fixtures.py (checked by test_ui_fixtures.py).
-import { fetchLiveWorkspace, getApiConfig, type LiveWorkspaceSnapshot } from "./api";
+import { SignedOutError, fetchLiveWorkspace, type ApiConfig, type LiveWorkspaceSnapshot } from "./api";
 import type { ApprovalPackage, Run } from "./contracts.generated";
 import { RECORDED } from "./recorded";
 import fixtures from "./workspace-fixtures.json";
@@ -26,11 +25,11 @@ export type WorkspaceResult = PageContext & (
   | { status: "empty"; mode: WorkspaceMode; message?: string }
   | { status: "error"; mode: WorkspaceMode; message: string });
 
-// "fixture" forces synthetic data, for the public demo: it never calls the live API.
+// Without a config it returns synthetic data, for the public demo: it never calls the live API.
 export async function loadWorkspace(
   view: string | undefined,
   offset = 0,
-  source: "auto" | "fixture" = "auto",
+  config: ApiConfig | null = null,
 ): Promise<WorkspaceResult> {
   if (view === "empty") {
     return { status: "empty", mode: "fixture" };
@@ -43,7 +42,6 @@ export async function loadWorkspace(
         "Incidents could not be loaded. Reload the page. If this keeps happening, the API is not reachable.",
     };
   }
-  const config = source === "auto" ? getApiConfig() : null;
   if (config) {
     try {
       const snapshot = await fetchLiveWorkspace(config, offset);
@@ -76,12 +74,12 @@ export async function loadWorkspace(
         page: snapshot,
         notice: notes.length > 0 ? notes.join(" ") : undefined,
       };
-    } catch {
+    } catch (error) {
+      if (error instanceof SignedOutError) throw error;
       return {
         status: "error",
         mode: "live",
-        message:
-          "The live Causivern API could not be reached or rejected the request. Check API health and credentials.",
+        message: "The live system did not answer. It may still be starting.",
       };
     }
   }

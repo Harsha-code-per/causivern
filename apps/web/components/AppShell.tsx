@@ -9,11 +9,12 @@ export type ConnectionStatus = "live" | "sample" | "unreachable";
 export type RecentItem = { id: string; href: string; title: string; current: boolean };
 
 const NAV: { section: ShellSection; href: string; label: string }[] = [
-  { section: "incidents", href: "/workspace", label: "Incidents" },
+  { section: "incidents", href: "/workspace", label: "Your incidents" },
   { section: "demo", href: "/demo", label: "Demo" },
   { section: "proof", href: "/proof", label: "Results" },
-  { section: "providers", href: "/settings", label: "Providers" },
 ];
+// Server settings: shown only once the operator is there, so nobody else meets its password.
+const OPERATOR_NAV: typeof NAV = [{ section: "providers", href: "/settings", label: "Providers" }];
 
 export function BrandMark() {
   // Two routes converging on one node: many signals, one cause.
@@ -53,7 +54,7 @@ export function AppShell({
         </div>
         <div className="rail-body" id="rail-body">
           <nav aria-label="Workspace navigation" className="rail-nav">
-            {NAV.map((item) => (
+            {(section === "providers" ? [...NAV, ...OPERATOR_NAV] : NAV).map((item) => (
               <a
                 key={item.section}
                 href={item.href}
@@ -65,6 +66,15 @@ export function AppShell({
                 <span className="rail-tip" aria-hidden="true">{item.label}</span>
               </a>
             ))}
+            {section === "incidents" && status !== "sample" && (
+              <form action="/api/signout" method="post">
+                <button type="submit" className="nav-link">
+                  <Icon name="signout" />
+                  <span className="rail-label">Sign out</span>
+                  <span className="rail-tip" aria-hidden="true">Sign out</span>
+                </button>
+              </form>
+            )}
           </nav>
           {recent.length > 0 && (
             <nav aria-label="Recent incidents" className="rail-recent">

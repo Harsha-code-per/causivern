@@ -106,7 +106,27 @@ test("handleIngestIncident forwards valid JSON bundle and returns safe id", asyn
   assert.equal(res.headers.get("cache-control"), "no-store");
   assert.deepEqual(await res.json(), { id: INC_ID });
   assert.equal(seen[0].path, "/incidents");
-  assert.equal(seen[0].body, '{"schema_version":"1.0","records":[]}');
+  assert.equal(new TextDecoder().decode(seen[0].body as Uint8Array), '{"schema_version":"1.0","records":[]}');
+});
+
+test("handleIngestIncident passes a zip on untouched and refuses other binary files", async () => {
+  const seen: RequestInit[] = [];
+  const deps = {
+    hasConfig: true,
+    configuredOrigin: ORIGIN,
+    authStatus: () => 200 as const,
+    fetchUpstream: async (_path: string, init: RequestInit) => {
+      seen.push(init);
+      return new Response(JSON.stringify({ id: INC_ID }), { status: 201 });
+    },
+  };
+  const send = (bytes: Uint8Array<ArrayBuffer>) =>
+    handleIngestIncident(new Request("http://127.0.0.1:3000/api/incidents", { method: "POST", headers: { origin: ORIGIN }, body: bytes }), deps);
+  const zip = new Uint8Array([0x50, 0x4b, 3, 4, 0xff, 0xfe, 0]);
+  assert.equal((await send(zip)).status, 201);
+  assert.deepEqual(seen[0].body, zip);
+  assert.equal((await send(new Uint8Array([0xff, 0xd8, 0xff]))).status, 400);
+  assert.equal(seen.length, 1);
 });
 
 test("handleStartRun enforces CSRF, UUID, auth, idempotency key, and forwards cleanly", async () => {

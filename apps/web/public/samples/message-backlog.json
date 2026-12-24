@@ -1,0 +1,86 @@
+{
+ "schema_version": "1.0",
+ "bundle_id": "unseen-false-alarm-1",
+ "created_at": "2026-12-20T08:20:00Z",
+ "signals": [
+  {
+   "source_id": "s1",
+   "source": "alert",
+   "component": "pubsub",
+   "observed_at": "2026-12-20T08:15:00Z",
+   "summary": "High unacknowledged message backlog on Pub/Sub subscription telemetry-ingest-sub (backlog > 650,000, oldest message age > 14m)"
+  }
+ ],
+ "records": [
+  {
+   "source_id": "r1",
+   "source": "alert",
+   "component": "pubsub",
+   "observed_at": "2026-12-20T08:15:00Z",
+   "content": "AlertName: PubSubSubscriptionBacklogHigh\nSeverity: CRITICAL\nResource: projects/logistics-data-prod/subscriptions/telemetry-ingest-sub\nMetric: pubsub.googleapis.com/subscription/num_undelivered_messages\nValue: 684210\nThreshold: 100000\nOldestUnackedMessageAge: 840s\nStatus: FIRING"
+  },
+  {
+   "source_id": "r2",
+   "source": "configuration",
+   "component": "infra-config",
+   "observed_at": "2026-12-20T07:45:00Z",
+   "content": "{\n  \"maintenance_windows\": [\n    {\n      \"name\": \"telemetry_bq_partition_recluster\",\n      \"target_table\": \"logistics_telemetry.raw_vehicle_events\",\n      \"schedule_cron\": \"0 8 * * 0\",\n      \"duration_minutes\": 30,\n      \"actions\": [\n        \"drain_dataflow_job: df-telemetry-bq-stream\",\n        \"run_bq_clustering_procedure\",\n        \"resume_dataflow_job: df-telemetry-bq-stream\"\n      ]\n    }\n  ]\n}"
+  },
+  {
+   "source_id": "r3",
+   "source": "execution",
+   "component": "airflow",
+   "observed_at": "2026-12-20T08:01:05Z",
+   "content": "[2026-12-20 08:01:05,112] {taskinstance.py:1204} INFO - Running task: dag_id=dag_weekly_telemetry_maintenance, task_id=drain_dataflow_ingestion, execution_date=2026-12-20T08:00:00+00:00\n[2026-12-20 08:01:18,450] {gcp_dataflow_hook.py:230} INFO - Initiated drain request for Dataflow job df-telemetry-bq-stream (ID: 2026-12-20_00_00_01-98401928301)\n[2026-12-20 08:02:40,891] {taskinstance.py:1280} INFO - Task drain_dataflow_ingestion state: SUCCESS"
+  },
+  {
+   "source_id": "r4",
+   "source": "log",
+   "component": "dataflow",
+   "observed_at": "2026-12-20T08:02:35Z",
+   "content": "2026-12-20T08:02:35.401Z [INFO] [System] Job 2026-12-20_00_00_01-98401928301 (df-telemetry-bq-stream) status changed from JOB_STATE_DRAINING to JOB_STATE_DRAINED by service account sa-airflow-maintenance@logistics-data-prod.iam.gserviceaccount.com."
+  },
+  {
+   "source_id": "r5",
+   "source": "log",
+   "component": "bigquery",
+   "observed_at": "2026-12-20T08:03:10Z",
+   "content": "{\n  \"jsonPayload\": {\n    \"message\": \"Job logistics-data-prod:US.bqujob_maint_20261220_080300 started\",\n    \"query\": \"CALL logistics_telemetry.optimize_and_recluster_partitions('raw_vehicle_events')\",\n    \"user\": \"sa-airflow-maintenance@logistics-data-prod.iam.gserviceaccount.com\",\n    \"statementType\": \"SCRIPT\"\n  },\n  \"resource\": {\"type\": \"bigquery_resource\"}\n}"
+  },
+  {
+   "source_id": "r6",
+   "source": "log",
+   "component": "gke",
+   "observed_at": "2026-12-20T08:12:00Z",
+   "content": "2026-12-20T08:12:00.043Z [INFO] fleet-routing-api-5c9b7764d-9zk84 GET /healthz 200 OK 1.2ms user_agent=\"KubeProbe/1.28\""
+  },
+  {
+   "source_id": "r7",
+   "source": "execution",
+   "component": "dbt",
+   "observed_at": "2026-12-20T07:58:30Z",
+   "content": "07:58:30  Finished running 14 table models, 22 view models in 4 minutes 12 seconds.\n07:58:30  Completed successfully.\n07:58:30  Done. PASS=36 WARN=0 ERROR=0 SKIP=0 TOTAL=36"
+  },
+  {
+   "source_id": "r8",
+   "source": "metric",
+   "component": "kafka",
+   "observed_at": "2026-12-20T08:14:00Z",
+   "content": "kafka_server_replica_manager_underreplicatedpartitions{broker=\"kafka-node-03\",cluster=\"carrier-events\"} 0"
+  },
+  {
+   "source_id": "r9",
+   "source": "change",
+   "component": "github",
+   "observed_at": "2026-12-20T06:30:00Z",
+   "content": "commit e4f891a2b\nAuthor: dev-ops-bot <dev-ops@logistics-domain.internal>\nDate:   Sun Dec 20 06:30:00 2026 +0000\n\n    chore(ui): bump tracking portal web components version to v2.14.1"
+  },
+  {
+   "source_id": "r10",
+   "source": "metric",
+   "component": "pubsub",
+   "observed_at": "2026-12-20T08:16:00Z",
+   "content": "pubsub_subscription_num_undelivered_messages{subscription=\"telemetry-ingest-sub\"}\n2026-12-20T07:55:00Z 1250\n2026-12-20T08:00:00Z 1420\n2026-12-20T08:05:00Z 185000\n2026-12-20T08:10:00Z 420000\n2026-12-20T08:15:00Z 684210"
+  }
+ ]
+}

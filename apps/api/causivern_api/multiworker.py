@@ -73,6 +73,13 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from .accounts import (
+    ACCOUNTS_SCHEMA,
+    SESSION_PREFIX,
+    Accounts,
+    create_accounts_router,
+    is_account,
+)
 from .settings_api import create_settings_router, install_safe_validation_handler
 from .storage import decode_run, encode_run
 
@@ -83,7 +90,8 @@ _OPEN_STATES = ("investigating", "awaiting_review")
 MAX_BACKGROUND_RUNS = 2
 LOCAL_WORKSPACE = "local"
 
-_SCHEMA = """
+_SCHEMA = (
+    """
 CREATE TABLE IF NOT EXISTS mw_incidents (
     workspace_id TEXT NOT NULL,
     id TEXT NOT NULL,
@@ -117,6 +125,8 @@ CREATE TABLE IF NOT EXISTS mw_active_runs (
     PRIMARY KEY (workspace_id, incident_id)
 );
 """
+    + ACCOUNTS_SCHEMA
+)
 
 
 class StoreConflictError(RuntimeError):
@@ -804,13 +814,35 @@ def create_scoped_app(
             headers={"Cache-Control": "no-store"},
         )
 
+    accounts = Accounts(store) if isinstance(store, RelationalWorkspaceStore) else None
+
+    def principal_for(authorization: str | None) -> Principal:
+        """An operator token, or the session of a signed-in account."""
+        scheme, _, token = (authorization or "").partition(" ")
+        if accounts and scheme.lower() == "bearer" and token.startswith(SESSION_PREFIX):
+            account = accounts.account_for(token)
+            if account is None:
+                raise HTTPException(401, "missing or invalid token")
+            return Principal(account, account)
+        return authenticator.authenticate_principal(authorization)
+
     def require_workspace(
         authorization: Annotated[str | None, Header()] = None,
     ) -> str:
-        return authenticator.authenticate(authorization)
+        return principal_for(authorization).workspace_id
 
+    def require_operator(
+        authorization: Annotated[str | None, Header()] = None,
+    ) -> str:
+        workspace_id = principal_for(authorization).workspace_id
+        if is_account(workspace_id):
+            raise HTTPException(403, "only the operator may do this")
+        return workspace_id
+
+    if accounts is not None:
+        app.include_router(create_accounts_router(accounts, require_operator))
     if byok_service is not None:
-        app.include_router(create_settings_router(byok_service, require_workspace))
+        app.include_router(create_settings_router(byok_service, require_operator))
 
     def _now() -> datetime:
         return datetime.now(UTC)
@@ -925,6 +957,8 @@ def create_scoped_app(
                 raise HTTPException(422, str(exc)) from None
             incident = adapter.project_incident(redact)
             digest = _canonical_digest(bundle, store)
+            if accounts and not store.incident_exists(workspace_id, incident.id):
+                accounts.check_space(workspace_id, len(safe_bundle))
             created, stored_digest, _, stored_json = store.put_incident(
                 workspace_id,
                 incident.id,
@@ -986,6 +1020,8 @@ def create_scoped_app(
                 409,
                 "an investigation for this incident is running or awaiting review",
             )
+        if accounts is not None:
+            await run_in_threadpool(accounts.spend_run, workspace_id)
         adapter = BundleAdapter.from_json(stored[1])
         # Stable, scoped identity survives a crash between checkpoint and Run commit.
         run_id = UUID(
@@ -1193,7 +1229,7 @@ def create_scoped_app(
         response: Response,
         authorization: Annotated[str | None, Header()] = None,
     ) -> ReviewRecord:
-        principal = authenticator.authenticate_principal(authorization)
+        principal = await run_in_threadpool(principal_for, authorization)
         workspace_id = principal.workspace_id
         actor_id = principal.actor_id
         response.headers["Cache-Control"] = "no-store"
@@ -1217,6 +1253,11 @@ def create_scoped_app(
                 inc = store.get_incident(workspace_id, incident_id)
                 if inc is None:
                     raise ReviewError(404, "incident not found")
+                if accounts is not None:
+                    try:
+                        accounts.spend_run(workspace_id)
+                    except HTTPException as exc:
+                        raise ReviewError(exc.status_code, str(exc.detail)) from None
                 if checkpoints is not None:
                     result, _ = asyncio.run(
                         run_resumable_investigation(

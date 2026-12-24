@@ -20,11 +20,29 @@ function noStoreJson(body: unknown, status: number): Response {
   });
 }
 
+/** Zip archives start with these four bytes. */
+export const isZip = (bytes: Uint8Array): boolean =>
+  bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
+
 export async function readBoundedText(
   request: Request,
   limitBytes: number,
   label: string,
 ): Promise<{ ok: true; text: string } | { ok: false; status: number; detail: string }> {
+  const read = await readBoundedBytes(request, limitBytes, label);
+  if (!read.ok) return read;
+  try {
+    return { ok: true, text: new TextDecoder("utf-8", { fatal: true }).decode(read.bytes) };
+  } catch {
+    return { ok: false, status: 400, detail: "invalid UTF-8 request body" };
+  }
+}
+
+async function readBoundedBytes(
+  request: Request,
+  limitBytes: number,
+  label: string,
+): Promise<{ ok: true; bytes: Uint8Array<ArrayBuffer> } | { ok: false; status: number; detail: string }> {
   const declared = request.headers.get("content-length");
   if (declared !== null) {
     if (!/^[0-9]+$/.test(declared)) {
@@ -36,7 +54,7 @@ export async function readBoundedText(
   }
   const stream = request.body;
   if (!stream) {
-    return { ok: true, text: "" };
+    return { ok: true, bytes: new Uint8Array(0) };
   }
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
@@ -61,11 +79,7 @@ export async function readBoundedText(
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  try {
-    return { ok: true, text: new TextDecoder("utf-8", { fatal: true }).decode(merged) };
-  } catch {
-    return { ok: false, status: 400, detail: "invalid UTF-8 request body" };
-  }
+  return { ok: true, bytes: merged };
 }
 
 function safeIngestError(status: number): string {
@@ -78,8 +92,11 @@ function safeIngestError(status: number): string {
   if (status === 413) {
     return "Incident bundle exceeds the 4 MiB size limit.";
   }
+  if (status === 507) {
+    return "Your workspace is full (20 MiB).";
+  }
   if (status === 401 || status === 403) {
-    return "API authentication failed for bundle upload.";
+    return "Your session has ended. Sign in again.";
   }
   if (status === 503) {
     return "Causivern API storage is temporarily unavailable.";
@@ -97,8 +114,11 @@ function safeStartRunError(status: number): string {
   if (status === 400 || status === 422) {
     return "Invalid start-investigation request.";
   }
+  if (status === 429) {
+    return "You have used today's 30 investigations. The count resets at midnight UTC.";
+  }
   if (status === 401 || status === 403) {
-    return "API authentication failed when starting investigation.";
+    return "Your session has ended. Sign in again.";
   }
   if (status === 503) {
     return "Causivern API is temporarily unavailable.";
@@ -128,31 +148,34 @@ export async function handleIngestIncident(
   }
   const auth = deps.authStatus(request.headers.get("authorization"));
   if (auth !== 200) {
-    return noStoreJson({ detail: "reviewer authentication required" }, auth);
+    return noStoreJson({ detail: "sign in first" }, auth);
   }
-  const read = await readBoundedText(request, MAX_BUNDLE_BYTES, "incident bundle");
+  const read = await readBoundedBytes(request, MAX_BUNDLE_BYTES, "incident bundle");
   if (!read.ok) {
     return noStoreJson({ detail: read.detail }, read.status);
   }
-  if (!read.text.trim()) {
-    return noStoreJson({ detail: "incident bundle file is empty" }, 400);
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(read.text);
-  } catch {
-    // Never echo raw bundle content.
-    return noStoreJson({ detail: "incident bundle must be valid JSON" }, 400);
-  }
-  if (!parsed || typeof parsed !== "object") {
-    return noStoreJson({ detail: "incident must be a JSON object or list" }, 422);
+  const zip = isZip(read.bytes);
+  // The API unpacks archives itself, in memory and with its own limits.
+  if (!zip) {
+    let parsed: unknown;
+    try {
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(read.bytes);
+      if (!text.trim()) return noStoreJson({ detail: "incident bundle file is empty" }, 400);
+      parsed = JSON.parse(text);
+    } catch {
+      // Never echo raw bundle content.
+      return noStoreJson({ detail: "incident bundle must be valid JSON or a zip" }, 400);
+    }
+    if (!parsed || typeof parsed !== "object") {
+      return noStoreJson({ detail: "incident must be a JSON object or list" }, 422);
+    }
   }
 
   try {
     const upstream = await deps.fetchUpstream("/incidents", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: read.text,
+      headers: { "Content-Type": zip ? "application/zip" : "application/json", Accept: "application/json" },
+      body: read.bytes,
     });
     if (!upstream.ok) {
       return noStoreJson({ detail: safeIngestError(upstream.status) }, upstream.status);
@@ -186,7 +209,7 @@ export async function handleStartRun(
   }
   const auth = deps.authStatus(request.headers.get("authorization"));
   if (auth !== 200) {
-    return noStoreJson({ detail: "reviewer authentication required" }, auth);
+    return noStoreJson({ detail: "sign in first" }, auth);
   }
   const read = await readBoundedText(request, MAX_START_RUN_BYTES, "start-run request");
   if (!read.ok) {

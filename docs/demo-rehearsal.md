@@ -2,7 +2,7 @@
 
 Target runtime: **7 minutes** (+ 3 minutes Q&A). Always keep the offline synthetic replay ready in a second terminal so a network or provider outage never stalls the demo.
 
-**Prerequisites:** preflight and replay scripts are available. Live UI segments require the authenticated reviewer workspace and a configured reviewer session. Otherwise, demonstrate the authenticated API and exported packages. The live API uses deterministic investigation; model routing is a standalone capability.
+**Prerequisites:** preflight and replay scripts are available. Live UI segments need an account: create one at `/signup`. Otherwise, demonstrate the authenticated API and exported packages. The live API uses deterministic investigation; model routing is a standalone capability.
 
 ## Pre-Demo Checklist (T-15 min)
 
@@ -18,8 +18,8 @@ Target runtime: **7 minutes** (+ 3 minutes Q&A). Always keep the offline synthet
 | Window | Segment | What to Show | Exact Proof Point |
 |---|---|---|---|
 | `0:00–0:45` | Problem & guardrails | Show `README.md` / design diagram | Strictly read-only investigated systems, even after human approval; zero-cost local stack. |
-| `0:45–2:00` | Ingest & investigate | Upload an unfamiliar v1 bundle in the Reviewer UI (or via `POST /incidents` and `POST /incidents/{id}/runs`) | Deterministic `BundleAdapter` + bounded `ReadOnlyEvidenceTools`; returns `201` for the incident and `202` with a validated `Run` through the CSRF-checked server-side proxy. |
-| `2:00–3:30` | Evidence-grounded RCA | Open the Reviewer UI (`http://localhost:3000`) | One-screen summary (outcome, severity, class, confidence meter), visual + textual causal chain, clickable evidence jump links with SHA-256 provenance. |
+| `0:45–2:00` | Ingest & investigate | Upload an unfamiliar v1 bundle in the workspace (or via `POST /incidents` and `POST /incidents/{id}/runs`) | Deterministic `BundleAdapter` + bounded `ReadOnlyEvidenceTools`; returns `201` for the incident and `202` with a validated `Run` through the CSRF-checked server-side proxy. |
+| `2:00–3:30` | Evidence-grounded RCA | Open the workspace (`http://localhost:3000`) | One-screen summary (outcome, severity, class, confidence meter), visual + textual causal chain, clickable evidence jump links with SHA-256 provenance. |
 | `3:30–4:30` | Security & honesty | Ingest and start runs for `ambiguous-two-candidates`, `injection-in-log`, and `secret-in-log` | Ambiguous case abstains (`confidence <= 0.5`) with missing evidence; instruction-like log flagged & excluded from causes; secrets masked before persistence/export. |
 | `4:30–5:45` | Human review gate | Use a verified partial run to show disabled approval, then approve/reject a `complete` run & export Markdown | `ReviewPanel` confirmation step, replay-safe UUID `idempotency_key`, stale revision `409`, escaped Markdown download (`package.md`). |
 | `5:45–6:30` | Zero-cost resilience | Show `docs/model-pool.md` & fallback drill | Show standalone free-only model pool configuration and offline synthetic replay (`manifest.json`). |

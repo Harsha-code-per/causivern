@@ -45,7 +45,8 @@ export function SiteNav() {
       </nav>
       <div className="site-live">
         <LiveStatus />
-        <a href="/workspace" className="site-signin">Reviewer sign-in</a>
+        <a href="/signin" className="site-signin">Sign in</a>
+        <a href="/signup" className="btn btn-sodium site-signup">Sign up</a>
       </div>
       <button type="button" className="site-menu-button" popoverTarget="site-menu" aria-label="Open menu">
         <Icon name="menu" />
@@ -56,7 +57,7 @@ export function SiteNav() {
           <Icon name="close" />
         </button>
         <nav aria-label="Menu">
-          {[...LINKS, { href: "/workspace", label: "Reviewer sign-in" }].map((item) => (
+          {[...LINKS, { href: "/signin", label: "Sign in" }, { href: "/signup", label: "Sign up" }].map((item) => (
             <a key={item.href} href={item.href} onClick={() => menu.current?.hidePopover()}>{item.label}</a>
           ))}
         </nav>

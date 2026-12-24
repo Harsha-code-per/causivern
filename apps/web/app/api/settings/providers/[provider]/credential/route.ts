@@ -1,5 +1,5 @@
 import { apiFetch, getApiConfig } from "../../../../../../lib/api";
-import { isAllowedOrigin, requireReviewer } from "../../../../../../lib/web-auth";
+import { isAllowedOrigin, requireOperator } from "../../../../../../lib/web-auth";
 import {
   isValidProvider,
   noStoreJson,
@@ -23,7 +23,7 @@ export async function PUT(
   if (!config) {
     return noStoreJson({ detail: "live API is not configured" }, 503);
   }
-  const denied = requireReviewer(request);
+  const denied = requireOperator(request);
   if (denied) return denied;
 
   const read = await readBoundedText(request, MAX_KEY_BODY_BYTES);
@@ -82,7 +82,7 @@ export async function DELETE(
   if (!config) {
     return noStoreJson({ detail: "live API is not configured" }, 503);
   }
-  const denied = requireReviewer(request);
+  const denied = requireOperator(request);
   if (denied) return denied;
   try {
     const upstream = await apiFetch(

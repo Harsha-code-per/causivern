@@ -53,6 +53,7 @@ const ICONS = {
   demo: "M5 3.5v13l11-6.5z",
   proof: "M4 10.5l4 4 8-9",
   providers: "M10 3v3M10 14v3M3 10h3M14 10h3M5.2 5.2l2.1 2.1M12.7 12.7l2.1 2.1M5.2 14.8l2.1-2.1M12.7 7.3l2.1-2.1",
+  signout: "M8 4H4v12h4M8 10h9M13.5 6.5L17 10l-3.5 3.5",
   panel: "M3 4.5h14v11H3zM8 4.5v11",
   menu: "M3 7h14M3 13h14",
   close: "M5 5l10 10M15 5L5 15",

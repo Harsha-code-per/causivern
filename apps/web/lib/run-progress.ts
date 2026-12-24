@@ -103,7 +103,7 @@ export async function handleRunEvents(request: Request, runId: string, deps: Eve
   if (!UUID_RE.test(runId)) return reply({ detail: "invalid run identifier" }, 400);
   if (!deps.hasConfig) return reply({ detail: "live API is not configured" }, 503);
   const auth = deps.authStatus(request.headers.get("authorization"));
-  if (auth !== 200) return reply({ detail: "reviewer authentication required" }, auth);
+  if (auth !== 200) return reply({ detail: "sign in first" }, auth);
   const after = new URL(request.url).searchParams.get("after") ?? "0";
   if (!/^\d{1,9}$/.test(after)) return reply({ detail: "invalid cursor" }, 400);
   try {

@@ -32,7 +32,7 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
     });
     const page = await context.newPage();
 
-    for (const route of ["/", "/demo", `/demo?incident=${SAMPLE}&tab=evidence`, "/proof", "/workspace", "/settings"]) {
+    for (const route of ["/", "/demo", `/demo?incident=${SAMPLE}&tab=evidence`, "/proof", "/signup", "/signin?error=wrong", "/workspace", "/settings"]) {
       for (const vp of VIEWPORTS) {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         const response = await page.goto(new URL(route, url).href, {
@@ -387,7 +387,7 @@ test("text on every public page has readable contrast", async () => {
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
     const tabs = ["", "&tab=investigation", "&tab=evidence", "&tab=change", "&tab=audit"].map((tab) => `/demo?incident=${SAMPLE}${tab}`);
-    await Promise.all(["/", "/demo", "/proof", `/demo?incident=${WITH_PATCH}&tab=change`, ...tabs].map(async (route) => {
+    await Promise.all(["/", "/demo", "/proof", "/signup", "/signin?error=wrong", `/demo?incident=${WITH_PATCH}&tab=change`, ...tabs].map(async (route) => {
       const page = await context.newPage();
       await page.goto(new URL(route, url).href, { waitUntil: "networkidle" });
       const poor = await page.evaluate(() => {
