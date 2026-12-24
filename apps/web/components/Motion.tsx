@@ -1,5 +1,7 @@
 "use client";
 
+import Lenis from "lenis";
+import "lenis/dist/lenis.css";
 import { useEffect } from "react";
 
 /**
@@ -11,6 +13,7 @@ export const MOTION_SCRIPT = `try{if(matchMedia("(prefers-reduced-motion: no-pre
 /**
  * The page's one motion engine. The CSS decides what moves; this only reports position.
  * - `data-reveal`: gets `data-in` once it has come on screen.
+ * Lenis eases wheel, keyboard and anchor scrolling; the page still scrolls natively, so nothing else changes.
  * - `data-scrub`: gets `--p`, 0 to 1. "pin" measures scroll through a tall section,
  *   "enter" measures an element's rise from the bottom of the screen.
  */
@@ -19,6 +22,7 @@ export function Motion() {
     const root = document.documentElement;
     if (!root.dataset.motion) return;
     root.dataset.motion = "on";
+    const lenis = new Lenis({ autoRaf: true, anchors: true, smoothKeyboard: true });
 
     const seen = new IntersectionObserver(
       (entries) => {
@@ -50,6 +54,7 @@ export function Motion() {
     addEventListener("scroll", queue, { passive: true });
     addEventListener("resize", queue);
     return () => {
+      lenis.destroy();
       cancelAnimationFrame(frame);
       seen.disconnect();
       removeEventListener("scroll", queue);

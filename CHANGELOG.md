@@ -10,6 +10,7 @@
 - Public landing, demo and results pages, a dashboard, a folding sidebar and live investigation progress (#97, #101).
 - Public pages wake the sleeping API host and show when it is ready (#101).
 - Anyone can create an account and investigate their own incident in a private workspace; zip files can be uploaded (#104).
+- The landing page scrolls smoothly, and its opening text arrives as the hero fades; `/health` answers uptime monitors (#107).
 - Docker Compose runs the same API as the hosted site, with the live workspace (#95).
 
 ### Foundation

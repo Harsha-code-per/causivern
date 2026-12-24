@@ -46,6 +46,7 @@ def _start(client: TestClient, incident: str, key: str | None = None):
 
 def test_health_stays_public(client: TestClient) -> None:
     assert client.get("/health").status_code == 200
+    assert client.head("/health").status_code == 200
 
 
 def test_protected_routes_need_a_configured_valid_token(

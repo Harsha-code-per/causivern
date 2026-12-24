@@ -422,6 +422,7 @@ def test_create_scoped_app_from_env_fails_closed_and_wires_vault(
 
     client = TestClient(create_scoped_app_from_env())
     assert client.get("/health").status_code == 200
+    assert client.head("/health").status_code == 200
     assert client.get("/incidents").status_code == 401
     assert client.get("/settings/providers", headers=_HEAD_A).status_code == 200
     cfg_res = client.put(

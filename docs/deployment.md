@@ -119,6 +119,8 @@ Track deployment and smoke checks in [issue #87](https://github.com/Harsha-code-
 
 The hosted database starts fresh. Local SQLite and existing files remain available to offline development. Use synthetic data for the hackathon demo. Confirm the free plans before provisioning. Render sleeps after 15 idle minutes, so every public page calls `GET /api/wake` when it opens. That route needs no password, sends no credentials, takes no input and only asks the API host for `/health`. The page repeats the call every 4 seconds until the host answers, for at most two minutes, then stops, so an idle tab never keeps the host awake. Also, Supabase can pause inactive free projects. Vercel Hobby is for personal, noncommercial use. See [Render Free](https://render.com/docs/free), [Supabase database connections](https://supabase.com/docs/guides/database/connecting-to-postgres), and [Vercel Hobby](https://vercel.com/docs/plans/hobby).
 
+To keep the host awake for judging, point an uptime monitor such as UptimeRobot at `https://<api-host>/health` every 5 minutes. Render gives a workspace 750 free instance hours a month, shared by all its free services, and suspends them all when the hours run out. One service that never sleeps uses up to 744 hours, so pause the monitor after the event. See [Render's free plan](https://render.com/docs/free).
+
 ### Hosted verification
 
 Run the offline suite with `uv run pytest`. To additionally exercise shared PostgreSQL state, set `CAUSIVERN_TEST_POSTGRES_URL` to a disposable empty PostgreSQL database and run `uv run pytest tests/test_multiworker.py tests/test_postgres.py`. Never use the hosted database as a test database.

@@ -304,6 +304,7 @@ async def storage_failure(_: Request, exc: Exception) -> JSONResponse:
     return JSONResponse({"detail": "local storage unavailable"}, status_code=503)
 
 
+@app.head("/health", include_in_schema=False)  # uptime monitors ask with HEAD
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
