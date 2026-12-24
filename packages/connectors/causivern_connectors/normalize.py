@@ -11,12 +11,14 @@ import io
 import json
 import re
 import zipfile
+import zlib
 from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import IO, Any
 
 import simplejson
 from causivern_contracts.models import SourceKind
@@ -399,6 +401,18 @@ class _Builder:
         }
 
 
+def _unzip(source: Path | IO[bytes]) -> Iterator[tuple[str, bytes]]:
+    total = count = 0
+    with zipfile.ZipFile(source) as archive:
+        for info in sorted(archive.infolist(), key=lambda item: item.filename):
+            if info.is_dir() or "__MACOSX" in info.filename:
+                continue
+            count, total = count + 1, total + info.file_size
+            if count > MAX_FILES or total > MAX_BUNDLE_BYTES:
+                raise BundleError("incident exceeds the size limit")
+            yield info.filename, archive.read(info)
+
+
 def _files(path: Path) -> Iterator[tuple[str, bytes]]:
     total = count = 0
     if path.is_dir():
@@ -417,14 +431,7 @@ def _files(path: Path) -> Iterator[tuple[str, bytes]]:
             yield label, read()
         return
     if zipfile.is_zipfile(path):
-        with zipfile.ZipFile(path) as archive:
-            for info in sorted(archive.infolist(), key=lambda item: item.filename):
-                if info.is_dir() or "__MACOSX" in info.filename:
-                    continue
-                count, total = count + 1, total + info.file_size
-                if count > MAX_FILES or total > MAX_BUNDLE_BYTES:
-                    raise BundleError("incident exceeds the size limit")
-                yield info.filename, archive.read(info)
+        yield from _unzip(path)
         return
     if path.stat().st_size > MAX_BUNDLE_BYTES:
         raise BundleError("incident exceeds the size limit")
@@ -435,7 +442,10 @@ def load_incident(path: Path) -> bytes:
     """Return v1 bundle bytes for a v1 file, any JSON file, a folder or a zip."""
     if not path.exists() or path.is_symlink():
         raise BundleError("incident path is missing or is a link")
-    files = list(_files(path))
+    return _bundle_from(list(_files(path)), path.stem)
+
+
+def _bundle_from(files: list[tuple[str, bytes]], name: str) -> bytes:
     if len(files) == 1:
         try:
             BundleAdapter.from_json(files[0][1])
@@ -443,7 +453,7 @@ def load_incident(path: Path) -> bytes:
         except BundleError:
             if _declares_v1(files[0][1]):
                 raise
-    return _convert(files, path.stem)
+    return _convert(files, name)
 
 
 def _declares_v1(raw: bytes) -> bool:
@@ -455,11 +465,16 @@ def _declares_v1(raw: bytes) -> bool:
 
 
 def normalize_upload(body: bytes) -> bytes:
-    """Return v1 bundle bytes for an uploaded JSON document.
+    """Return v1 bundle bytes for an uploaded JSON document or zip archive.
 
     A document that declares ``schema_version`` is meant to be a v1 bundle, so it is
     returned unchanged and any mistake in it is reported instead of being guessed around.
     """
+    if body.startswith(b"PK"):
+        try:
+            return _bundle_from(list(_unzip(BytesIO(body))), "upload")
+        except (zipfile.BadZipFile, NotImplementedError, RuntimeError, zlib.error):
+            raise BundleError("the zip file could not be read") from None
     if _declares_v1(body):
         return body
     try:

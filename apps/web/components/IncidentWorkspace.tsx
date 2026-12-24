@@ -145,7 +145,7 @@ export function IncidentWorkspace({
           {result.status === "error" && live && !unstarted && <AutoRetry />}
           {paging}
           {live ? (
-            <BundleUpload heading="Upload an incident bundle to start an investigation" offset={offset} />
+            <BundleUpload heading="Or use your own incident" samples offset={offset} />
           ) : (
             result.status === "empty" && <p className="prose">Connect the live API to upload incident bundles and start investigations.</p>
           )}
@@ -221,7 +221,8 @@ export function IncidentWorkspace({
           <p className="prose">
             {live
               ? "Each incident shows its latest investigation. Open one to review the evidence and record your decision."
-              : "Synthetic incidents that Causivern investigated with free models. Open one to watch the run and check its evidence. You cannot record a decision here."}
+              : "Synthetic incidents that Causivern investigated with free models. Open one to watch the run and check its evidence."}
+            {!live && <> To investigate your own, <a href="/signup">create a free account</a>.</>}
           </p>
         </div>
         {result.notice && <p role="status" className="review-notice">{result.notice}</p>}

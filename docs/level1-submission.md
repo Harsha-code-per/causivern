@@ -21,6 +21,10 @@ Latest local offline preflight, 2026-12-24: `ok: true`, 15 scenarios, 15 validat
 - **Live authenticated API:** `GET /runs/{run_id}/package` returns the validated `ApprovalPackage`, `GET /runs/{run_id}/trace` returns the exported `RunTrace`, and `GET /runs/{run_id}/package.md` returns the escaped Markdown report. Every request requires the configured bearer token; artifacts derive from the same validated contract and stay read-only.
 - **Reviewer UI downloads (live mode):** Next to the Markdown export in the Human review panel, authenticated reviewers can download the revision-bound JSON approval package (`/api/runs/{run_id}/package.json?revision=N`) and audit trace (`/api/runs/{run_id}/trace?revision=N`). Both proxy routes enforce reviewer auth, UUID/revision validation, `Cache-Control: no-store`, and `X-Content-Type-Options: nosniff`; the API token remains strictly server-side.
 
+## For judges: running your own incident
+
+Create an account at https://causivern.vercel.app/signup, then run a sample or upload a zip or JSON file. No password from us is needed. To run many incidents, use the command line in the [README](../README.md#quick-start), which has no daily limit.
+
 ## Checklist
 
 - [x] Shared v1 Pydantic / JSON Schema / TypeScript contracts (`packages/contracts/`)
@@ -35,6 +39,7 @@ Latest local offline preflight, 2026-12-24: `ok: true`, 15 scenarios, 15 validat
 - [x] Model reasoning loop with quotes verified in code, one retry and honest withholding (`packages/agent/reasoner.py`)
 - [x] Any folder, zip or JSON export accepted (`packages/connectors/normalize.py`)
 - [x] Live evaluation on 18 incidents written by another model ([report](evaluation-report.md))
+- [x] Self-service accounts with private workspaces, and a public demo (`apps/api/causivern_api/accounts.py`)
 - [x] Zero-cost multi-provider model gateway, free pool discovery/routing, and BYOK encrypted vault (`packages/agent/`)
 - [ ] **Owner actions before Level 1 submission:** publish the presentation link, submit it with the repository link on Unstop, and record any organizer-supplied incident results when provided.
 

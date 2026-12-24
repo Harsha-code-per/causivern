@@ -5,7 +5,7 @@
 [![Quality](https://github.com/Harsha-code-per/causivern/actions/workflows/quality.yml/badge.svg)](https://github.com/Harsha-code-per/causivern/actions/workflows/quality.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
 
-[Live site](https://causivern.vercel.app) | [Demo, no sign-in](https://causivern.vercel.app/demo) | [Recorded investigations](docs/evidence/README.md) | [Design document](docs/design-document.md) | [Evaluation report](docs/evaluation-report.md) | [Usage declaration](docs/usage-declaration.md)
+[Live site](https://causivern.vercel.app) | [Demo, no account](https://causivern.vercel.app/demo) | [Create a free account](https://causivern.vercel.app/signup) | [Recorded investigations](docs/evidence/README.md) | [Design document](docs/design-document.md) | [Evaluation report](docs/evaluation-report.md) | [Usage declaration](docs/usage-declaration.md)
 
 ![The Causivern landing page](docs/screenshots/landing.webp)
 
@@ -16,6 +16,13 @@ Built for the Shaastra 2027 FedEx Hackathon at IIT Madras.
 When a data pipeline breaks, the alert usually fires far from the cause. In one incident in this repository, Airflow reports stale shipment quotes at 08:45. Airflow is fine. The cause is a config change 93 minutes earlier, in another service, that cut an API limit from 5000 requests a minute to 60.
 
 Causivern read the ten records, tested three explanations and [named that change in 15 seconds](docs/evidence/api-rate-limit/package.md), using free models.
+
+## Try it in a minute
+
+- **See how it works:** open the [demo](https://causivern.vercel.app/demo). It replays real investigations and needs no account.
+- **Use it yourself:** [create a free account](https://causivern.vercel.app/signup) with an email and a password. You get a private workspace, three sample incidents to run live, and an upload for your own (a zip or any JSON file). Use data you are allowed to share.
+
+It is built for the data engineer on call. [Who it is for and how it sustains itself](docs/product.md).
 
 ## Results
 
@@ -108,15 +115,18 @@ See [security verification](docs/security-verification.md) and [zero-cost operat
 
 ## The web app
 
-![An investigation in the reviewer workspace](docs/screenshots/investigation.webp)
+![An investigation in the workspace](docs/screenshots/investigation.webp)
 
 | Page | Access | What it shows |
 |---|---|---|
 | [`/`](https://causivern.vercel.app) | Public | One recorded incident, told from its alert back to its cause |
 | [`/demo`](https://causivern.vercel.app/demo) | Public | Nine recorded agent runs with step-by-step replay, plus three small samples |
 | [`/proof`](https://causivern.vercel.app/proof) | Public | Every result, including the earlier, worse runs |
-| `/workspace` | Reviewer | Upload an incident, watch it being investigated, record a decision |
-| `/settings` | Reviewer | Free model providers and encrypted keys |
+| `/signup`, `/signin` | Public | Create an account or sign in |
+| `/workspace` | Account | Your own incidents: upload one, watch it being investigated, record a decision |
+| `/settings` | Operator | Free model providers and encrypted keys |
+
+Each account sees only its own workspace, and may run 30 investigations a day. Emails are stored only as a keyed fingerprint.
 
 The API runs on a free host that sleeps after 15 idle minutes. Opening a public page wakes it, and a small light shows when it is ready. The page then stops asking, so an idle tab never keeps the host awake. The public pages do not depend on it.
 
@@ -124,16 +134,14 @@ The pages work with a keyboard, at 200% zoom, with reduced motion and without Ja
 
 ## Run the full stack
 
-You need Docker with Compose. This starts the same API as the hosted site and the live reviewer workspace, with a persistent SQLite database.
+You need Docker with Compose. This starts the same API as the hosted site and the live workspace, with a persistent SQLite database.
 
 ```bash
 export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
-export CAUSIVERN_WEB_ACCESS_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
-echo "Reviewer password: $CAUSIVERN_WEB_ACCESS_TOKEN"
 docker compose up --build
 ```
 
-Open http://localhost:3000/workspace and sign in as `reviewer` with that password. Stop with `docker compose down`; your data is kept.
+Open http://localhost:3000/signup and create an account. It stays on your machine. Stop with `docker compose down`; your data is kept.
 
 Encrypted provider keys, native development, hosting, backup and recovery are covered in the [deployment guide](docs/deployment.md).
 
@@ -154,7 +162,7 @@ This serves the web app with synthetic data at http://localhost:3000. To connect
 |---|---|
 | `CAUSIVERN_API_URL` | API address, for example `http://127.0.0.1:8000`. HTTPS is required outside loopback and Compose. |
 | `CAUSIVERN_API_TOKEN` | API token. It stays on the server and never reaches the browser. |
-| `CAUSIVERN_WEB_ACCESS_TOKEN` | Reviewer password, at least 16 characters and different from the API token. |
+| `CAUSIVERN_WEB_ACCESS_TOKEN` | Optional operator password for `/settings`, at least 16 characters and different from the API token. |
 | `CAUSIVERN_WEB_ORIGIN` | Exact web address. Writes from any other origin are refused. |
 
 </details>
@@ -182,7 +190,7 @@ Tests use synthetic data and block network sockets. Reproduce the results with `
 | [`packages/connectors`](packages/connectors) | Turns any export into evidence; read-only tools |
 | [`packages/contracts`](packages/contracts) | Versioned data contracts, JSON Schema and OpenAPI |
 | [`apps/api`](apps/api) | FastAPI service |
-| [`apps/web`](apps/web) | Next.js site and reviewer workspace |
+| [`apps/web`](apps/web) | Next.js site and workspace |
 | [`evaluations`](evaluations) | Test incidents, scoring and recorded results |
 | [`docs/evidence`](docs/evidence) | Nine investigations with approval packages and reasoning traces |
 
@@ -194,7 +202,8 @@ Tests use synthetic data and block network sockets. Reproduce the results with `
 | [Evaluation report](docs/evaluation-report.md) | [How an investigation works](docs/investigation.md), and how to extend it |
 | [Model and usage declaration](docs/usage-declaration.md) | [Incident bundle format](docs/bundles.md) |
 | [Security verification](docs/security-verification.md) | [Free model routing](docs/model-pool.md) |
-| [Level 1 checklist](docs/level1-submission.md) | [Deployment and recovery](docs/deployment.md) |
+| [Product and business model](docs/product.md) | [Deployment and recovery](docs/deployment.md) |
+| [Level 1 checklist](docs/level1-submission.md) | [Security policy](SECURITY.md) |
 | [Competition requirements](docs/requirements.md) | [Contributing](CONTRIBUTING.md) and [agent rules](AGENTS.md) |
 
 ## Limits
@@ -203,6 +212,7 @@ Tests use synthetic data and block network sockets. Reproduce the results with `
 - Live results vary with the free models available that day.
 - Failure class is weaker than root cause. All six misses in run 3 were on the right component, and several labels overlap.
 - Masking finds common patterns. Other sensitive content needs source-specific rules.
+- Accounts have no password reset, email check or self-service deletion yet.
 - A manual screen-reader review is still to be done. Automated accessibility checks pass.
 
 ## Team and licence

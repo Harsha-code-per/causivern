@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { isAllowedOrigin, webAuthStatus } from "../../../../../lib/web-auth";
-import { RUN_TIMEOUT_MS, apiFetch, getApiConfig, isUuid } from "../../../../../lib/api";
+import { isAllowedOrigin } from "../../../../../lib/web-auth";
+import { RUN_TIMEOUT_MS, apiFetch, callerFor, isUuid } from "../../../../../lib/api";
 import type { Decision } from "../../../../../lib/contracts.generated";
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -72,16 +72,15 @@ export async function POST(
   if (!isUuid(runId)) {
     return noStoreJson({ detail: "invalid run identifier" }, 400);
   }
-  const config = getApiConfig();
-  if (!config) {
+  const caller = callerFor(request.headers);
+  if (!caller.hasConfig) {
     return noStoreJson(
       { detail: "live API is not configured; reviews cannot be submitted in fixture mode" },
       503,
     );
   }
 
-  const authStatus = webAuthStatus(request.headers.get("authorization"));
-  if (authStatus !== 200) return noStoreJson({ detail: "reviewer authentication required" }, authStatus);
+  if (caller.status !== 200) return noStoreJson({ detail: "sign in first" }, caller.status);
 
   const read = await readBoundedText(request, MAX_BODY_BYTES);
   if (!read.ok) {
@@ -132,7 +131,7 @@ export async function POST(
   let text: string;
   try {
     const upstream = await apiFetch(
-      config,
+      caller.config!,
       `/runs/${encodeURIComponent(runId)}/review`,
       {
         method: "POST",

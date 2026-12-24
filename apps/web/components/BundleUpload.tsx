@@ -2,17 +2,26 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
-import { MAX_BUNDLE_BYTES } from "../lib/incident-upload";
+import { MAX_BUNDLE_BYTES, isZip } from "../lib/incident-upload";
+
+// Written by another model, like the incidents in the evaluation. Not among the demo's recorded runs.
+const SAMPLES = [
+  { name: "rate-limit", label: "An API refuses our calls" },
+  { name: "stale-report", label: "A shipment report is 90 minutes old" },
+  { name: "message-backlog", label: "650,000 messages are waiting" },
+];
 
 type BundleUploadProps = {
   heading?: string;
   compact?: boolean;
+  samples?: boolean;
   offset?: number;
 };
 
 export function BundleUpload({
   heading = "Upload incident bundle",
   compact = false,
+  samples = false,
   offset = 0,
 }: BundleUploadProps) {
   const router = useRouter();
@@ -26,51 +35,49 @@ export function BundleUpload({
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
 
+  function fail(message: string) {
+    setError(message);
+    setStatus("");
+  }
+
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     const file = fileRef.current?.files?.[0];
-    if (!file) {
-      setError("Choose a JSON file first.");
-      setStatus("");
-      return;
+    if (!file) return fail("Choose a file first.");
+    if (file.size === 0) return fail("The selected file is empty.");
+    if (file.size > MAX_BUNDLE_BYTES) return fail("The file is larger than 4 MiB.");
+    const bytes = await file.arrayBuffer();
+    if (!isZip(new Uint8Array(bytes))) {
+      try {
+        const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+        if (!parsed || typeof parsed !== "object") return fail("The file must hold a JSON object or list.");
+      } catch {
+        return fail("This file is neither valid JSON nor a zip.");
+      }
     }
-    if (file.size === 0) {
-      setError("The selected file is empty.");
-      setStatus("");
-      return;
-    }
-    if (file.size > MAX_BUNDLE_BYTES) {
-      setError("Incident bundle exceeds the 4 MiB size limit.");
-      setStatus("");
-      return;
-    }
+    await investigate(bytes, startImmediately);
+  }
 
+  async function onSample(name: string) {
+    if (busy) return;
+    attemptKeyRef.current = null;
+    const sample = await fetch(`/samples/${name}.json`).catch(() => null);
+    if (!sample?.ok) return fail("The sample could not be loaded. Try again.");
+    await investigate(await sample.arrayBuffer(), true);
+  }
+
+  async function investigate(content: ArrayBuffer, start: boolean) {
     setBusy(true);
     setError(null);
-    setStatus("Uploading incident bundle...");
+    setStatus("Uploading the incident...");
 
     let uploaded = false;
     try {
-      let text: string;
-      try {
-        text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
-        const parsed: unknown = JSON.parse(text);
-        if (!parsed || typeof parsed !== "object") {
-          setError("The file must hold a JSON object or list.");
-          setStatus("");
-          return;
-        }
-      } catch {
-        setError("This file is not valid JSON.");
-        setStatus("");
-        return;
-      }
-
       const ingestRes = await fetch("/api/incidents", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: text,
+        headers: { "Content-Type": "application/octet-stream" },
+        body: content,
       });
       const ingestData = (await ingestRes.json().catch(() => null)) as
         | { id?: string; detail?: string }
@@ -87,7 +94,7 @@ export function BundleUpload({
 
       const incidentId = ingestData.id;
       uploaded = true;
-      if (startImmediately) {
+      if (start) {
         setStatus("Bundle uploaded. Starting read-only investigation...");
         const key = attemptKeyRef.current ?? crypto.randomUUID();
         attemptKeyRef.current = key;
@@ -135,6 +142,22 @@ export function BundleUpload({
   }
 
   return (
+    <>
+    {samples && (
+      <section className="samples" aria-labelledby="samples-title">
+        <h2 id="samples-title">Start with a sample</h2>
+        <p>Synthetic incidents, investigated live in your workspace.</p>
+        <ul>
+          {SAMPLES.map((sample) => (
+            <li key={sample.name}>
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onSample(sample.name)}>
+                {sample.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
     <form
       onSubmit={onSubmit}
       className={compact ? "bundle-upload bundle-upload-compact" : "bundle-upload"}
@@ -143,13 +166,13 @@ export function BundleUpload({
     >
       <p className="bundle-upload-title">{heading}</p>
       <label htmlFor={inputId} className="field-label">
-        Incident export (any JSON, max 4 MiB)
+        Incident export (zip or JSON, max 4 MiB)
       </label>
       <input
         id={inputId}
         ref={fileRef}
         type="file"
-        accept=".json,application/json"
+        accept=".json,.zip,application/json,application/zip"
         aria-describedby={hintId}
         className="bundle-file-input"
         disabled={busy}
@@ -162,7 +185,7 @@ export function BundleUpload({
       <p id={hintId} className="bundle-hint">
         {selectedName
           ? `Selected: ${selectedName}. Investigated systems remain read-only.`
-          : "Logs, configs, metrics or alerts in one file. Remove credentials first. Investigated systems remain read-only."}
+          : "Logs, configs, metrics or alerts: a zip of plain files, or one JSON file. Remove credentials first. Investigated systems remain read-only."}
       </p>
       <label className="bundle-checkbox-row">
         <input
@@ -189,5 +212,6 @@ export function BundleUpload({
         </p>
       )}
     </form>
+    </>
   );
 }

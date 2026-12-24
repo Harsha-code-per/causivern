@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { webAuthStatus } from "../../../../../lib/web-auth";
-import { apiFetch, getApiConfig, isUuid } from "../../../../../lib/api";
+import { apiFetch, callerFor, isUuid } from "../../../../../lib/api";
 
 export async function GET(
   request: Request,
@@ -13,16 +12,15 @@ export async function GET(
       { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }
-  const config = getApiConfig();
-  if (!config) {
+  const caller = callerFor(request.headers);
+  if (!caller.hasConfig) {
     return NextResponse.json(
       { detail: "live API is not configured" },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
 
-  const authStatus = webAuthStatus(request.headers.get("authorization"));
-  if (authStatus !== 200) return NextResponse.json({ detail: "reviewer authentication required" }, { status: authStatus, headers: { "Cache-Control": "no-store" } });
+  if (caller.status !== 200) return NextResponse.json({ detail: "sign in first" }, { status: caller.status, headers: { "Cache-Control": "no-store" } });
 
   const url = new URL(request.url);
   const revParam = url.searchParams.get("revision");
@@ -40,7 +38,7 @@ export async function GET(
   let markdown: string;
   try {
     const upstream = await apiFetch(
-      config,
+      caller.config!,
       `/runs/${encodeURIComponent(runId)}/package.md${query}`,
       { headers: { Accept: "text/markdown" } },
     );

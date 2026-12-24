@@ -121,8 +121,8 @@ export default function Landing() {
                 <a className="btn btn-sodium" href={demo}>
                   Watch an investigation
                 </a>
-                <a className="btn btn-glass" href="#story">
-                  See how it works
+                <a className="btn btn-glass" href="/signup">
+                  Try your own incident
                 </a>
               </div>
             </div>
@@ -283,15 +283,17 @@ export default function Landing() {
             <a className="btn btn-sodium" href="/demo">
               Open the demo
             </a>
-            <a className="btn btn-glass" href="https://github.com/Harsha-code-per/causivern">
-              Read the code
+            <a className="btn btn-glass" href="/signup">
+              Create a free account
             </a>
           </p>
         </section>
       </main>
 
       <footer className="site-footer">
-        <p>Causivern is open source under Apache 2.0. Every incident on this site is synthetic.</p>
+        <p>
+          <a href="https://github.com/Harsha-code-per/causivern">Causivern is open source</a> under Apache 2.0. Every incident shown here is synthetic.
+        </p>
         <p>Photo: highway interchange at night by Ishan (@seefromthesky) on Unsplash.</p>
       </footer>
     </div>

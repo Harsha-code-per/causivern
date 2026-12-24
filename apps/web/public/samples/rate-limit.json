@@ -1,0 +1,93 @@
+{
+ "schema_version": "1.0",
+ "bundle_id": "unseen-api-dependency-2",
+ "created_at": "2026-12-20T09:00:00Z",
+ "signals": [
+  {
+   "source_id": "s1",
+   "source": "alert",
+   "component": "airflow",
+   "observed_at": "2026-12-20T08:45:12Z",
+   "summary": "Airflow DAG dag_apex_tracking_sync task fetch_tracking_events failed after 3 retries due to HTTP 429 Too Many Requests."
+  }
+ ],
+ "records": [
+  {
+   "source_id": "r1",
+   "source": "log",
+   "component": "dbt",
+   "observed_at": "2026-12-20T08:20:00Z",
+   "content": "08:20:00  Completed dbt run for model stg_carrier_events in 14.2s (SUCCESS)"
+  },
+  {
+   "source_id": "r2",
+   "source": "change",
+   "component": "historical-backfill-worker",
+   "observed_at": "2026-12-20T08:28:45Z",
+   "content": "commit b8f910a2d (repo: platform-manifests)\nAuthor: dev-user <dev-user@internal.net>\nSubject: update backfill config for Q1 re-run\n\n--- a/k8s/historical-backfill-worker/secret-provider.yaml\n+++ b/k8s/historical-backfill-worker/secret-provider.yaml\n-  secretName: apex-api-credentials-sandbox\n+  secretName: apex-api-credentials-prod"
+  },
+  {
+   "source_id": "r3",
+   "source": "metric",
+   "component": "external-partner-health",
+   "observed_at": "2026-12-20T08:30:00Z",
+   "content": "{\"endpoint\": \"api.apexexpress.logistics/v1/health\", \"availability_pct\": 99.8, \"avg_latency_ms\": 118, \"status\": \"HEALTHY\"}"
+  },
+  {
+   "source_id": "r4",
+   "source": "change",
+   "component": "apex-carrier-adapter",
+   "observed_at": "2026-12-20T08:32:00Z",
+   "content": "Deployment rollout trigger: gcr.io/logistics-platform/apex-carrier-adapter:v2.0.9 -> gcr.io/logistics-platform/apex-carrier-adapter:v2.1.0\nReason: Updated HTTP client connection pool keepalive setting."
+  },
+  {
+   "source_id": "r5",
+   "source": "log",
+   "component": "apex-carrier-adapter",
+   "observed_at": "2026-12-20T08:33:15Z",
+   "content": "{\"timestamp\":\"2026-12-20T08:33:15.102Z\",\"level\":\"INFO\",\"logger\":\"server\",\"msg\":\"apex-carrier-adapter v2.1.0 started on pod apex-carrier-adapter-7f8d9b4c6-x4k21. Connection pool initialized (min: 5, max: 20).\"}"
+  },
+  {
+   "source_id": "r6",
+   "source": "log",
+   "component": "historical-backfill-worker",
+   "observed_at": "2026-12-20T08:35:10Z",
+   "content": "{\"timestamp\":\"2026-12-20T08:35:10.450Z\",\"level\":\"INFO\",\"service\":\"historical-backfill-worker\",\"msg\":\"Starting historical backfill range 2025-01-01 to 2025-06-30 using key_id key_prod_apex_99b\",\"concurrency_threads\":50}"
+  },
+  {
+   "source_id": "r7",
+   "source": "log",
+   "component": "apex-carrier-adapter",
+   "observed_at": "2026-12-20T08:40:00Z",
+   "content": "{\"timestamp\":\"2026-12-20T08:40:00.112Z\",\"level\":\"INFO\",\"logger\":\"client\",\"msg\":\"Batch request completed\",\"outbound_requests_count\":45,\"key_id\":\"key_prod_apex_99b\"}"
+  },
+  {
+   "source_id": "r8",
+   "source": "metric",
+   "component": "gateway-ingress-proxy",
+   "observed_at": "2026-12-20T08:40:00Z",
+   "content": "{\"timestamp\":\"2026-12-20T08:40:00Z\",\"metric\":\"api_key_usage_by_caller\",\"key_id\":\"key_prod_apex_99b\",\"rate_limit_capacity_rps\":500,\"callers\":[{\"service\":\"apex-carrier-adapter\",\"avg_rps\":5},{\"service\":\"historical-backfill-worker\",\"avg_rps\":492}]}"
+  },
+  {
+   "source_id": "r9",
+   "source": "metric",
+   "component": "bigquery",
+   "observed_at": "2026-12-20T08:42:00Z",
+   "content": "{\"dataset\":\"tracking_dw\",\"table\":\"raw_apex_events\",\"slots_used\":12,\"bytes_written\":10485760}"
+  },
+  {
+   "source_id": "r10",
+   "source": "log",
+   "component": "airflow",
+   "observed_at": "2026-12-20T08:44:55Z",
+   "content": "[2026-12-20 08:44:55,102] {taskinstance.py:1150} ERROR - Task failed with exception: RequestsToApiExceeded: 429 Client Error: Too Many Requests for url: https://gateway.internal.logistics.net/v1/apex/tracking. Header X-RateLimit-Reset: 45s. Response body: {\"error\": \"quota_exceeded\", \"key_id\": \"key_prod_apex_99b\"}"
+  },
+  {
+   "source_id": "r11",
+   "source": "execution",
+   "component": "airflow",
+   "observed_at": "2026-12-20T08:45:00Z",
+   "content": "{\"dag_id\":\"dag_apex_tracking_sync\",\"run_id\":\"scheduled__2026-12-20T08:30:00+00:00\",\"state\":\"failed\",\"failed_tasks\":[\"fetch_tracking_events\"],\"upstream_tasks\":{\"check_db_conn\":\"success\"}}"
+  }
+ ]
+}

@@ -140,6 +140,8 @@ class ReviewStore:
                         record.result.package.incident.id,
                         record.last_sequence(),
                     )
+                except ReviewError:
+                    raise  # a refusal with its own reason
                 except Exception:  # noqa: BLE001 - report failure without internals
                     raise ReviewError(
                         500, "re-investigation failed; the run is unchanged"

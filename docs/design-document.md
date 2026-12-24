@@ -37,8 +37,8 @@ Workspace boundaries:
 - `packages/contracts`: Frozen Pydantic v2 models generating `schema/v1.json`, `schema/openapi.v1.json`, and TypeScript types (`apps/web/lib/contracts.generated.ts`).
 - `packages/connectors`: `normalize.py` (turns an unfamiliar folder, zip or JSON export into the v1 bundle), `BundleAdapter` (up to 10 MiB, 1,000 signals, 10,000 records, Decimal precision preserved) and `ReadOnlyEvidenceTools` (`list_records`, `read_record`, `search` with source allowlists, 4,000-char caps, SHA-256 hashes, and prompt-injection flagging).
 - `packages/agent`: model reasoning loop with verified quotes (`reasoner.py`), command line (`python -m causivern_agent INCIDENT`), detection/grouping/severity (`detect.py`), timeline/dependency blast radius (`timeline.py`), 9 generic failure playbooks + `unknown` fallback (`playbooks.py`), bounded investigation + refutation search (`investigation.py`), review state machine (`review.py`), Markdown renderer (`render.py`), defense-in-depth redaction (`redaction.py`), zero-cost multi-provider gateway/pool (`model_gateway.py`, `model_pool.py`, `budget.py`), and encrypted BYOK vault (`byok.py`).
-- `apps/api`: Authenticated Run API (`main.py`), owner-only SQLite store with HMAC conflict fingerprints (`storage.py`), and standalone BYOK settings router (`settings_api.py`).
-- `apps/web`: Next.js reviewer workspace keeping API credentials strictly server-side, with authenticated live API integration through server-side proxy routes and clearly labeled offline synthetic fixtures as the default mode.
+- `apps/api`: Authenticated Run API (`main.py`), owner-only SQLite store with HMAC conflict fingerprints (`storage.py`), standalone BYOK settings router (`settings_api.py`), and self-service accounts with one private workspace each (`accounts.py`).
+- `apps/web`: Next.js site with a public demo of recorded runs, and a workspace for signed-in accounts. API credentials stay on the server.
 - `evaluations`: Synthetic bundle generator (`generate.py`), evaluator-only labels, offline runner (`run_offline.py`), and secret-scanning scorer (`score.py`).
 
 ## 3. Investigation, Security and Review Workflow

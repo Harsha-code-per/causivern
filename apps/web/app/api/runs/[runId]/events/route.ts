@@ -1,16 +1,15 @@
-import { apiFetch, getApiConfig } from "../../../../../lib/api";
+import { apiFetch, callerFor } from "../../../../../lib/api";
 import { handleRunEvents } from "../../../../../lib/run-progress";
-import { webAuthStatus } from "../../../../../lib/web-auth";
 
 export async function GET(
   request: Request,
   context: { params: Promise<{ runId: string }> },
 ): Promise<Response> {
   const { runId } = await context.params;
-  const config = getApiConfig();
+  const caller = callerFor(request.headers);
   return handleRunEvents(request, runId, {
-    hasConfig: config !== null,
-    authStatus: webAuthStatus,
-    fetchUpstream: (path) => apiFetch(config!, path),
+    hasConfig: caller.hasConfig,
+    authStatus: () => caller.status,
+    fetchUpstream: (path) => apiFetch(caller.config!, path),
   });
 }

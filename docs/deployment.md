@@ -8,13 +8,13 @@ All services in [compose.yaml](../compose.yaml) use `restart: "no"` and bind str
 
 ```bash
 export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+# Optional: the operator password for http://localhost:3000/settings, and encrypted provider keys there.
 export CAUSIVERN_WEB_ACCESS_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
-# Optional: enables encrypted model-provider keys on the Providers page.
 export CAUSIVERN_VAULT_KEY="$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')"
 docker compose up --build
 ```
 
-- Web UI: `http://localhost:3000`
+- Web UI: `http://localhost:3000`. Create an account at `/signup`; it is stored in your local database.
 - API health: `http://localhost:8000/health`
 - Protected OpenAPI schema: `curl -H "Authorization: Bearer $CAUSIVERN_API_TOKEN" http://localhost:8000/openapi.json`
 
@@ -24,7 +24,7 @@ Stop the stack cleanly when finished (named volumes `postgres-data` and `api-dat
 docker compose down
 ```
 
-Compose runs the scoped API (`create_scoped_app_from_env`, as in `render.yaml`) with one workspace, `local`, whose bearer token is `CAUSIVERN_API_TOKEN`. The token may contain any printable ASCII character except spaces. Incidents, runs and checkpoints live in the `api-data` volume, and so do the encrypted provider vault and quota ledger when `CAUSIVERN_VAULT_KEY` is set. The web service reaches it at `http://api:8000` on the private Compose network; Compose sets `CAUSIVERN_COMPOSE_NETWORK=1` to permit that exact origin. Other deployments allow plain HTTP only to loopback. Keep the vault key stable across restarts in protected, ignored local configuration to retain access to existing encrypted keys. Sign in at `http://localhost:3000` as `reviewer` with `CAUSIVERN_WEB_ACCESS_TOKEN` (16+ characters, different from the API token). If you browse from another origin, set `CAUSIVERN_WEB_ORIGIN` to it. Without `CAUSIVERN_API_TOKEN` the API refuses to start ("CAUSIVERN_WORKSPACE_TOKENS is not configured"); without `CAUSIVERN_WEB_ACCESS_TOKEN` the workspace answers 503. `docker compose down` works without either.
+Compose runs the scoped API (`create_scoped_app_from_env`, as in `render.yaml`). Every account gets its own workspace. The operator has one more, `local`, whose bearer token is `CAUSIVERN_API_TOKEN`. The token may contain any printable ASCII character except spaces. Incidents, runs and checkpoints live in the `api-data` volume, and so do the encrypted provider vault and quota ledger when `CAUSIVERN_VAULT_KEY` is set. The web service reaches it at `http://api:8000` on the private Compose network; Compose sets `CAUSIVERN_COMPOSE_NETWORK=1` to permit that exact origin. Other deployments allow plain HTTP only to loopback. Keep the vault key stable across restarts in protected, ignored local configuration to retain access to existing encrypted keys. The operator opens `/settings` as `reviewer` with `CAUSIVERN_WEB_ACCESS_TOKEN` (16+ characters, different from the API token), and then sees the `local` workspace while no account is signed in. If you browse from another origin, set `CAUSIVERN_WEB_ORIGIN` to it. Without `CAUSIVERN_API_TOKEN` the API refuses to start ("CAUSIVERN_WORKSPACE_TOKENS is not configured"); without `CAUSIVERN_WEB_ACCESS_TOKEN` only `/settings` is closed. `docker compose down` works without either.
 
 An `api-data` volume from the earlier single-token Compose API keeps working: at startup its incidents, runs, reviews and idempotency keys are copied into the `local` workspace. The old tables are left unchanged, and a repeated start adds nothing.
 
@@ -93,7 +93,20 @@ The verifier builds `@causivern/web` if `.next/BUILD_ID` is absent, runs 2 uvico
 
 Set CAUSIVERN_QUOTA_DB_PATH to a protected SQLite path shared by all API workers (defaults to causivern-quotas.sqlite3 alongside the run database). Keep the same per-account policy on all workers.
 
-For live reviewer access also set CAUSIVERN_WEB_ACCESS_TOKEN to a separate strong token and CAUSIVERN_WEB_ORIGIN to the exact browser origin. Authenticate using Basic auth username reviewer and that web token.
+Set `CAUSIVERN_WEB_ORIGIN` to the exact browser origin: sign-in and every other write is refused from anywhere else. To use `/settings`, also set `CAUSIVERN_WEB_ACCESS_TOKEN` to a separate strong token and sign in with HTTP Basic as `reviewer`.
+
+### Accounts
+
+`POST /accounts` and `POST /sessions` need the operator token, so only the web server can call them. They return a session token that lasts 7 days, which the web server keeps in an HttpOnly cookie. That token reaches one workspace and none of the operator's routes.
+
+| Limit | Value |
+|---|---|
+| Investigations per account | 30 a day, counting repeat investigations |
+| Stored incidents per account | 20 MiB |
+| New accounts | 30 an hour per address, 300 a day in total |
+| Sign-in attempts | 10 per account and address in 15 minutes, 100 per address |
+
+Passwords are hashed with scrypt. Emails are stored only as a fingerprint keyed with `CAUSIVERN_FINGERPRINT_KEY`, so changing that key locks every account out. Attempt limits are kept in memory for one API process. There is no password reset, email check or self-service deletion yet: to remove an account, the operator deletes its rows by `account_id` (the same value as `workspace_id`). The `x-real-ip` header must come from the hosting platform, as it does on Vercel.
 
 ## 6. Zero-cost hosted deployment (#87)
 
@@ -101,7 +114,7 @@ Track deployment and smoke checks in [issue #87](https://github.com/Harsha-code-
 
 - Supabase Free PostgreSQL stores incidents, runs, encrypted credentials, quota counters and checkpoints in the private `causivern` schema. Create a fresh project and use its IPv4 session pooler connection string on port 5432 with `sslmode=verify-full` and `sslrootcert=/app/apps/api/certs/supabase-root-2021.crt` in the API container. The public certificate comes from [Supabase’s CA distribution](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt), with SHA-256 fingerprint `807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA`. Verify and replace it if Supabase rotates its root. Session pooling is required for checkpoint advisory locks.
 - Render Free runs the scoped API from the root `render.yaml` blueprint. Set the four secret variables in the blueprint before starting the service. Generate distinct random 32-byte base64url vault and fingerprint keys with padding and keep them stable across deployments. The workspace token JSON maps workspace names to strong bearer tokens. Keep the values in the service environment only.
-- Vercel Hobby serves the Next.js project in `apps/web` with the workspace lockfile. Configure `CAUSIVERN_API_URL` to the HTTPS API URL, `CAUSIVERN_API_TOKEN` to the workspace bearer token, a distinct `CAUSIVERN_WEB_ACCESS_TOKEN` (reviewer password), and `CAUSIVERN_WEB_ORIGIN` to the exact public HTTPS frontend origin. Use username `reviewer` for HTTP Basic authentication.
+- Vercel Hobby serves the Next.js project in `apps/web` with the workspace lockfile. Configure `CAUSIVERN_API_URL` to the HTTPS API URL, `CAUSIVERN_API_TOKEN` to the workspace bearer token, a distinct `CAUSIVERN_WEB_ACCESS_TOKEN` (operator password), and `CAUSIVERN_WEB_ORIGIN` to the exact public HTTPS frontend origin. The operator uses `reviewer` for HTTP Basic authentication on `/settings`; everyone else creates an account.
 - Set `CAUSIVERN_POOL_POLICY_JSON` to an operator-reviewed free-only account policy when model inference is needed. Otherwise the deterministic investigation path is available. Provider credentials are supplied via the encrypted BYOK interface.
 
 The hosted database starts fresh. Local SQLite and existing files remain available to offline development. Use synthetic data for the hackathon demo. Confirm the free plans before provisioning. Render sleeps after 15 idle minutes, so every public page calls `GET /api/wake` when it opens. That route needs no password, sends no credentials, takes no input and only asks the API host for `/health`. The page repeats the call every 4 seconds until the host answers, for at most two minutes, then stops, so an idle tab never keeps the host awake. Also, Supabase can pause inactive free projects. Vercel Hobby is for personal, noncommercial use. See [Render Free](https://render.com/docs/free), [Supabase database connections](https://supabase.com/docs/guides/database/connecting-to-postgres), and [Vercel Hobby](https://vercel.com/docs/plans/hobby).

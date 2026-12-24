@@ -74,7 +74,7 @@ export async function handleRunJsonExport(
   }
   const auth = deps.authStatus(request.headers.get("authorization"));
   if (auth !== 200) {
-    return noStoreJson({ detail: "reviewer authentication required" }, auth);
+    return noStoreJson({ detail: "sign in first" }, auth);
   }
   const url = new URL(request.url);
   const rev = validateRevisionParam(url.searchParams.get("revision"));

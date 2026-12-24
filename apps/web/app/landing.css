@@ -78,6 +78,11 @@
   white-space: nowrap;
 }
 
+.site-signup {
+  min-height: 2.5rem;
+  padding: 0.4rem 1.1rem;
+}
+
 /* The underline draws in from the left and leaves to the right. */
 .site-links a::after,
 .site-signin::after {
@@ -152,6 +157,7 @@
 
   .site-links,
   .site-signin,
+  .site-signup,
   .site-live .rail-label {
     display: none;
   }

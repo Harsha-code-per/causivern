@@ -1,6 +1,7 @@
 // Server-only helpers for talking to the authenticated Causivern API.
 // Never import this module from client components: CAUSIVERN_API_TOKEN stays on the server.
 import type { ApprovalPackage, Incident, Run } from "./contracts.generated";
+import { accessStatus, sessionToken } from "./web-auth.ts";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,6 +48,21 @@ export function getApiConfig(): ApiConfig | null {
   return { baseUrl: parsed.toString().replace(/\/+$/, ""), token };
 }
 
+export type Caller = { hasConfig: boolean; status: 200 | 401; config: ApiConfig | null };
+
+/** Who is asking, and the API credentials to use for them: a signed-in account always acts
+ *  with its own session, so the API keeps it inside its own workspace. */
+export function callerFor(headers: Headers): Caller {
+  const operator = getApiConfig();
+  const status = accessStatus(headers);
+  const session = sessionToken(headers.get("cookie"));
+  const config = !operator || status !== 200 ? null : session ? { ...operator, token: session } : operator;
+  return { hasConfig: operator !== null, status, config };
+}
+
+/** The API no longer accepts this session. */
+export class SignedOutError extends Error {}
+
 export async function apiFetch(
   config: ApiConfig,
   path: string,
@@ -83,6 +99,7 @@ export async function fetchLiveWorkspace(
   config: ApiConfig, offset = 0,
 ): Promise<LiveWorkspaceSnapshot> {
   const listing = await apiFetch(config, `/incidents?limit=${PAGE_SIZE + 1}&offset=${offset}`);
+  if (listing.status === 401) throw new SignedOutError("session ended");
   if (!listing.ok) throw new Error("incident listing unavailable");
   const page = (await listing.json()) as Incident[];
   const incidents = page.slice(0, PAGE_SIZE);
