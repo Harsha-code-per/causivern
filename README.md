@@ -5,7 +5,7 @@
 [![Quality](https://github.com/Harsha-code-per/causivern/actions/workflows/quality.yml/badge.svg)](https://github.com/Harsha-code-per/causivern/actions/workflows/quality.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
 
-[Live site](https://causivern.vercel.app) | [Video, 5 min](https://drive.google.com/file/d/1ltv1TPnL40tkIpIFwzPHNapAwKtnSie2/view) | [Demo, no account](https://causivern.vercel.app/demo) | [Create a free account](https://causivern.vercel.app/signup) | [Recorded investigations](docs/evidence/README.md) | [Design document](docs/design-document.md) | [Evaluation report](docs/evaluation-report.md) | [Usage declaration](docs/usage-declaration.md)
+[Live site](https://causivern.vercel.app) | [Video, 5 min](https://drive.google.com/file/d/1ltv1TPnL40tkIpIFwzPHNapAwKtnSie2/view) | [Presentation](https://drive.google.com/file/d/1NjEt-ZcAC0eTKM2FIcFH3Slu0C283xer/view) | [Demo, no account](https://causivern.vercel.app/demo) | [Create a free account](https://causivern.vercel.app/signup) | [Recorded investigations](docs/evidence/README.md) | [Design document](docs/design-document.md) | [Evaluation report](docs/evaluation-report.md) | [Usage declaration](docs/usage-declaration.md)
 
 ![The Causivern landing page](docs/screenshots/landing.webp)
 
