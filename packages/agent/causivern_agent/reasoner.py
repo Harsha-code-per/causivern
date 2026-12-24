@@ -61,7 +61,7 @@ from .investigation import (
 from .model_gateway import Message
 from .model_pool import ModelPool, TaskTier
 from .playbooks import PLAYBOOKS
-from .timeline import build_blast_radius
+from .timeline import build_blast_radius, build_dependencies
 
 PROMPT_VERSION = "reason-v3"
 SEED = 7
@@ -839,24 +839,35 @@ def _mentions(item: Evidence, name: str) -> bool:
     `models/fct_orders.sql` is `fct_orders`.
     """
     short = re.sub(r"\.\w{1,4}$", "", re.split(r"[:/]", name)[-1])
-    text = _normal(item.redacted_content)
+    text = item.redacted_content.casefold()
+    # A whole name only: `orders` is not named by `orders-archive`. A topic's own
+    # subscription, `orders-sub`, does name it.
     return name == item.component or any(
-        len(form) >= 4 and form in text for form in (_normal(name), _normal(short))
+        len(form) >= 4
+        and re.search(
+            rf"(?<![\w-]){re.escape(form)}(?:[-_]sub(?:scription)?)?(?![\w-])", text
+        )
+        for form in (name.casefold(), short.casefold())
     )
 
 
 def _shared_names(board: _Board) -> dict[UUID, set[str]]:
     """Specific names in each record, such as a topic, table or job.
 
-    A name that most systems mention, such as the project, ties nothing together.
+    A name that most systems mention, such as the project, ties nothing together. Nor does
+    a field name: two records with an `error_code` need not be about the same thing.
     """
+    texts = {item.id: item.redacted_content.casefold() for item in board.items.values()}
+    fields = {
+        name
+        for text in texts.values()
+        for name in re.findall(r"([a-z][\w-]*)(?:\\?[\"']\s*:|\s*=)", text)
+    }
     names = {
         item.id: {
             name
-            for name in re.findall(
-                r"[a-z][a-z0-9]*(?:[-_][a-z0-9]+)+", item.redacted_content.casefold()
-            )
-            if len(name) >= 8
+            for name in re.findall(r"[a-z][a-z0-9]*(?:[-_][a-z0-9]+)+", texts[item.id])
+            if len(name) >= 8 and name not in fields
         }
         for item in board.items.values()
     }
@@ -894,11 +905,21 @@ def _dependencies(model: ModelDiagnosis, board: _Board) -> tuple[DependencyEdge,
     """Links with a real quote that ties the two components together."""
     before = board.dropped
     known = {item.component.casefold(): item.component for item in board.items.values()}
+    declared = {
+        (e.upstream, e.downstream)
+        for e in build_dependencies(tuple(board.items.values()))[0]
+    }
     edges: dict[tuple[str, str], DependencyEdge] = {}
     for link in model.dependencies[:MAX_DEPENDENCIES]:
         upstream = known.get(link.upstream.casefold(), link.upstream)
         downstream = known.get(link.downstream.casefold(), link.downstream)
         items = board.verify(link.citations)
+        # A declared direction is a fact. The model may not turn it around.
+        if (downstream, upstream) in declared and (
+            upstream,
+            downstream,
+        ) not in declared:
+            continue
         proof = _tie(items, upstream, downstream, board)
         if upstream != downstream and proof:
             edges[upstream, downstream] = DependencyEdge(

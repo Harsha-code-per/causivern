@@ -20,17 +20,17 @@
     "incident_id": "9fa82a5a-809b-5cca-b8ca-1abc6d879900",
     "revision": 1,
     "state": "awaiting_review",
-    "created_at": "2026-12-24T05:48:28.185500Z",
+    "created_at": "2026-12-24T06:32:18.820580Z",
     "model_calls": 3,
     "tool_calls": 6
   },
-  "generated_at": "2026-12-24T05:48:41.791551Z",
+  "generated_at": "2026-12-24T06:32:37.556637Z",
   "classification": {
     "outcome": "incident",
     "failure_class": "schema_contract",
     "severity": "high",
-    "rationale": "An upstream change to the package_weight schema broke the downstream dbt staging model's SAFE_CAST, causing 100% null values in package_weight_kg and subsequent failure of the not_null test in fct_shipment_billing. Severity high is estimated from the cited records because no business impact was declared",
-    "business_impact": "Billing daily summary reports and shipment billing data quality tests are failing due to 100% null values in the package weight metric (read from the records, not declared)",
+    "rationale": "An upstream schema change to warehouse-fulfillment-service modified package_weight from a float to a dict object, causing downstream JSON extraction in BigQuery via dbt to return null, which triggered a dbt not_null test failure in the billing summary DAG. Severity high is estimated from the cited records because no business impact was declared",
+    "business_impact": "Billing shipment metrics and downstream reports are failing and unavailable because package_weight values evaluate to null (read from the records, not declared)",
     "sla_impact": null,
     "first_affected_component": "warehouse-fulfillment-service",
     "related_signal_ids": [
@@ -38,8 +38,6 @@
     ],
     "evidence_ids": [
       "32ea3432-d795-5bd8-b7aa-ed96501fe333",
-      "b5303c77-cd6c-5d91-9bda-4592cd2eaed8",
-      "73410dcd-6fd1-5de1-9693-757fb42a8067",
       "5b6d5389-3a56-5585-8837-350766003a22"
     ]
   },
@@ -49,7 +47,7 @@
       "source": "past_incident",
       "component": "pubsub",
       "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/01a86b17-2f83-554f-b5b3-aa4b24dac508",
-      "retrieved_at": "2026-12-24T05:48:28.185579Z",
+      "retrieved_at": "2026-12-24T06:32:18.820685Z",
       "observed_at": "2026-10-14T11:20:00Z",
       "redacted_content": "{\"incident_id\": \"INC-4091\", \"title\": \"PubSub quota rate limit exceeded on warehouse-telemetry topic\", \"root_cause\": \"Publisher client burst without backoff\", \"resolution\": \"Increased publisher quota to 50MB/s\"}",
       "sha256": "aa9659c9d3ed84a661bf8f7fafa6eb82d9c7a4095469f31bd5a7766f460f23a0",
@@ -60,7 +58,7 @@
       "source": "change",
       "component": "dbt",
       "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/9697f3bc-5c88-5ba1-a21e-32de4e5ae882",
-      "retrieved_at": "2026-12-24T05:48:28.185579Z",
+      "retrieved_at": "2026-12-24T06:32:18.820685Z",
       "observed_at": "2026-12-19T14:00:00Z",
       "redacted_content": "packages.yml diff:\n- package: dbt-labs/dbt_utils\n  version: 1.1.1\n+ package: dbt-labs/dbt_utils\n  version: 1.3.0",
       "sha256": "e512ac8856da898a7ec0150576f36cf6a30bdcd291bfa3a4c131f6aa0932f7c6",
@@ -71,7 +69,7 @@
       "source": "change",
       "component": "warehouse-fulfillment-service",
       "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/6f5ffea8-9843-5b23-9c25-30b6c5258129",
-      "retrieved_at": "2026-12-24T05:48:28.185579Z",
+      "retrieved_at": "2026-12-24T06:32:18.820685Z",
       "observed_at": "2026-12-20T06:45:10Z",
       "redacted_content": "commit 8f3a19b4c0211d7e8b912a\nAuthor: dev-team-alpha <[REDACTED]>\nDate: Sun Dec 20 06:42:15 2026\n\n    feat(events): update package weight schema to include measurement unit\n\n--- a/src/events/schemas/package_dispatched.py\n+++ b/src/events/schemas/package_dispatched.py\n@@ -12,3 +12,4 @@ class PackageDispatchedEvent:\n-    package_weight: float\n+    package_weight: dict  # {\"val\": float, \"unit\": str}",
       "sha256": "f98ff10f343e099ba2d06dcfc1c6c2e2018c857cd6b31c9427a19a9e4a935236",
@@ -82,7 +80,7 @@
       "source": "log",
       "component": "dataflow",
       "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/b8cc197b-6adf-5c50-ad92-5f8ce2455a31",
-      "retrieved_at": "2026-12-24T05:48:28.185579Z",
+      "retrieved_at": "2026-12-24T06:32:18.820685Z",
       "observed_at": "2026-12-20T07:05:33Z",
       "redacted_content": "2026-12-20T07:05:33.412Z INFO [org.apache.beam.runners.dataflow.util.MonitoringUtil] Autoscaling: Resizing worker pool from 4 to 2 workers based on throughput trends.",
       "sha256": "69992a9ebb590b1950b5da10b04697fe15a1b8dcbc2efc9454979c5a5986a205",
@@ -93,7 +91,7 @@
       "source": "source_data",
       "component": "pubsub",
       "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/9788b7d2-ef36-5a6d-9454-0441b49ed4d8",
-      "retrieved_at": "2026-12-24T05:48:28.185579Z",
+      "retrieved_at": "2026-12-24T06:32:18.820685Z",
       "observed_at": "2026-12-20T07:12:04Z",
       "redacted_content": "{\"subscription\": \"projects/logistics-data-prod/subscriptions/raw-warehouse-telemetry-sub\", \"message_id\": \"981273918231\", \"publish_time\": \"2026-12-20T07:12:03.112Z\", \"data\": {\"event_id\": \"evt_883109\", \"package_id\": \"PKG-90412\", \"package_weight\": {\"val\": 18.45, \"unit\": \"kg\"}, \"timestamp\": 1797750723}}",
       "sha256": "c38a1672fe5817d91973f42416e615204484801d69be3a1934666d5857e680a3",
@@ -104,7 +102,7 @@
       "source": "log",
       "component": "airflow",
       "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/9dbd696e-5c92-5203-9dd6-4fc3cef1cc2a",
-      "retrieved_at": "2026-12-24T05:48:28.185579Z",
+      "retrieved_at": "2026-12-24T06:32:18.820685Z",
       "observed_at": "2026-12-20T07:45:12Z",
       "redacted_content": "[2026-12-20 07:45:12,301] {taskinstance.py:1150} INFO - Starting attempt 2 of 3 for task sync_customer_crm in dag dag_crm_ingest\n[2026-12-20 07:45:18,912] {taskinstance.py:1280} INFO - TaskInstance mark_success: dag_id=dag_crm_ingest, task_id=sync_customer_crm",
       "sha256": "7bdb400141c4a75bf857919659e19afff66f88d7ee02bb7434c2a84c22604418",
@@ -115,7 +113,7 @@
       "source": "metric",
       "component": "bigquery",
       "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/af7593ef-23dc-5625-ad86-35aa3ffa7998",
-      "retrieved_at": "2026-12-24T05:48:28.185579Z",
+      "retrieved_at": "2026-12-24T06:32:18.820685Z",
       "observed_at": "2026-12-20T08:00:00Z",
       "redacted_content": "{\"metric\": \"table_null_ratio\", \"project\": \"logistics-data-prod\", \"dataset\": \"analytics_staging\", \"table\": \"stg_warehouse_events\", \"column\": \"package_weight_kg\", \"timestamps\": [\"06:00\", \"07:00\", \"08:00\"], \"values\": [0.0001, 0.4215, 1.0000]}",
       "sha256": "2f54c9cabbdffd3e5c043086e43ecea0df01bba685bcaefe30216d3c0c1db73a",
@@ -126,7 +124,7 @@
       "source": "metric",
       "component": "bigquery",
       "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/c234f899-2295-5bb7-85a7-98721321a6a8",
-      "retrieved_at": "2026-12-24T05:48:28.185579Z",
+      "retrieved_at": "2026-12-24T06:32:18.820685Z",
       "observed_at": "2026-12-20T08:00:00Z",
       "redacted_content": "{\"metric\": \"slots_allocated_avg\", \"project\": \"logistics-data-prod\", \"reservation\": \"prod-analytics-reservation\", \"timestamps\": [\"06:00\", \"07:00\", \"08:00\"], \"values\": [42.1, 48.5, 45.2], \"limit\": 500}",
       "sha256": "956c9c642fdeb5dd24168e766d1a5bf9a91d74d32df3b2a25f7e8e78604f1a25",
@@ -137,7 +135,7 @@
       "source": "code",
       "component": "dbt",
       "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/f5b25dff-b481-577a-a801-259525dae39a",
-      "retrieved_at": "2026-12-24T05:48:28.185579Z",
+      "retrieved_at": "2026-12-24T06:32:18.820685Z",
       "observed_at": "2026-12-20T08:15:00Z",
       "redacted_content": "-- models/staging/stg_warehouse_events.sql\nWITH raw AS (\n  SELECT payload_json, ingested_at FROM {{ source('raw_events', 'warehouse_telemetry') }}\n)\nSELECT\n  JSON_VALUE(payload_json, '$.event_id') AS event_id,\n  JSON_VALUE(payload_json, '$.package_id') AS package_id,\n  SAFE_CAST(JSON_VALUE(payload_json, '$.package_weight') AS FLOAT64) AS package_weight_kg,\n  ingested_at\nFROM raw",
       "sha256": "72ac58d6c8c1f6ee3d9ffa8c72bfb1335103328ebb103a2bd72f6e2308f8f402",
@@ -148,7 +146,7 @@
       "source": "log",
       "component": "dbt",
       "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/e1b0c54a-f2f1-5144-92ac-64e92b14e7b6",
-      "retrieved_at": "2026-12-24T05:48:28.185579Z",
+      "retrieved_at": "2026-12-24T06:32:18.820685Z",
       "observed_at": "2026-12-20T08:15:45Z",
       "redacted_content": "15:45:42 Running 1 test on model fct_shipment_billing...\n15:45:44 FAILURE test not_null_fct_shipment_billing_package_weight_kg [FAIL 4821 in 1.82s]\n15:45:44 Compiled SQL for failing test:\nSELECT count(*) as failures FROM `prod_analytics`.`fct_shipment_billing` WHERE package_weight_kg IS NULL;",
       "sha256": "4e0db58c638c4536341f39a49ca46e69567b34df028901125d544373424dc84a",
@@ -159,116 +157,28 @@
       "source": "alert",
       "component": "airflow",
       "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/99aa30e6-c611-5bec-a3bf-4660daaeb9e1",
-      "retrieved_at": "2026-12-24T05:48:28.185579Z",
+      "retrieved_at": "2026-12-24T06:32:18.820685Z",
       "observed_at": "2026-12-20T08:16:00Z",
       "redacted_content": "{\"dag_id\": \"dag_billing_daily_summary\", \"task_id\": \"dbt_test_fct_shipment_billing\", \"execution_date\": \"2026-12-20T08:00:00Z\", \"state\": \"failed\", \"log_url\": \"http://airflow.internal.logistics.local/log?dag_id=dag_billing_daily_summary&task_id=dbt_test_fct_shipment_billing&execution_date=2026-12-20T08:00:00Z\"}",
       "sha256": "34db4ef3408aaba9b4fd1b5574d54720be2505ecfb1be56209b974e3757635e0",
       "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
     },
     {
-      "id": "2a3cf4c3-d1ce-53b5-9ef8-f3e0d9763726",
-      "source": "change",
-      "component": "warehouse-fulfillment-service",
-      "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/6f5ffea8-9843-5b23-9c25-30b6c5258129",
-      "retrieved_at": "2026-12-24T05:48:30.062654Z",
-      "observed_at": "2026-12-20T06:45:10Z",
-      "redacted_content": "commit 8f3a19b4c0211d7e8b912a\nAuthor: dev-team-alpha <[REDACTED]>\nDate: Sun Dec 20 06:42:15 2026\n\n    feat(events): update package weight schema to include measurement unit\n\n--- a/src/events/schemas/package_dispatched.py\n+++ b/src/events/schemas/package_dispatched.py\n@@ -12,3 +12,4 @@ class PackageDispatchedEvent:\n-    package_weight: float\n+    package_weight: dict  # {\"val\": float, \"unit\": str}",
-      "sha256": "f98ff10f343e099ba2d06dcfc1c6c2e2018c857cd6b31c9427a19a9e4a935236",
-      "tool_event_id": "9919b410-058e-5dcc-ad58-1d2c6eadfc30"
-    },
-    {
-      "id": "15c64e7f-ed7d-59d9-b7c6-fce0491fa995",
-      "source": "source_data",
-      "component": "pubsub",
-      "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/9788b7d2-ef36-5a6d-9454-0441b49ed4d8",
-      "retrieved_at": "2026-12-24T05:48:30.062654Z",
-      "observed_at": "2026-12-20T07:12:04Z",
-      "redacted_content": "{\"subscription\": \"projects/logistics-data-prod/subscriptions/raw-warehouse-telemetry-sub\", \"message_id\": \"981273918231\", \"publish_time\": \"2026-12-20T07:12:03.112Z\", \"data\": {\"event_id\": \"evt_883109\", \"package_id\": \"PKG-90412\", \"package_weight\": {\"val\": 18.45, \"unit\": \"kg\"}, \"timestamp\": 1797750723}}",
-      "sha256": "c38a1672fe5817d91973f42416e615204484801d69be3a1934666d5857e680a3",
-      "tool_event_id": "9919b410-058e-5dcc-ad58-1d2c6eadfc30"
-    },
-    {
-      "id": "aa9f50e0-2d9e-5a0c-9a66-2385e6b0be93",
-      "source": "metric",
-      "component": "bigquery",
-      "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/af7593ef-23dc-5625-ad86-35aa3ffa7998",
-      "retrieved_at": "2026-12-24T05:48:30.062654Z",
-      "observed_at": "2026-12-20T08:00:00Z",
-      "redacted_content": "{\"metric\": \"table_null_ratio\", \"project\": \"logistics-data-prod\", \"dataset\": \"analytics_staging\", \"table\": \"stg_warehouse_events\", \"column\": \"package_weight_kg\", \"timestamps\": [\"06:00\", \"07:00\", \"08:00\"], \"values\": [0.0001, 0.4215, 1.0000]}",
-      "sha256": "2f54c9cabbdffd3e5c043086e43ecea0df01bba685bcaefe30216d3c0c1db73a",
-      "tool_event_id": "9919b410-058e-5dcc-ad58-1d2c6eadfc30"
-    },
-    {
-      "id": "5e7688a5-7283-5d57-a2d5-9522ca48db68",
-      "source": "code",
-      "component": "dbt",
-      "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/f5b25dff-b481-577a-a801-259525dae39a",
-      "retrieved_at": "2026-12-24T05:48:30.062654Z",
-      "observed_at": "2026-12-20T08:15:00Z",
-      "redacted_content": "-- models/staging/stg_warehouse_events.sql\nWITH raw AS (\n  SELECT payload_json, ingested_at FROM {{ source('raw_events', 'warehouse_telemetry') }}\n)\nSELECT\n  JSON_VALUE(payload_json, '$.event_id') AS event_id,\n  JSON_VALUE(payload_json, '$.package_id') AS package_id,\n  SAFE_CAST(JSON_VALUE(payload_json, '$.package_weight') AS FLOAT64) AS package_weight_kg,\n  ingested_at\nFROM raw",
-      "sha256": "72ac58d6c8c1f6ee3d9ffa8c72bfb1335103328ebb103a2bd72f6e2308f8f402",
-      "tool_event_id": "9919b410-058e-5dcc-ad58-1d2c6eadfc30"
-    },
-    {
-      "id": "ec609b12-b824-5dea-b9dd-f08dcee7a803",
-      "source": "log",
-      "component": "dbt",
-      "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/e1b0c54a-f2f1-5144-92ac-64e92b14e7b6",
-      "retrieved_at": "2026-12-24T05:48:30.062654Z",
-      "observed_at": "2026-12-20T08:15:45Z",
-      "redacted_content": "15:45:42 Running 1 test on model fct_shipment_billing...\n15:45:44 FAILURE test not_null_fct_shipment_billing_package_weight_kg [FAIL 4821 in 1.82s]\n15:45:44 Compiled SQL for failing test:\nSELECT count(*) as failures FROM `prod_analytics`.`fct_shipment_billing` WHERE package_weight_kg IS NULL;",
-      "sha256": "4e0db58c638c4536341f39a49ca46e69567b34df028901125d544373424dc84a",
-      "tool_event_id": "9919b410-058e-5dcc-ad58-1d2c6eadfc30"
-    },
-    {
-      "id": "f23c8bb8-333f-550e-93d7-0ab1a4b23afa",
-      "source": "change",
-      "component": "warehouse-fulfillment-service",
-      "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/6f5ffea8-9843-5b23-9c25-30b6c5258129",
-      "retrieved_at": "2026-12-24T05:48:30.068092Z",
-      "observed_at": "2026-12-20T06:45:10Z",
-      "redacted_content": "commit 8f3a19b4c0211d7e8b912a\nAuthor: dev-team-alpha <[REDACTED]>\nDate: Sun Dec 20 06:42:15 2026\n\n    feat(events): update package weight schema to include measurement unit\n\n--- a/src/events/schemas/package_dispatched.py\n+++ b/src/events/schemas/package_dispatched.py\n@@ -12,3 +12,4 @@ class PackageDispatchedEvent:\n-    package_weight: float\n+    package_weight: dict  # {\"val\": float, \"unit\": str}",
-      "sha256": "f98ff10f343e099ba2d06dcfc1c6c2e2018c857cd6b31c9427a19a9e4a935236",
-      "tool_event_id": "4ef11dc2-ac8c-5fbd-a9cf-404aff8f35a1"
-    },
-    {
-      "id": "6dfd93b2-e52e-5005-b19a-23abee4ad3da",
-      "source": "code",
-      "component": "dbt",
-      "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/f5b25dff-b481-577a-a801-259525dae39a",
-      "retrieved_at": "2026-12-24T05:48:30.074024Z",
-      "observed_at": "2026-12-20T08:15:00Z",
-      "redacted_content": "-- models/staging/stg_warehouse_events.sql\nWITH raw AS (\n  SELECT payload_json, ingested_at FROM {{ source('raw_events', 'warehouse_telemetry') }}\n)\nSELECT\n  JSON_VALUE(payload_json, '$.event_id') AS event_id,\n  JSON_VALUE(payload_json, '$.package_id') AS package_id,\n  SAFE_CAST(JSON_VALUE(payload_json, '$.package_weight') AS FLOAT64) AS package_weight_kg,\n  ingested_at\nFROM raw",
-      "sha256": "72ac58d6c8c1f6ee3d9ffa8c72bfb1335103328ebb103a2bd72f6e2308f8f402",
-      "tool_event_id": "feda387e-90a4-524f-8dcd-08e10ef8cb37"
-    },
-    {
       "id": "7526da0e-7fb3-5f57-837b-d092d132dbb0",
       "source": "code",
       "component": "dbt",
       "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/f5b25dff-b481-577a-a801-259525dae39a",
-      "retrieved_at": "2026-12-24T05:48:30.075151Z",
+      "retrieved_at": "2026-12-24T06:32:20.588874Z",
       "observed_at": "2026-12-20T08:15:00Z",
       "redacted_content": "-- models/staging/stg_warehouse_events.sql\nWITH raw AS (\n  SELECT payload_json, ingested_at FROM {{ source('raw_events', 'warehouse_telemetry') }}\n)\nSELECT\n  JSON_VALUE(payload_json, '$.event_id') AS event_id,\n  JSON_VALUE(payload_json, '$.package_id') AS package_id,\n  SAFE_CAST(JSON_VALUE(payload_json, '$.package_weight') AS FLOAT64) AS package_weight_kg,\n  ingested_at\nFROM raw",
       "sha256": "72ac58d6c8c1f6ee3d9ffa8c72bfb1335103328ebb103a2bd72f6e2308f8f402",
       "tool_event_id": "8eb2b9ab-cc25-5911-b0ee-7137a37c84bd"
-    },
-    {
-      "id": "c49eafe9-04c1-57ca-92fc-171635fe9773",
-      "source": "change",
-      "component": "dbt",
-      "locator": "bundle:9fa82a5a-809b-5cca-b8ca-1abc6d879900/9697f3bc-5c88-5ba1-a21e-32de4e5ae882",
-      "retrieved_at": "2026-12-24T05:48:30.076225Z",
-      "observed_at": "2026-12-19T14:00:00Z",
-      "redacted_content": "packages.yml diff:\n- package: dbt-labs/dbt_utils\n  version: 1.1.1\n+ package: dbt-labs/dbt_utils\n  version: 1.3.0",
-      "sha256": "e512ac8856da898a7ec0150576f36cf6a30bdcd291bfa3a4c131f6aa0932f7c6",
-      "tool_event_id": "52630668-fa84-5707-a799-a648f7b2fc19"
     }
   ],
   "hypotheses": [
     {
       "id": "de1cce70-9e96-5528-8447-71e725cb9b7b",
-      "statement": "The upstream service changed the package_weight field from a float to a dictionary, causing the downstream dbt model's SAFE_CAST to return NULL.",
+      "statement": "The recent change to package_weight from a float to a dict caused downstream JSON extraction to return null, triggering the dbt not_null test failure.",
       "status": "supported",
       "supporting_evidence_ids": [
         "32ea3432-d795-5bd8-b7aa-ed96501fe333",
@@ -279,7 +189,7 @@
     },
     {
       "id": "eba83590-e1ec-57a2-9956-56c7411b72ec",
-      "statement": "The dbt staging model logic is outdated and fails to parse the new nested JSON structure introduced by the upstream service.",
+      "statement": "The dbt model incorrectly casts JSON_VALUE of package_weight to FLOAT64, producing nulls when the field is a nested object, leading to the test failure.",
       "status": "supported",
       "supporting_evidence_ids": [
         "6b9a151a-e452-5870-8128-fb396c0f8e30"
@@ -289,22 +199,21 @@
     },
     {
       "id": "0eddb854-12f9-50c8-b001-e56449d1ef6d",
-      "statement": "The upgrade of dbt_utils to version 1.3.0 introduced a regression or change in how tests handle null values in the fct_shipment_billing model.",
+      "statement": "The source Pub/Sub messages are missing or null package_weight values, resulting in nulls in the staging table and the dbt test failure.",
       "status": "rejected",
       "supporting_evidence_ids": [],
       "refuting_evidence_ids": [
-        "73410dcd-6fd1-5de1-9693-757fb42a8067",
-        "5b6d5389-3a56-5585-8837-350766003a22"
+        "b5303c77-cd6c-5d91-9bda-4592cd2eaed8"
       ],
       "missing_evidence": []
     },
     {
       "id": "b923934a-c7d4-5eaf-b12f-9b560112525c",
-      "statement": "The source data is malformed or missing the expected weight values for a subset of events, causing the downstream null check to fail.",
+      "statement": "The dbt not_null test was misconfigured or flaky, reporting nulls even though data was present, causing a false alarm.",
       "status": "rejected",
       "supporting_evidence_ids": [],
       "refuting_evidence_ids": [
-        "b5303c77-cd6c-5d91-9bda-4592cd2eaed8"
+        "73410dcd-6fd1-5de1-9693-757fb42a8067"
       ],
       "missing_evidence": []
     }
@@ -410,38 +319,14 @@
       ]
     }
   ],
-  "dependencies": [
-    {
-      "upstream": "warehouse-fulfillment-service",
-      "downstream": "pubsub",
-      "relation": "depends_on",
-      "evidence_ids": [
-        "b5303c77-cd6c-5d91-9bda-4592cd2eaed8",
-        "32ea3432-d795-5bd8-b7aa-ed96501fe333"
-      ]
-    },
-    {
-      "upstream": "bigquery",
-      "downstream": "dbt",
-      "relation": "depends_on",
-      "evidence_ids": [
-        "6b9a151a-e452-5870-8128-fb396c0f8e30",
-        "73410dcd-6fd1-5de1-9693-757fb42a8067"
-      ]
-    }
-  ],
+  "dependencies": [],
   "blast_radius": {
     "origin": "warehouse-fulfillment-service",
     "upstream": [],
-    "downstream": [
-      "pubsub"
-    ],
-    "evidence_ids": [
-      "32ea3432-d795-5bd8-b7aa-ed96501fe333",
-      "b5303c77-cd6c-5d91-9bda-4592cd2eaed8"
-    ],
+    "downstream": [],
+    "evidence_ids": [],
     "limits": [
-      "2 dependency links were read from the records, not declared"
+      "No declared dependency edges connect to warehouse-fulfillment-service; additional dependencies may exist"
     ]
   },
   "diagnosis": {
@@ -455,7 +340,7 @@
     },
     "root_cause": {
       "id": "af13d60d-64c7-5c62-a05e-358690748b4f",
-      "statement": "The warehouse-fulfillment-service updated the package_weight field from a float to a dictionary containing {\"val\": float, \"unit\": str}, causing downstream JSON extraction expecting a scalar float to evaluate to NULL.",
+      "statement": "The warehouse-fulfillment-service updated the package_weight schema from a float to a nested dict object containing val and unit.",
       "evidence_ids": [
         "32ea3432-d795-5bd8-b7aa-ed96501fe333"
       ]
@@ -464,22 +349,29 @@
     "causal_claims": [
       {
         "id": "c840567a-3706-5e29-8f46-f4f68cbda86d",
-        "statement": "The upstream warehouse-fulfillment-service updated the package_weight schema from a float to a structured dictionary.",
+        "statement": "The producer service changed package_weight from float to a dict schema.",
         "evidence_ids": [
           "32ea3432-d795-5bd8-b7aa-ed96501fe333"
         ]
       },
       {
         "id": "498bb21d-2a56-5759-aa4b-729e446a8b70",
-        "statement": "The dbt staging model used JSON_VALUE and SAFE_CAST expecting a scalar float, resulting in null values for package_weight_kg.",
+        "statement": "Pub/Sub delivered events containing the new nested package_weight object structure.",
         "evidence_ids": [
-          "6b9a151a-e452-5870-8128-fb396c0f8e30",
-          "73410dcd-6fd1-5de1-9693-757fb42a8067"
+          "b5303c77-cd6c-5d91-9bda-4592cd2eaed8"
         ]
       },
       {
         "id": "d1404ccf-b4f3-5174-8404-4b720f52183a",
-        "statement": "The dbt test not_null_fct_shipment_billing_package_weight_kg failed due to the null values, causing the Airflow task to fail.",
+        "statement": "The dbt staging model used SAFE_CAST with JSON_VALUE expecting a float, which returned null for the new dict object, raising the null ratio to 100%.",
+        "evidence_ids": [
+          "73410dcd-6fd1-5de1-9693-757fb42a8067",
+          "6b9a151a-e452-5870-8128-fb396c0f8e30"
+        ]
+      },
+      {
+        "id": "e1a3bb0c-08ff-57e7-adff-fb02bf1d48de",
+        "statement": "The dbt not_null test failed due to all rows in fct_shipment_billing having null package_weight_kg.",
         "evidence_ids": [
           "5b6d5389-3a56-5585-8837-350766003a22"
         ]
@@ -498,21 +390,29 @@
         "effect_claim_id": "498bb21d-2a56-5759-aa4b-729e446a8b70",
         "evidence_ids": [
           "32ea3432-d795-5bd8-b7aa-ed96501fe333",
-          "6b9a151a-e452-5870-8128-fb396c0f8e30",
-          "73410dcd-6fd1-5de1-9693-757fb42a8067"
+          "b5303c77-cd6c-5d91-9bda-4592cd2eaed8"
         ]
       },
       {
         "cause_claim_id": "498bb21d-2a56-5759-aa4b-729e446a8b70",
         "effect_claim_id": "d1404ccf-b4f3-5174-8404-4b720f52183a",
         "evidence_ids": [
-          "6b9a151a-e452-5870-8128-fb396c0f8e30",
+          "b5303c77-cd6c-5d91-9bda-4592cd2eaed8",
           "73410dcd-6fd1-5de1-9693-757fb42a8067",
-          "5b6d5389-3a56-5585-8837-350766003a22"
+          "6b9a151a-e452-5870-8128-fb396c0f8e30"
         ]
       },
       {
         "cause_claim_id": "d1404ccf-b4f3-5174-8404-4b720f52183a",
+        "effect_claim_id": "e1a3bb0c-08ff-57e7-adff-fb02bf1d48de",
+        "evidence_ids": [
+          "73410dcd-6fd1-5de1-9693-757fb42a8067",
+          "6b9a151a-e452-5870-8128-fb396c0f8e30",
+          "5b6d5389-3a56-5585-8837-350766003a22"
+        ]
+      },
+      {
+        "cause_claim_id": "e1a3bb0c-08ff-57e7-adff-fb02bf1d48de",
         "effect_claim_id": "1a250378-2b90-5b95-8e67-106b067e41ae",
         "evidence_ids": [
           "5b6d5389-3a56-5585-8837-350766003a22",
@@ -521,30 +421,29 @@
         ]
       }
     ],
-    "confidence": 0.9,
-    "confidence_rationale": "Direct evidence from git commit diffs in warehouse-fulfillment-service, pubsub message samples, table null ratio metrics, and dbt source code proves the schema contract change caused the null parsing failure. Verified against 4 quoted record(s): 1 unverified citation(s) were dropped.",
+    "confidence": 0.95,
+    "confidence_rationale": "Clear git commit showing producer schema change of package_weight to a dict, matching metrics showing null ratio jumping to 1.0 immediately following the change, and dbt query failing to extract the nested JSON value. Verified against 5 quoted record(s).",
     "missing_evidence": []
   },
   "recommendations": [
     {
       "action": "code",
       "status": "proposed",
-      "description": "Update the dbt staging model SQL to extract the 'val' field from the new package_weight dictionary structure.",
+      "description": "Update the dbt staging model to correctly extract the numerical value from the new nested package_weight dictionary structure.",
       "location": "models/staging/stg_warehouse_events.sql",
-      "proposed_patch": "--- a/models/staging/stg_warehouse_events.sql\n+++ b/models/staging/stg_warehouse_events.sql\n@@ -5,3 +5,3 @@\n   JSON_VALUE(payload_json, '$.event_id') AS event_id,\n   JSON_VALUE(payload_json, '$.package_id') AS package_id,\n-  SAFE_CAST(JSON_VALUE(payload_json, '$.package_weight') AS FLOAT64) AS package_weight_kg,\n+  SAFE_CAST(JSON_VALUE(payload_json, '$.package_weight.val') AS FLOAT64) AS package_weight_kg,\n   ingested_at",
+      "proposed_patch": "--- a/models/staging/stg_warehouse_events.sql\n+++ b/models/staging/stg_warehouse_events.sql\n@@ -6,3 +6,3 @@\n   JSON_VALUE(payload_json, '$.event_id') AS event_id,\n   JSON_VALUE(payload_json, '$.package_id') AS package_id,\n-  SAFE_CAST(JSON_VALUE(payload_json, '$.package_weight') AS FLOAT64) AS package_weight_kg,\n+  SAFE_CAST(JSON_VALUE(payload_json, '$.package_weight.val') AS FLOAT64) AS package_weight_kg,\n   ingested_at",
       "risks": [
-        "Historical data before the schema change might still contain float values or missing keys, potentially requiring COALESCE or handling for both formats if backfilling is not performed."
+        "Historical data before the schema change might have float values instead of dictionaries, requiring conditional parsing or backfilling."
       ],
       "impacted_components": [
         "warehouse-fulfillment-service",
         "airflow"
       ],
       "validation": [
-        "Run dbt test --select fct_shipment_billing to verify that the null check passes.",
-        "Check table null ratio metrics on bigquery for package_weight_kg."
+        "Run dbt test --select fct_shipment_billing to ensure the not_null test passes."
       ],
       "rollback": [
-        "Revert the dbt staging model commit if upstream service rolls back its schema change."
+        "Revert the SQL change in models/staging/stg_warehouse_events.sql if the producer rolls back its schema change."
       ],
       "evidence_ids": [
         "32ea3432-d795-5bd8-b7aa-ed96501fe333"
@@ -555,8 +454,8 @@
     {
       "id": "2f9798b6-f8ef-5080-927f-e3bf64d07406",
       "tool": "list_records",
-      "started_at": "2026-12-24T05:48:28.185579Z",
-      "finished_at": "2026-12-24T05:48:28.186850Z",
+      "started_at": "2026-12-24T06:32:18.820685Z",
+      "finished_at": "2026-12-24T06:32:18.822102Z",
       "status": "success",
       "evidence_ids": [
         "f21df7e8-ecb5-5e20-9e01-f6227bca915f",
@@ -574,47 +473,37 @@
       "error_code": null
     },
     {
-      "id": "9919b410-058e-5dcc-ad58-1d2c6eadfc30",
+      "id": "37a78744-1c1a-5839-8e62-d829cd838647",
       "tool": "search",
-      "started_at": "2026-12-24T05:48:30.062654Z",
-      "finished_at": "2026-12-24T05:48:30.067982Z",
+      "started_at": "2026-12-24T06:32:20.583942Z",
+      "finished_at": "2026-12-24T06:32:20.585233Z",
       "status": "success",
-      "evidence_ids": [
-        "2a3cf4c3-d1ce-53b5-9ef8-f3e0d9763726",
-        "15c64e7f-ed7d-59d9-b7c6-fce0491fa995",
-        "aa9f50e0-2d9e-5a0c-9a66-2385e6b0be93",
-        "5e7688a5-7283-5d57-a2d5-9522ca48db68",
-        "ec609b12-b824-5dea-b9dd-f08dcee7a803"
-      ],
+      "evidence_ids": [],
       "error_code": null
     },
     {
-      "id": "4ef11dc2-ac8c-5fbd-a9cf-404aff8f35a1",
+      "id": "bd585d46-ce6f-591c-b24e-7727c9c6ebc0",
       "tool": "search",
-      "started_at": "2026-12-24T05:48:30.068092Z",
-      "finished_at": "2026-12-24T05:48:30.073959Z",
+      "started_at": "2026-12-24T06:32:20.585327Z",
+      "finished_at": "2026-12-24T06:32:20.586560Z",
       "status": "success",
-      "evidence_ids": [
-        "f23c8bb8-333f-550e-93d7-0ab1a4b23afa"
-      ],
+      "evidence_ids": [],
       "error_code": null
     },
     {
-      "id": "feda387e-90a4-524f-8dcd-08e10ef8cb37",
+      "id": "f563bb26-1671-5669-8cae-788d158b6e08",
       "tool": "search",
-      "started_at": "2026-12-24T05:48:30.074024Z",
-      "finished_at": "2026-12-24T05:48:30.075083Z",
+      "started_at": "2026-12-24T06:32:20.586649Z",
+      "finished_at": "2026-12-24T06:32:20.588783Z",
       "status": "success",
-      "evidence_ids": [
-        "6dfd93b2-e52e-5005-b19a-23abee4ad3da"
-      ],
+      "evidence_ids": [],
       "error_code": null
     },
     {
       "id": "8eb2b9ab-cc25-5911-b0ee-7137a37c84bd",
       "tool": "search",
-      "started_at": "2026-12-24T05:48:30.075151Z",
-      "finished_at": "2026-12-24T05:48:30.076179Z",
+      "started_at": "2026-12-24T06:32:20.588874Z",
+      "finished_at": "2026-12-24T06:32:20.590331Z",
       "status": "success",
       "evidence_ids": [
         "7526da0e-7fb3-5f57-837b-d092d132dbb0"
@@ -622,14 +511,12 @@
       "error_code": null
     },
     {
-      "id": "52630668-fa84-5707-a799-a648f7b2fc19",
+      "id": "0a8a0e65-85f6-5bc7-b269-12baa2ccfd08",
       "tool": "search",
-      "started_at": "2026-12-24T05:48:30.076225Z",
-      "finished_at": "2026-12-24T05:48:30.077159Z",
+      "started_at": "2026-12-24T06:32:20.590407Z",
+      "finished_at": "2026-12-24T06:32:20.591855Z",
       "status": "success",
-      "evidence_ids": [
-        "c49eafe9-04c1-57ca-92fc-171635fe9773"
-      ],
+      "evidence_ids": [],
       "error_code": null
     }
   ],
@@ -647,15 +534,15 @@
       "cost_microusd": null
     },
     {
-      "provider": "gemini",
-      "model": "gemini-3.1-flash-lite",
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
       "prompt_version": "reason-v3",
-      "seed": null,
-      "input_tokens": 2545,
-      "output_tokens": 399,
+      "seed": 7,
+      "input_tokens": 2258,
+      "output_tokens": 1074,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 1863,
+      "elapsed_ms": 1724,
       "cost_microusd": null
     },
     {
@@ -663,11 +550,11 @@
       "model": "openai/gpt-oss-120b",
       "prompt_version": "reason-v3",
       "seed": 7,
-      "input_tokens": null,
-      "output_tokens": null,
+      "input_tokens": 3684,
+      "output_tokens": 4096,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 5307,
+      "elapsed_ms": 6101,
       "cost_microusd": null
     },
     {
@@ -675,11 +562,11 @@
       "model": "gemini-3.5-flash-lite",
       "prompt_version": "reason-v3",
       "seed": null,
-      "input_tokens": 3964,
-      "output_tokens": 2435,
+      "input_tokens": 3999,
+      "output_tokens": 2286,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 6377,
+      "elapsed_ms": 10838,
       "cost_microusd": null
     }
   ],

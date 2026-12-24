@@ -26,7 +26,7 @@ None of the fixes mentions an incident, a component or a phrase from the set. Ev
 
 **Run 4 was worse than run 3.** Issue #109 asked the models for two more things: the impact, and the links between systems. Two components were missed:
 
-- `false_alarm-1`: planned maintenance was called an incident with high confidence, the same mistake as in runs 1 and 2. The code now sends back an answer whose cause is planned work and never accepts it. One live repeat of this incident then gave a false alarm.
+- `false_alarm-1`: planned maintenance was called an incident with high confidence, the same mistake as in runs 1 and 2. The models must now say whether the cause is planned work, and the code sends back an answer that says so. A model that does not notice can still make this mistake. One live repeat of this incident then gave a false alarm.
 - `identity_connectivity-1`: it named `GKE` where the cause was in `GCP IAM`, at 0.6 confidence.
 
 It was also slower, probably because the free models had less quota left that day. Later changes to the links, the impact wording and the planned-work check were tested on single incidents, and all 18 have not been repeated since. Expect results between these two runs.

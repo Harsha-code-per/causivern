@@ -216,6 +216,47 @@ def test_dependencies_and_impact_count_only_when_quoted_records_show_them() -> N
     assert "two hours old" in (classification.business_impact or "")
 
 
+def test_a_link_needs_a_whole_name_a_shared_thing_and_the_declared_direction() -> None:
+    payload = _bundle(
+        [
+            _rec("c1", "change", "orders", "row limit lowered from 5000 to 60"),
+            _rec("l1", "log", "billing", "reads from orders-archive"),
+            _rec("l2", "log", "search", {"error_code": "QUOTA_EXCEEDED"}),
+            _rec("l3", "log", "maps", {"error_code": "CONNECTION_REFUSED"}),
+            _rec("d1", "metadata", "warehouse", {"depends_on": ["source-api"]}),
+            _rec("l4", "log", "source-api", "deploy 7 healthy"),
+            _rec("l5", "log", "loader", "nothing read from orders-sub"),
+        ]
+    )
+
+    def answer(prompt: str) -> dict[str, Any]:
+        def link(up: str, down: str, component: str, quote: str) -> dict[str, Any]:
+            cites = _cite(prompt, component, quote)
+            return {"upstream": up, "downstream": down, "citations": cites}
+
+        return diagnosis(
+            prompt,
+            root_cause_component="orders",
+            root_cause_citations=_cite(prompt, "orders", "row limit lowered"),
+            dependencies=[
+                # The record names another system whose name starts the same way.
+                link("orders", "billing", "billing", "reads from orders-archive"),
+                # Two records share a field name, not a topic or a table.
+                link("search", "maps", "maps", "CONNECTION_REFUSED"),
+                # The record declares the opposite direction.
+                link("warehouse", "source-api", "warehouse", "source-api"),
+                # The subscription of the topic `orders`.
+                link("orders", "loader", "loader", "nothing read from orders-sub"),
+            ],
+        )
+
+    package, _ = _run(payload, ScriptedPool(answer))
+    assert package.classification
+    assert package.classification.first_affected_component == "orders"
+    edges = {(e.upstream, e.downstream) for e in package.dependencies}
+    assert edges == {("source-api", "warehouse"), ("orders", "loader")}
+
+
 def test_unquoted_impact_is_left_unknown_and_bad_links_do_not_lower_confidence() -> (
     None
 ):
