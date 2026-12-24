@@ -45,7 +45,7 @@ test("a sleeping host is waited for, then reported", async () => {
   assert.equal((await run([gateway, created()]).response).headers.get("location"), "/workspace");
   const never = run([waking]);
   assert.match((await never.response).headers.get("location")!, /^\/signup\?error=waking/);
-  assert.equal(never.seen.length, 15);
+  assert.equal(never.seen.length, 25);
 });
 
 test("refusals go back to the form with a reason, once, and never carry the password", async () => {

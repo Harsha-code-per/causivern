@@ -19,7 +19,8 @@ const ERROR_FOR: Record<number, FormError> = { 401: "wrong", 409: "exists", 422:
  *  with a 429 web page; the API's own refusals are JSON. */
 const isWaking = (response: Response) =>
   response.status >= 502 || (response.status !== 500 && !response.headers.get("content-type")?.includes("json"));
-const WAKE_TRIES = 15;
+/** About 72 seconds: the host says a start can take a minute. */
+const WAKE_TRIES = 25;
 
 /** Only a path inside the workspace: a crafted link can never send someone to another site. */
 export function safeNext(value: string | null | undefined): string {
