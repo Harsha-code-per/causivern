@@ -1,93 +1,212 @@
 # Causivern
 
-Evidence-driven incident intelligence for the Shaastra 2027 FedEx Hackathon.
+**Find what broke first.** Causivern investigates data-platform incidents, traces them back to the change that started them, and shows the record behind every step. A person decides what happens next.
 
-When a data pipeline breaks, the alert usually fires far from the cause. Causivern traces an incident back to the change that started it, shows the record behind every step, and proposes a fix for a person to approve. It only ever reads. It runs on free models at no cost.
+[![Quality](https://github.com/Harsha-code-per/causivern/actions/workflows/quality.yml/badge.svg)](https://github.com/Harsha-code-per/causivern/actions/workflows/quality.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
 
-**Live site:** https://causivern.vercel.app
+[Live site](https://causivern.vercel.app) | [Demo, no sign-in](https://causivern.vercel.app/demo) | [Recorded investigations](docs/evidence/README.md) | [Design document](docs/design-document.md) | [Evaluation report](docs/evaluation-report.md) | [Usage declaration](docs/usage-declaration.md)
 
-| Tested on 18 incidents another model wrote | Right component | Right failure class |
-|---|---:|---:|
-| Playbooks only, no model | 5 of 18 | 5 of 18 |
-| Causivern, first live run | 15 of 17 | 8 of 17 |
-| Causivern, current code | 18 of 18 | 12 of 18 |
+![The Causivern landing page](docs/screenshots/landing.webp)
 
-The last row came after fixing bugs that the earlier runs exposed. [How this was measured](docs/evaluation-report.md).
+Built for the Shaastra 2027 FedEx Hackathon at IIT Madras.
 
-## Try it
+## The problem
+
+When a data pipeline breaks, the alert usually fires far from the cause. In one incident in this repository, Airflow reports stale shipment quotes at 08:45. Airflow is fine. The cause is a config change 93 minutes earlier, in another service, that cut an API limit from 5000 requests a minute to 60.
+
+Causivern read the ten records, tested three explanations and [named that change in 15 seconds](docs/evidence/api-rate-limit/package.md), using free models.
+
+## Results
+
+Another model wrote 18 incidents from the problem statement alone. It never saw our code. Causivern had to name the exact component where each one began, or recognise a false alarm.
+
+| Run | Right component | Right failure class | Confident and wrong | Median time |
+|---|---:|---:|---:|---:|
+| Playbooks only, no model | 5 of 18 | 5 of 18 | 1 | under 1 s |
+| Live run 1, first encounter | 15 of 17 | 8 of 17 | 1 | 21 s |
+| Live run 2 | 15 of 18 | 8 of 18 | 1 | 23 s |
+| Live run 3, current code | **18 of 18** | **12 of 18** | **0** | 11 s |
+
+Runs 1 and 2 exposed bugs that we fixed before run 3, so run 3 is not blind. Run 1 is the fair figure for a first encounter. Run 1 has 17 cases because one had not been written yet. All three cost nothing. [How this was measured](docs/evaluation-report.md).
+
+## Quick start
+
+You need [uv](https://docs.astral.sh/uv/) and Python 3.12 to 3.14. No account, key or network access is needed after the install.
 
 ```bash
 uv sync --frozen
+uv run python -m causivern_agent evaluations/dataset/scenarios/pipeline-oom.json --out result
+```
+
+```text
+Outcome      complete
+Class        pipeline
+Root cause   A pipeline task failed or was killed in orders-extract
+Location     orders-extract
+Confidence   0.70
+Proposed fix Raise the memory limit of orders-extract or reduce its batch size, then rerun the failed batch
+Evidence     [log] extract_orders exited 137 (OOMKilled, limit 2Gi)
+Evidence     [execution] run 88 status FAILED at task extract_orders
+Nothing was changed. A person must approve the proposal.
+```
+
+It writes `package.md` to read, `package.json` for machines, and `trace.json` with every step.
+
+**Use your own incident.** Give it a folder of logs, configs and exports, a zip, or any JSON file. No special format is needed.
+
+**Turn on the models.** The results above need at least one free key. Without one, Causivern uses its offline playbooks.
+
+```bash
+export CAUSIVERN_FREE_MODELS=1
+export GROQ_API_KEY=...        # and/or GEMINI_API_KEY, OPENROUTER_API_KEY
 uv run python -m causivern_agent PATH_TO_INCIDENT --out result
 ```
 
-`PATH_TO_INCIDENT` can be a folder of logs, configs and exports, a zip, or a JSON file. It writes `package.json`, `package.md` and `trace.json`. Set any of `GROQ_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY` (all have free tiers) and `CAUSIVERN_FREE_MODELS=1` to investigate with models. That setting is your statement that the accounts are free-only, with no paid overage, and may receive masked incident records. Without it, no model is called and the offline playbooks are used.
-
-Recorded runs, with approval packages and reasoning traces: [docs/evidence](docs/evidence/README.md).
+Setting `CAUSIVERN_FREE_MODELS=1` is your statement that these accounts are free-only, with no paid overage, and may receive masked incident records.
 
 ## How it works
 
+```mermaid
+flowchart LR
+    A["Incident export<br/>folder, zip or JSON"] --> B["Read<br/>read-only tools,<br/>secrets masked"]
+    B --> C["Ask<br/>competing explanations"]
+    C --> D["Test<br/>search for and against each"]
+    D --> E["Check<br/>code verifies every quote"]
+    E -->|not proven| C
+    E --> F["Approval package<br/>cause, evidence, fix, trace"]
+    F --> G["Decide<br/>a person"]
+```
+
 1. **Read.** Read-only tools collect the records. Secrets are masked, and text that looks like an instruction is set aside.
 2. **Ask.** A model lists competing explanations and the searches that could prove or refute each one.
-3. **Test.** Causivern runs those searches and the model diagnoses, quoting a record for every claim.
-4. **Check.** Code confirms each quote is really in the record. If the cause is not proven, Causivern withholds it and says what is missing.
+3. **Test.** Causivern runs those searches, and the model quotes a record for every claim it makes.
+4. **Check.** Code, not the model, confirms that each quote is really in the record. The model gets one retry. If the cause is still not proven, Causivern withholds it and says what is missing.
 5. **Decide.** A person approves, rejects or asks for more. Nothing is ever applied.
 
-[Add a failure class or a new format](docs/investigation.md).
+If no model answers, nine generic playbooks and an `unknown` fallback take over, so an investigation always ends in an honest result.
 
-## Start here
+### What each investigation answers
 
-- [Competition requirements](docs/requirements.md)
-- [Architecture and contracts](docs/architecture.md)
-- [Versioned wire contracts](docs/contracts.md)
-- [Incident bundle format](docs/bundles.md)
-- [Delivery plan and claimable work](docs/backlog.md)
-- [Zero-cost operation](docs/zero-cost.md)
-- [Deployment, offline replay & recovery](docs/deployment.md)
-- [Free model discovery and routing](docs/model-pool.md)
-- [Design document (≤4 pages)](docs/design-document.md)
-- [Evaluation report](docs/evaluation-report.md)
-- [Usage & model declaration](docs/usage-declaration.md)
-- [UI direction](docs/design.md)
-- [Contributing](CONTRIBUTING.md)
-- [Agent instructions](AGENTS.md)
+| Requirement | What the package contains |
+|---|---|
+| Observe | Incident or false alarm, grouped alerts, failure class, severity, business impact, first affected component |
+| Investigate | Competing hypotheses, evidence for and against, dependencies, timeline, full tool trace |
+| Diagnose | Symptom, root cause and its location, causal chain, confidence, missing evidence |
+| Recommend | Smallest proposed change with its risk, impact, validation and rollback |
+| Review | Approve, reject or request more investigation, with an audit record |
 
-Claim an open [issue](https://github.com/Harsha-code-per/causivern/issues), work on a feature branch and submit a pull request. Only the repository owner account merges to main, directly or through an explicitly authorized agent.
+## What it will never do
 
-Licensed under [Apache 2.0](LICENSE).
+- **Guess.** Every claim cites a record that a tool actually retrieved. Unproven causes are withheld.
+- **Touch your systems.** Every tool is read-only, before and after approval. There is no shell, write, delete or open web access in the code.
+- **Take orders from a log line.** Evidence is untrusted. Instructions inside it are reported and [never followed](docs/evidence/injection-in-log/package.md).
+- **Leak a secret.** Recognised credentials, emails and phone numbers are [masked](docs/evidence/secret-in-log/package.md) before a model, a log or an export sees them.
+- **Spend money.** Only free models are allowed. There is no paid fallback.
 
-## Web app
+See [security verification](docs/security-verification.md) and [zero-cost operation](docs/zero-cost.md).
 
-- Public pages: `/` (one recorded incident, told from its alert back to its cause), `/demo` (recorded agent runs, read-only) and `/proof` (results). `/workspace`, `/settings` and every `/api` route need the reviewer password.
-- The server sends every page complete, so reduced motion, older browsers and no JavaScript still show everything. Motion is native CSS plus one scroll-driven clock; there is no animation library.
-- Results and demo runs are generated, not typed: `uv run python scripts/generate_proof.py` and `uv run python scripts/generate_recorded_runs.py`. Both have a `--check` mode that the tests run.
-- An investigation runs in the background and its page shows each step as the API records it. Polling stops when the page is hidden or the run ends, so an idle tab never keeps the free API awake.
-- Background photo: highway interchange at night by Ishan (@seefromthesky) on [Unsplash](https://unsplash.com/photos/N2HtDFA-AgM), Unsplash License.
+## The web app
 
-## Run the web app and API
+![An investigation in the reviewer workspace](docs/screenshots/investigation.webp)
 
-Requires Docker with Compose. Launch the scoped API (the same one the hosted deployment runs) and the live reviewer workspace, with persistent SQLite storage:
+| Page | Access | What it shows |
+|---|---|---|
+| [`/`](https://causivern.vercel.app) | Public | One recorded incident, told from its alert back to its cause |
+| [`/demo`](https://causivern.vercel.app/demo) | Public | Nine recorded agent runs with step-by-step replay, plus three small samples |
+| [`/proof`](https://causivern.vercel.app/proof) | Public | Every result, including the earlier, worse runs |
+| `/workspace` | Reviewer | Upload an incident, watch it being investigated, record a decision |
+| `/settings` | Reviewer | Free model providers and encrypted keys |
+
+The API runs on a free host that sleeps after 15 idle minutes. Opening a public page wakes it, and a small light shows when it is ready. The page then stops asking, so an idle tab never keeps the host awake. The public pages do not depend on it.
+
+The pages work with a keyboard, at 200% zoom, with reduced motion and without JavaScript. [Accessibility](ACCESSIBILITY.md).
+
+## Run the full stack
+
+You need Docker with Compose. This starts the same API as the hosted site and the live reviewer workspace, with a persistent SQLite database.
 
 ```bash
 export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
 export CAUSIVERN_WEB_ACCESS_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
-# Optional: enables encrypted model-provider keys on the Providers page.
-# Generate once and retain the same key securely across restarts.
-export CAUSIVERN_VAULT_KEY="$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')"
+echo "Reviewer password: $CAUSIVERN_WEB_ACCESS_TOKEN"
 docker compose up --build
 ```
 
-Web: http://localhost:3000 · API health: http://localhost:8000/health · API schema (bearer token required): http://localhost:8000/openapi.json · interactive docs are disabled
+Open http://localhost:3000/workspace and sign in as `reviewer` with that password. Stop with `docker compose down`; your data is kept.
 
-Open http://localhost:3000 and sign in as `reviewer` with `$CAUSIVERN_WEB_ACCESS_TOKEN` to upload a v1 bundle, run an investigation and review it. Without `CAUSIVERN_API_TOKEN` the API refuses to start ("CAUSIVERN_WORKSPACE_TOKENS is not configured"); without `CAUSIVERN_WEB_ACCESS_TOKEN` the workspace answers 503. For the protected schema, run `curl -H "Authorization: Bearer $CAUSIVERN_API_TOKEN" http://localhost:8000/openapi.json`. When finished, run `docker compose down`. The local database volume is retained and the containers will not start automatically on boot.
+Encrypted provider keys, native development, hosting, backup and recovery are covered in the [deployment guide](docs/deployment.md).
 
-For native development install Python 3.12–3.14, uv, Node 22+ and pnpm 11.13.1:
+<details>
+<summary>Develop without Docker</summary>
+
+You also need Node 22 or later and pnpm 11.13.1.
 
 ```bash
 uv sync --frozen
 pnpm install --frozen-lockfile
-export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
-uv run uvicorn causivern_api.main:app --app-dir apps/api --reload
+pnpm dev
 ```
 
-In another terminal run `pnpm dev`. To connect the web UI to a running authenticated API instead of offline synthetic fixtures, set `CAUSIVERN_API_URL` (e.g. `http://127.0.0.1:8000`) and `CAUSIVERN_API_TOKEN` in the web server environment; both stay strictly server-side and are never sent to the browser. In live mode, reviewers can upload an incident as any JSON export (max 4 MiB through the web proxy, under Vercel Hobby’s 4.5 MB request limit) and start a read-only investigation directly from the workspace UI via CSRF-checked server-side proxies (`POST /api/incidents` and `POST /api/incidents/[incidentId]/runs`). Every `/api` proxy route checks reviewer auth itself, and every write also checks the origin, so loosening `apps/web/proxy.ts` never exposes them; `apps/web/lib/route-guards.test.ts` fails if a route lacks the auth check. Set a separate CAUSIVERN_WEB_ACCESS_TOKEN (at least 16 characters), sign in as reviewer using that token, and set CAUSIVERN_WEB_ORIGIN to the exact web origin. Use HTTPS outside loopback. The legacy API must run with a single worker. The API keeps state in `CAUSIVERN_DB_PATH` (default `data/causivern.sqlite3`); delete that file to reset local data. Check with `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`, `pnpm contracts:check`, `pnpm --filter @causivern/web test`, `pnpm typecheck`, `pnpm build` and `python3 scripts/check_docs.py`. Default pytest coverage uses synthetic fixtures and blocks Python network sockets; the opt-in live model smoke command and explicit local integration checks are documented separately.
+This serves the web app with synthetic data at http://localhost:3000. To connect it to a live API, start the scoped API as shown in the [deployment guide](docs/deployment.md) and set these for the web server:
+
+| Variable | Purpose |
+|---|---|
+| `CAUSIVERN_API_URL` | API address, for example `http://127.0.0.1:8000`. HTTPS is required outside loopback and Compose. |
+| `CAUSIVERN_API_TOKEN` | API token. It stays on the server and never reaches the browser. |
+| `CAUSIVERN_WEB_ACCESS_TOKEN` | Reviewer password, at least 16 characters and different from the API token. |
+| `CAUSIVERN_WEB_ORIGIN` | Exact web address. Writes from any other origin are refused. |
+
+</details>
+
+## Checks
+
+```bash
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+uv run mypy
+pnpm contracts:check
+pnpm --filter @causivern/web test
+pnpm typecheck && pnpm build
+python3 scripts/check_docs.py
+uv run python scripts/verify_submission.py
+```
+
+Tests use synthetic data and block network sockets. Reproduce the results with `uv run python evaluations/run_unseen.py`, and add `--live` to use your own free keys.
+
+## Repository
+
+| Path | Contents |
+|---|---|
+| [`packages/agent`](packages/agent) | Reasoning loop, playbooks, timeline, redaction, review, free model pool |
+| [`packages/connectors`](packages/connectors) | Turns any export into evidence; read-only tools |
+| [`packages/contracts`](packages/contracts) | Versioned data contracts, JSON Schema and OpenAPI |
+| [`apps/api`](apps/api) | FastAPI service |
+| [`apps/web`](apps/web) | Next.js site and reviewer workspace |
+| [`evaluations`](evaluations) | Test incidents, scoring and recorded results |
+| [`docs/evidence`](docs/evidence) | Nine investigations with approval packages and reasoning traces |
+
+## Documentation
+
+| For judges | For engineers |
+|---|---|
+| [Design document](docs/design-document.md) (4 pages) | [Architecture](docs/architecture.md) and [contracts](docs/contracts.md) |
+| [Evaluation report](docs/evaluation-report.md) | [How an investigation works](docs/investigation.md), and how to extend it |
+| [Model and usage declaration](docs/usage-declaration.md) | [Incident bundle format](docs/bundles.md) |
+| [Security verification](docs/security-verification.md) | [Free model routing](docs/model-pool.md) |
+| [Level 1 checklist](docs/level1-submission.md) | [Deployment and recovery](docs/deployment.md) |
+| [Competition requirements](docs/requirements.md) | [Contributing](CONTRIBUTING.md) and [agent rules](AGENTS.md) |
+
+## Limits
+
+- Every incident here is synthetic. None came from a real company or from the organizers.
+- Live results vary with the free models available that day.
+- Failure class is weaker than root cause. All six misses in run 3 were on the right component, and several labels overlap.
+- Masking finds common patterns. Other sensitive content needs source-specific rules.
+- A manual screen-reader review is still to be done. Automated accessibility checks pass.
+
+## Team and licence
+
+Built by [Harsha-code-per](https://github.com/Harsha-code-per), [Cholan-kinnera](https://github.com/Cholan-kinnera) and [Sanjjith27](https://github.com/Sanjjith27). AI coding assistance is [declared here](docs/usage-declaration.md#development-assistance-declaration).
+
+Licensed under [Apache 2.0](LICENSE). Closing photo on the landing page: highway interchange at night by Ishan (@seefromthesky) on [Unsplash](https://unsplash.com/photos/N2HtDFA-AgM), Unsplash License.

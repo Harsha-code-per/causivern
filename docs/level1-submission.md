@@ -12,7 +12,7 @@ uv run python scripts/verify_submission.py
 
 This verifies all required deliverable documentation exists (including the design document, evaluation report, usage declaration, security verification report, demo runbook and deployment guide), zero evaluator-label references inside `apps/` or `packages/`, contract validity across all 15 synthetic scenarios, one valid matching `RunTrace` export per scenario, 100% claim citation integrity, zero secret leaks, and the offline `>= 90%` root-cause gate. The label-isolation scan covers authored product source and skips generated dependency, build and cache directories such as `node_modules`, `.next` and `__pycache__`.
 
-Latest local offline preflight with this updated checker (based on `main` `6a7f090`, 2026-12-21): `ok: true`, 15 scenarios, 15 validated traces, 40/40 claims cited, 0 secret leaks, all gates passing. See [security-verification.md](security-verification.md) for the full release verification record.
+Latest local offline preflight, 2026-12-24: `ok: true`, 15 scenarios, 15 validated traces, every claim cited, 0 secret leaks, all gates passing. See [security-verification.md](security-verification.md) for the full release verification record.
 
 ## Evidence and Trace Export
 
@@ -36,7 +36,7 @@ Latest local offline preflight with this updated checker (based on `main` `6a7f0
 - [x] Any folder, zip or JSON export accepted (`packages/connectors/normalize.py`)
 - [x] Live evaluation on 18 incidents written by another model ([report](evaluation-report.md))
 - [x] Zero-cost multi-provider model gateway, free pool discovery/routing, and BYOK encrypted vault (`packages/agent/`)
-- [ ] **Owner actions before Level 1 submission:** merge the remaining reviewed PRs and confirm `main` is green, publish the presentation link (URL), and record any organizer-supplied unseen bundle evaluation results when provided.
+- [ ] **Owner actions before Level 1 submission:** publish the presentation link, submit it with the repository link on Unstop, and record any organizer-supplied incident results when provided.
 
 ## Verified Limitations
 
