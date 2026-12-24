@@ -55,6 +55,7 @@ from causivern_agent.redaction import is_sensitive_field, redact
 from causivern_agent.render import render_markdown
 from causivern_agent.review import ReviewError, ReviewStore, RunRecord
 from causivern_connectors.bundles import MAX_BUNDLE_BYTES, BundleAdapter, BundleError
+from causivern_connectors.normalize import normalize_upload
 from causivern_contracts.models import (
     ApprovalPackage,
     Incident,
@@ -916,13 +917,14 @@ def create_scoped_app(
 
         def ingest() -> Incident:
             try:
-                BundleAdapter.from_json(body)
-                safe_bundle = _sanitized_bundle(body, store)
+                bundle = normalize_upload(body)
+                BundleAdapter.from_json(bundle)
+                safe_bundle = _sanitized_bundle(bundle, store)
                 adapter = BundleAdapter.from_json(safe_bundle)
             except BundleError as exc:
                 raise HTTPException(422, str(exc)) from None
             incident = adapter.project_incident(redact)
-            digest = _canonical_digest(body, store)
+            digest = _canonical_digest(bundle, store)
             created, stored_digest, _, stored_json = store.put_incident(
                 workspace_id,
                 incident.id,

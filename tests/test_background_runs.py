@@ -163,3 +163,41 @@ def test_same_key_replays_the_same_run(tmp_path: Path) -> None:
     ]
     assert runs[0].json()["id"] == runs[1].json()["id"]
     assert runs[1].status_code == 200
+
+
+def test_unfamiliar_json_export_is_accepted_and_masked(tmp_path: Path) -> None:
+    export = {
+        "alert": {"service": "orders-api", "message": "error rate is high"},
+        "logs": [
+            {
+                "timestamp": "2026-12-20T08:00:00Z",
+                "service": "orders-api",
+                "message": "connection refused password=hunter2-very-secret",
+            }
+        ],
+    }
+    store = SqliteWorkspaceStore(tmp_path / "state.sqlite3")
+    app = create_scoped_app(
+        store,
+        WorkspaceAuthenticator({"team": "background-token-0001"}),
+        checkpoints=FileCheckpointStore(tmp_path / "checkpoints"),
+    )
+    with TestClient(app) as client:
+        first = client.post("/incidents", json=export, headers=HEAD)
+        again = client.post("/incidents", json=export, headers=HEAD)
+        assert first.status_code == 201, first.text
+        assert again.json()["id"] == first.json()["id"]
+        run = client.post(
+            f"/incidents/{first.json()['id']}/runs",
+            json={"idempotency_key": str(uuid4())},
+            headers=HEAD,
+        ).json()
+        package = client.get(f"/runs/{run['id']}/package", headers=HEAD)
+        assert "connection refused" in package.text
+        assert "hunter2" not in package.text
+
+        # A document that says it is a v1 bundle is checked as one, never guessed around.
+        broken = client.post(
+            "/incidents", json=export | {"schema_version": "1.0"}, headers=HEAD
+        )
+        assert broken.status_code == 422
