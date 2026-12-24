@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import { startWake, type WakeState } from "./wake.ts";
+import { askHost, startWake, type WakeState } from "./wake.ts";
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -62,4 +62,27 @@ test("a hidden page asks nothing, and a late return wakes the host again", async
   await s.show("visible");
   assert.equal(s.seen.asked, 2);
   s.stop();
+});
+
+test("the visitor's browser wakes a host that refuses this server, one knock at a time", async () => {
+  const host = "https://api.example.test/health";
+  const sent: [string, RequestInit][] = [];
+  let answer = () => {};
+  const send = (async (url: string, init: RequestInit) => {
+    sent.push([url, init]);
+    if (url === host) return new Promise<Response>((_, fail) => { answer = () => fail(new Error("opaque")); });
+    return Response.json({ state: "waking", host });
+  }) as typeof fetch;
+  const signal = new AbortController().signal;
+  assert.equal(await askHost(signal, send), "waking");
+  assert.equal(await askHost(signal, send), "waking");
+  const knocks = sent.filter(([url]) => url === host);
+  assert.equal(knocks.length, 1);
+  assert.deepEqual([knocks[0][1].mode, knocks[0][1].credentials, knocks[0][1].referrerPolicy], ["no-cors", "omit", "no-referrer"]);
+  answer();
+  await settle();
+  await askHost(signal, send);
+  assert.equal(sent.filter(([url]) => url === host).length, 2);
+  const ready = (async () => Response.json({ state: "ready" })) as typeof fetch;
+  assert.equal(await askHost(signal, ready), "ready");
 });

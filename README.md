@@ -128,7 +128,7 @@ See [security verification](docs/security-verification.md) and [zero-cost operat
 
 Each account sees only its own workspace, and may run 30 investigations a day. Emails are stored only as a keyed fingerprint.
 
-The API runs on a free host that sleeps after 15 idle minutes. Opening a public page wakes it, and a small light shows when it is ready. The page then stops asking, so an idle tab never keeps the host awake. The public pages do not depend on it.
+The API runs on a free host that sleeps after 15 idle minutes. Opening a public page wakes it, straight from the visitor's browser, and a small light shows when it is ready. The page then stops asking, so an idle tab never keeps the host awake. The public pages do not depend on it.
 
 The pages work with a keyboard, at 200% zoom, with reduced motion and without JavaScript. [Accessibility](ACCESSIBILITY.md).
 

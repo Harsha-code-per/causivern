@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { askHost } from "../lib/wake";
 
 // The hosted API sleeps when idle and answers 502 for about 25 seconds while it wakes.
 // Reload the server data a few times before asking the reviewer to act.
@@ -14,6 +15,11 @@ export function AutoRetry() {
   // Pending until the refreshed page has arrived, so slow loads never overlap.
   const [loading, startTransition] = useTransition();
   const exhausted = attempt > MAX_ATTEMPTS && !loading;
+
+  // Reloading alone never wakes a host that refuses calls from this site's server.
+  useEffect(() => {
+    if (attempt <= MAX_ATTEMPTS) void askHost(AbortSignal.timeout(20_000)).catch(() => null);
+  }, [attempt]);
 
   useEffect(() => {
     if (loading || attempt > MAX_ATTEMPTS) return;
