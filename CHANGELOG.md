@@ -8,7 +8,7 @@
 - Any folder, zip or JSON export is accepted as an incident (#99).
 - Nine recorded investigations with approval packages and reasoning traces in `docs/evidence` (#99).
 - Public landing, demo and results pages, a dashboard, a folding sidebar and live investigation progress (#97, #101).
-- Public pages wake the sleeping API host and show when it is ready (#101).
+- Public pages wake the sleeping API host and show when it is ready (#101). The visitor's browser does the waking, because the host refuses it from the web server (#104).
 - Anyone can create an account and investigate their own incident in a private workspace; zip files can be uploaded (#104).
 - Docker Compose runs the same API as the hosted site, with the live workspace (#95).
 

@@ -40,6 +40,9 @@ test("a sleeping host is waited for, then reported", async () => {
   const late = run([waking, new Error("refused"), created()], {}, "signin");
   assert.equal((await late.response).headers.get("location"), "/workspace");
   assert.equal(late.seen.length, 3);
+  // The host's gateway refuses cloud servers with a web page; the API's own refusals are JSON.
+  const gateway = new Response("<title>Just a moment...</title>", { status: 429, headers: { "Content-Type": "text/html" } });
+  assert.equal((await run([gateway, created()]).response).headers.get("location"), "/workspace");
   const never = run([waking]);
   assert.match((await never.response).headers.get("location")!, /^\/signup\?error=waking/);
   assert.equal(never.seen.length, 15);
@@ -47,7 +50,7 @@ test("a sleeping host is waited for, then reported", async () => {
 
 test("refusals go back to the form with a reason, once, and never carry the password", async () => {
   for (const [status, error] of [[401, "wrong"], [409, "exists"], [422, "invalid"], [429, "busy"]] as const) {
-    const { response, seen } = run([new Response("{}", { status })]);
+    const { response, seen } = run([Response.json({}, { status })]);
     const answer = await response;
     assert.equal(answer.headers.get("location"), `/signup?error=${error}&next=%2Fworkspace`);
     assert.equal(answer.headers.get("set-cookie"), null);
