@@ -64,4 +64,4 @@ The full timed 7-minute script and fallback drill live in [demo-rehearsal.md](de
 5. **Security & Trust:** Redaction before persistence/model/export, SHA-256 integrity hashes, prompt-injection flagging, honest abstention (`<= 0.5` confidence) with missing evidence.
 6. **Zero-Cost Model Portability:** Free-only pools (NVIDIA, Groq, Gemini, OpenRouter `:free`), conservative budgets, offline CI fallback with no paid escalation.
 7. **Evidence-Backed Demo:** Run `scripts/demo_replay.py` (or live API) on `pipeline-oom`, `ambiguous-two-candidates`, `injection-in-log`, and `secret-in-log`.
-8. **Measured Results & Honest Limits:** 18 incidents written by another model: 15/17 on the first run, 18/18 after fixes, against 5/18 for the playbooks alone. Class 12/18. Say that all incidents are synthetic.
+8. **Measured Results & Honest Limits:** 18 incidents written by another model: 15/17 on the first run, then 15/18, 18/18 and 16/18, against 5/18 for the playbooks alone. Class 8 to 12 of 18. Say that all incidents are synthetic.

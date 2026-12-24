@@ -70,7 +70,7 @@ Rollback:
 ## Timeline
 - 2026-12-18T06:16:00+00:00 · event\-loader · log record from event\-loader ([b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663))
 
-## Declared dependencies
+## Dependencies
 
 ## Tool events
 - 2f9798b6-f8ef-5080-927f-e3bf64d07406 · list\_records · success · [b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663), [976840b6-74f9-5727-9275-8b7cbcc2c61b](#evidence-976840b6-74f9-5727-9275-8b7cbcc2c61b)

@@ -20,6 +20,9 @@ _SEVERITY_LADDER = (
 )
 UNKNOWN_IMPACT = "Unknown: no usable business impact declaration was retrieved"
 MISSING_IMPACT = "Business impact was not available; severity is unknown"
+ESTIMATED_SEVERITY = (
+    "Business impact was not declared; severity is an estimate from the cited records"
+)
 
 
 @dataclass(frozen=True)

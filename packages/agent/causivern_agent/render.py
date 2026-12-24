@@ -141,7 +141,7 @@ def render_markdown(package: ApprovalPackage) -> str:
         lines.append(
             f"- {event.occurred_at.isoformat()} · {_text(event.component)} · {_text(event.description)} ({_citations(event.evidence_ids)})"
         )
-    lines += ["", "## Declared dependencies"]
+    lines += ["", "## Dependencies"]
     for edge in package.dependencies:
         lines.append(
             f"- {_text(edge.downstream)} {_text(edge.relation)} {_text(edge.upstream)} ({_citations(edge.evidence_ids)})"

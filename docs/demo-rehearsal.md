@@ -51,7 +51,7 @@ Use these answers with the linked artifacts; avoid claims beyond the verified ev
 - The 15 synthetic scenarios and playbook signatures were authored in the same repository; independent unseen/organizer bundle evaluation is still pending.
 - Offline deterministic latencies are not LLM inference latencies. Live free-pool numbers in [model-pool.md](model-pool.md) are single synthetic probes and depend on provider availability and quotas at the time.
 - Refutation matching is literal and generic; semantic contradiction handling awaits a model-assisted pass.
-- Dependency graphs rely only on declared `depends_on` edges. Cycles, incomplete reads, and an origin with no declared connections are reported as limits; declared edges pointing to an upstream component with no retrieved record are accepted and not reported separately.
+- Dependency graphs hold declared `depends_on` edges, plus links a model read from quoted records. Cycles, incomplete reads, and an origin with no declared connections are reported as limits; declared edges pointing to an upstream component with no retrieved record are accepted and not reported separately.
 - Manual assistive-technology verification (screen reader) and live external provider discovery remain outside offline CI.
 - The legacy single-worker API must run with one worker; multi-worker scoped deployments require the durable quota ledger and matching per-account policy.
 

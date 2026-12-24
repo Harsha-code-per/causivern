@@ -62,7 +62,7 @@ Rollback:
 - 2026-12-18T06:15:00+00:00 · ledger\-api · metric record from ledger\-api ([65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645))
 - 2026-12-18T06:15:00+00:00 · ledger\-api · log record from ledger\-api ([e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601))
 
-## Declared dependencies
+## Dependencies
 
 ## Tool events
 - 2f9798b6-f8ef-5080-927f-e3bf64d07406 · list\_records · success · [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601), [65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645)

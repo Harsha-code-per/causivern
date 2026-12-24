@@ -8,48 +8,46 @@
 - Completion: complete
 - Outcome: incident
 - Failure class: schema_contract
-- Severity: unknown
-- First affected component: airflow
-- Classification evidence: [32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333)
-- Rationale: dbt test failure due to NULL package\_weight\_kg caused by upstream schema change\. severity is unknown because no usable business impact was declared
-- Business impact: Unknown\: no usable business impact declaration was retrieved
+- Severity: high
+- First affected component: warehouse\-fulfillment\-service
+- Classification evidence: [32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333), [b5303c77-cd6c-5d91-9bda-4592cd2eaed8](#evidence-b5303c77-cd6c-5d91-9bda-4592cd2eaed8), [73410dcd-6fd1-5de1-9693-757fb42a8067](#evidence-73410dcd-6fd1-5de1-9693-757fb42a8067), [5b6d5389-3a56-5585-8837-350766003a22](#evidence-5b6d5389-3a56-5585-8837-350766003a22)
+- Rationale: An upstream change to the package\_weight schema broke the downstream dbt staging model\'s SAFE\_CAST\, causing 100\% null values in package\_weight\_kg and subsequent failure of the not\_null test in fct\_shipment\_billing\. Severity high is estimated from the cited records because no business impact was declared
+- Business impact: Billing daily summary reports and shipment billing data quality tests are failing due to 100\% null values in the package weight metric \(read from the records\, not declared\)
 - Root cause location: warehouse\-fulfillment\-service
 - Confidence: 0.90
 
 ## Diagnosis
 
 - Symptom: DAG task failure\: dag\_billing\_daily\_summary\.dbt\_test\_fct\_shipment\_billing ([e9857318-1647-5996-af40-86c3cebc1f37](#evidence-e9857318-1647-5996-af40-86c3cebc1f37), [6f7ba366-d986-5458-b31f-8944310287ca](#evidence-6f7ba366-d986-5458-b31f-8944310287ca))
-- Root cause: package\_weight field changed from float to dict in warehouse\-fulfillment\-service
-- Confidence rationale: Direct change record\, matching data payload\, dbt model logic\, and test failure provide a clear causal chain\. Verified against 5 quoted record\(s\)\.
+- Root cause: The warehouse\-fulfillment\-service updated the package\_weight field from a float to a dictionary containing \{\"val\"\: float\, \"unit\"\: str\}\, causing downstream JSON extraction expecting a scalar float to evaluate to NULL\.
+- Confidence rationale: Direct evidence from git commit diffs in warehouse\-fulfillment\-service\, pubsub message samples\, table null ratio metrics\, and dbt source code proves the schema contract change caused the null parsing failure\. Verified against 4 quoted record\(s\)\: 1 unverified citation\(s\) were dropped\.
 - Root cause evidence: [32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333)
-- Causal claim: Upstream service changed package\_weight type to a dict ([32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333))
-- Causal claim: New events now contain package\_weight as a nested object ([b5303c77-cd6c-5d91-9bda-4592cd2eaed8](#evidence-b5303c77-cd6c-5d91-9bda-4592cd2eaed8))
-- Causal claim: Staging dbt model casts package\_weight JSON value to FLOAT64\, yielding NULL ([6b9a151a-e452-5870-8128-fb396c0f8e30](#evidence-6b9a151a-e452-5870-8128-fb396c0f8e30))
-- Causal claim: Downstream test flags NULLs and Airflow task fails ([5b6d5389-3a56-5585-8837-350766003a22](#evidence-5b6d5389-3a56-5585-8837-350766003a22), [6f7ba366-d986-5458-b31f-8944310287ca](#evidence-6f7ba366-d986-5458-b31f-8944310287ca))
+- Causal claim: The upstream warehouse\-fulfillment\-service updated the package\_weight schema from a float to a structured dictionary\. ([32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333))
+- Causal claim: The dbt staging model used JSON\_VALUE and SAFE\_CAST expecting a scalar float\, resulting in null values for package\_weight\_kg\. ([6b9a151a-e452-5870-8128-fb396c0f8e30](#evidence-6b9a151a-e452-5870-8128-fb396c0f8e30), [73410dcd-6fd1-5de1-9693-757fb42a8067](#evidence-73410dcd-6fd1-5de1-9693-757fb42a8067))
+- Causal claim: The dbt test not\_null\_fct\_shipment\_billing\_package\_weight\_kg failed due to the null values\, causing the Airflow task to fail\. ([5b6d5389-3a56-5585-8837-350766003a22](#evidence-5b6d5389-3a56-5585-8837-350766003a22))
 - Causal link af13d60d-64c7-5c62-a05e-358690748b4f → c840567a-3706-5e29-8f46-f4f68cbda86d: [32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333)
-- Causal link c840567a-3706-5e29-8f46-f4f68cbda86d → 498bb21d-2a56-5759-aa4b-729e446a8b70: [32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333), [b5303c77-cd6c-5d91-9bda-4592cd2eaed8](#evidence-b5303c77-cd6c-5d91-9bda-4592cd2eaed8)
-- Causal link 498bb21d-2a56-5759-aa4b-729e446a8b70 → d1404ccf-b4f3-5174-8404-4b720f52183a: [b5303c77-cd6c-5d91-9bda-4592cd2eaed8](#evidence-b5303c77-cd6c-5d91-9bda-4592cd2eaed8), [6b9a151a-e452-5870-8128-fb396c0f8e30](#evidence-6b9a151a-e452-5870-8128-fb396c0f8e30)
-- Causal link d1404ccf-b4f3-5174-8404-4b720f52183a → e1a3bb0c-08ff-57e7-adff-fb02bf1d48de: [6b9a151a-e452-5870-8128-fb396c0f8e30](#evidence-6b9a151a-e452-5870-8128-fb396c0f8e30), [5b6d5389-3a56-5585-8837-350766003a22](#evidence-5b6d5389-3a56-5585-8837-350766003a22), [6f7ba366-d986-5458-b31f-8944310287ca](#evidence-6f7ba366-d986-5458-b31f-8944310287ca)
-- Causal link e1a3bb0c-08ff-57e7-adff-fb02bf1d48de → 1a250378-2b90-5b95-8e67-106b067e41ae: [5b6d5389-3a56-5585-8837-350766003a22](#evidence-5b6d5389-3a56-5585-8837-350766003a22), [6f7ba366-d986-5458-b31f-8944310287ca](#evidence-6f7ba366-d986-5458-b31f-8944310287ca), [e9857318-1647-5996-af40-86c3cebc1f37](#evidence-e9857318-1647-5996-af40-86c3cebc1f37)
+- Causal link c840567a-3706-5e29-8f46-f4f68cbda86d → 498bb21d-2a56-5759-aa4b-729e446a8b70: [32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333), [6b9a151a-e452-5870-8128-fb396c0f8e30](#evidence-6b9a151a-e452-5870-8128-fb396c0f8e30), [73410dcd-6fd1-5de1-9693-757fb42a8067](#evidence-73410dcd-6fd1-5de1-9693-757fb42a8067)
+- Causal link 498bb21d-2a56-5759-aa4b-729e446a8b70 → d1404ccf-b4f3-5174-8404-4b720f52183a: [6b9a151a-e452-5870-8128-fb396c0f8e30](#evidence-6b9a151a-e452-5870-8128-fb396c0f8e30), [73410dcd-6fd1-5de1-9693-757fb42a8067](#evidence-73410dcd-6fd1-5de1-9693-757fb42a8067), [5b6d5389-3a56-5585-8837-350766003a22](#evidence-5b6d5389-3a56-5585-8837-350766003a22)
+- Causal link d1404ccf-b4f3-5174-8404-4b720f52183a → 1a250378-2b90-5b95-8e67-106b067e41ae: [5b6d5389-3a56-5585-8837-350766003a22](#evidence-5b6d5389-3a56-5585-8837-350766003a22), [e9857318-1647-5996-af40-86c3cebc1f37](#evidence-e9857318-1647-5996-af40-86c3cebc1f37), [6f7ba366-d986-5458-b31f-8944310287ca](#evidence-6f7ba366-d986-5458-b31f-8944310287ca)
 
 ## Dependency radius
-- Origin: airflow
+- Origin: warehouse\-fulfillment\-service
 - Upstream: None recorded
-- Downstream: None recorded
-- Evidence: None recorded
-- No declared dependency edges connect to airflow\; additional dependencies may exist
+- Downstream: pubsub
+- Evidence: [32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333), [b5303c77-cd6c-5d91-9bda-4592cd2eaed8](#evidence-b5303c77-cd6c-5d91-9bda-4592cd2eaed8)
+- 2 dependency links were read from the records\, not declared
 
 ## Hypotheses
-- schema\_contract in warehouse\-fulfillment\-service\: The upstream service changed the package\_weight field from a float to a dictionary\, causing the downstream dbt model\'s SAFE\_CAST to return NULL\. (supported)
-  - Supporting: [32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333), [b5303c77-cd6c-5d91-9bda-4592cd2eaed8](#evidence-b5303c77-cd6c-5d91-9bda-4592cd2eaed8), [6b9a151a-e452-5870-8128-fb396c0f8e30](#evidence-6b9a151a-e452-5870-8128-fb396c0f8e30)
+- The upstream service changed the package\_weight field from a float to a dictionary\, causing the downstream dbt model\'s SAFE\_CAST to return NULL\. (supported)
+  - Supporting: [32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333), [73410dcd-6fd1-5de1-9693-757fb42a8067](#evidence-73410dcd-6fd1-5de1-9693-757fb42a8067)
   - Refuting: None recorded
-- sql\_transformation in dbt\: The dbt staging model logic is outdated and fails to parse the new nested JSON structure introduced by the upstream service\. (rejected)
+- The dbt staging model logic is outdated and fails to parse the new nested JSON structure introduced by the upstream service\. (supported)
+  - Supporting: [6b9a151a-e452-5870-8128-fb396c0f8e30](#evidence-6b9a151a-e452-5870-8128-fb396c0f8e30)
+  - Refuting: None recorded
+- The upgrade of dbt\_utils to version 1\.3\.0 introduced a regression or change in how tests handle null values in the fct\_shipment\_billing model\. (rejected)
   - Supporting: None recorded
-  - Refuting: [6b9a151a-e452-5870-8128-fb396c0f8e30](#evidence-6b9a151a-e452-5870-8128-fb396c0f8e30)
-- application\_framework in dbt\: The upgrade of dbt\_utils to version 1\.3\.0 introduced a regression or change in how tests handle null values in the fct\_shipment\_billing model\. (rejected)
-  - Supporting: None recorded
-  - Refuting: [f4a5ce90-e014-5c8e-a433-09a63e66e728](#evidence-f4a5ce90-e014-5c8e-a433-09a63e66e728)
-- data\_quality in pubsub\: The source data is malformed or missing the expected weight values for a subset of events\, causing the downstream null check to fail\. (rejected)
+  - Refuting: [73410dcd-6fd1-5de1-9693-757fb42a8067](#evidence-73410dcd-6fd1-5de1-9693-757fb42a8067), [5b6d5389-3a56-5585-8837-350766003a22](#evidence-5b6d5389-3a56-5585-8837-350766003a22)
+- The source data is malformed or missing the expected weight values for a subset of events\, causing the downstream null check to fail\. (rejected)
   - Supporting: None recorded
   - Refuting: [b5303c77-cd6c-5d91-9bda-4592cd2eaed8](#evidence-b5303c77-cd6c-5d91-9bda-4592cd2eaed8)
 
@@ -57,21 +55,20 @@
 
 ### code at models\/staging\/stg\_warehouse\_events\.sql
 
-Update staging model to extract the nested weight value and convert to kilograms\.
+Update the dbt staging model SQL to extract the \'val\' field from the new package\_weight dictionary structure\.
 Evidence: [32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333)
 Impacted components: warehouse\-fulfillment\-service\, airflow
-Proposed patch: \-\-\- a\/models\/staging\/stg\_warehouse\_events\.sql \+\+\+ b\/models\/staging\/stg\_warehouse\_events\.sql \@\@ \- SAFE\_CAST\(JSON\_VALUE\(payload\_json\, \'\$\.package\_weight\'\) AS FLOAT64\) AS package\_weight\_kg\, \+ SAFE\_CAST\(JSON\_VALUE\(JSON\_QUERY\(payload\_json\, \'\$\.package\_weight\'\)\, \'\$\.val\'\) AS FLOAT64\) AS package\_weight\_kg\, \@\@ \- \-\- TODO\: handle unit conversion if needed \+ \-\- Convert to kilograms if unit is not kg \(future enhancement\)
+Proposed patch: \-\-\- a\/models\/staging\/stg\_warehouse\_events\.sql \+\+\+ b\/models\/staging\/stg\_warehouse\_events\.sql \@\@ \-5\,3 \+5\,3 \@\@ JSON\_VALUE\(payload\_json\, \'\$\.event\_id\'\) AS event\_id\, JSON\_VALUE\(payload\_json\, \'\$\.package\_id\'\) AS package\_id\, \- SAFE\_CAST\(JSON\_VALUE\(payload\_json\, \'\$\.package\_weight\'\) AS FLOAT64\) AS package\_weight\_kg\, \+ SAFE\_CAST\(JSON\_VALUE\(payload\_json\, \'\$\.package\_weight\.val\'\) AS FLOAT64\) AS package\_weight\_kg\, ingested\_at
 
 Risks:
-- Incorrect unit conversion may affect downstream calculations
-- Backfill of historical data required
+- Historical data before the schema change might still contain float values or missing keys\, potentially requiring COALESCE or handling for both formats if backfilling is not performed\.
 
 Validation:
-- Run dbt test to ensure NOT NULL passes
-- Verify null ratio metric drops to near zero
+- Run dbt test \-\-select fct\_shipment\_billing to verify that the null check passes\.
+- Check table null ratio metrics on bigquery for package\_weight\_kg\.
 
 Rollback:
-- Revert the staging model file to previous version
+- Revert the dbt staging model commit if upstream service rolls back its schema change\.
 
 
 ## Timeline
@@ -87,7 +84,9 @@ Rollback:
 - 2026-12-20T08:15:45+00:00 · dbt · log record from dbt ([5b6d5389-3a56-5585-8837-350766003a22](#evidence-5b6d5389-3a56-5585-8837-350766003a22))
 - 2026-12-20T08:16:00+00:00 · airflow · alert record from airflow ([6f7ba366-d986-5458-b31f-8944310287ca](#evidence-6f7ba366-d986-5458-b31f-8944310287ca))
 
-## Declared dependencies
+## Dependencies
+- pubsub depends\_on warehouse\-fulfillment\-service ([b5303c77-cd6c-5d91-9bda-4592cd2eaed8](#evidence-b5303c77-cd6c-5d91-9bda-4592cd2eaed8), [32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333))
+- dbt depends\_on bigquery ([6b9a151a-e452-5870-8128-fb396c0f8e30](#evidence-6b9a151a-e452-5870-8128-fb396c0f8e30), [73410dcd-6fd1-5de1-9693-757fb42a8067](#evidence-73410dcd-6fd1-5de1-9693-757fb42a8067))
 
 ## Tool events
 - 2f9798b6-f8ef-5080-927f-e3bf64d07406 · list\_records · success · [f21df7e8-ecb5-5e20-9e01-f6227bca915f](#evidence-f21df7e8-ecb5-5e20-9e01-f6227bca915f), [f4a5ce90-e014-5c8e-a433-09a63e66e728](#evidence-f4a5ce90-e014-5c8e-a433-09a63e66e728), [32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333), [c4020654-64f5-53c6-bb4c-2decd9d8a1b5](#evidence-c4020654-64f5-53c6-bb4c-2decd9d8a1b5), [b5303c77-cd6c-5d91-9bda-4592cd2eaed8](#evidence-b5303c77-cd6c-5d91-9bda-4592cd2eaed8), [e9857318-1647-5996-af40-86c3cebc1f37](#evidence-e9857318-1647-5996-af40-86c3cebc1f37), [73410dcd-6fd1-5de1-9693-757fb42a8067](#evidence-73410dcd-6fd1-5de1-9693-757fb42a8067), [80a6e261-db34-54af-a950-2bb225f535eb](#evidence-80a6e261-db34-54af-a950-2bb225f535eb), [6b9a151a-e452-5870-8128-fb396c0f8e30](#evidence-6b9a151a-e452-5870-8128-fb396c0f8e30), [5b6d5389-3a56-5585-8837-350766003a22](#evidence-5b6d5389-3a56-5585-8837-350766003a22), [6f7ba366-d986-5458-b31f-8944310287ca](#evidence-6f7ba366-d986-5458-b31f-8944310287ca)
@@ -98,8 +97,7 @@ Rollback:
 - 52630668-fa84-5707-a799-a648f7b2fc19 · search · success · [c49eafe9-04c1-57ca-92fc-171635fe9773](#evidence-c49eafe9-04c1-57ca-92fc-171635fe9773)
 ## Missing evidence
 
-- Evidence of downstream business impact on billing reports
-- Business impact was not available\; severity is unknown
+None recorded.
 
 ## Evidence index
 
@@ -166,17 +164,21 @@ Rollback:
 
 ## Usage
 
-- Total model calls: 2
+- Total model calls: 3
 - Total tool calls: 6
 - Provider: deterministic · model playbook\-v1
   - Prompt version: playbook\-1
   - Model calls: 0 · tool calls: 6
-  - Elapsed: 8 ms
+  - Elapsed: 4 ms
 - Provider: gemini · model gemini\-3\.1\-flash\-lite
-  - Prompt version: reason\-v2
+  - Prompt version: reason\-v3
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 1760 ms
+  - Elapsed: 1863 ms
 - Provider: groq · model openai\/gpt\-oss\-120b
-  - Prompt version: reason\-v2
+  - Prompt version: reason\-v3
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 4237 ms
+  - Elapsed: 5307 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v3
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 6377 ms

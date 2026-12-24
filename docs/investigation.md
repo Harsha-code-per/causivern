@@ -15,6 +15,8 @@ Both return the same validated `ApprovalPackage` and `RunTrace`.
 4. **Verify.** Code accepts a citation only if the reference exists and the quote appears word for word in that record. A root cause needs at least one verified record that is not an alert, and its component must be one that the evidence names. A false alarm needs a quoted record too.
 5. **Retry once.** If a citation fails, or the model asks for more evidence, the rejected claims and the new search results go back for one more round. After that, unproven claims are dropped and the package abstains.
 
+The model also proposes dependency links and one sentence on the impact. Code keeps a link only when a quoted record names both components, or when records from both name the same topic, table or job, and keeps the impact only when its quote is in a record or in the alert. Both are marked as read, not declared. With a proven cause, the blast radius starts at the cause. A link that fails is left out and does not lower confidence.
+
 Confidence is capped by proof, not taken from the model: at most 0.65 with one supporting record, 0.8 with one kind of source, 0.6 after an incomplete read and 0.75 when a playbook with specific evidence disagrees. Dropped citations lower it further. Below 0.5 the package withholds the root cause.
 
 Records with instruction-like text are never sent to the model. All text is redacted before it leaves the process. If no model answers in time, the playbook result is kept and the package is marked `partial`.
@@ -86,7 +88,7 @@ The API stores incidents, runs, revisions, reviews and idempotency keys in a loc
 ## Not yet implemented
 
 - A queue shared by several API processes; background runs use a small in-process pool.
-- Dependency inference beyond declared `depends_on`.
+- Dependency links that no retrieved record mentions.
 - In the playbook layer: re-ranking after a rejection (a tie with one rejected candidate still abstains) and per-playbook tunable refutation phrases or windows.
 
 All HTTP write bodies are capped before JSON parsing. Review feedback containing detectable secrets is rejected, and event polling includes retained revisions. Bundle conflict fingerprints preserve decimal precision.

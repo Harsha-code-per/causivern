@@ -55,7 +55,7 @@ No change is proposed. Nothing in this package is applied.
 - 2026-12-20T08:50:00+00:00 · Pub\/Sub · metric record from Pub\/Sub ([b2b45b18-5970-59cb-8d1f-62d3b5a325d3](#evidence-b2b45b18-5970-59cb-8d1f-62d3b5a325d3))
 - 2026-12-20T08:50:00+00:00 · BigQuery · metric record from BigQuery ([ea58ee82-9512-518b-91b3-91ef5a2a67f3](#evidence-ea58ee82-9512-518b-91b3-91ef5a2a67f3))
 
-## Declared dependencies
+## Dependencies
 
 ## Tool events
 - 2f9798b6-f8ef-5080-927f-e3bf64d07406 · list\_records · success · [19ab51f7-831e-51ee-82cf-ee88b592699b](#evidence-19ab51f7-831e-51ee-82cf-ee88b592699b), [155b37c9-f0e0-50ae-b285-b4903e268669](#evidence-155b37c9-f0e0-50ae-b285-b4903e268669), [830ebcde-6717-553d-8efb-5809677a71b9](#evidence-830ebcde-6717-553d-8efb-5809677a71b9), [24ee1f61-efc7-5a8f-af8b-188f21a1e571](#evidence-24ee1f61-efc7-5a8f-af8b-188f21a1e571), [6fe446b5-e500-5460-b671-0c0520b0bf61](#evidence-6fe446b5-e500-5460-b671-0c0520b0bf61), [7d0a37d0-484c-5293-a3d4-074e588b86b5](#evidence-7d0a37d0-484c-5293-a3d4-074e588b86b5), [646a3d43-21ca-5650-93cd-8ba44e19bfa6](#evidence-646a3d43-21ca-5650-93cd-8ba44e19bfa6), [6a631087-7b23-54be-96c8-d9253ebca9c0](#evidence-6a631087-7b23-54be-96c8-d9253ebca9c0), [ea58ee82-9512-518b-91b3-91ef5a2a67f3](#evidence-ea58ee82-9512-518b-91b3-91ef5a2a67f3), [b2b45b18-5970-59cb-8d1f-62d3b5a325d3](#evidence-b2b45b18-5970-59cb-8d1f-62d3b5a325d3)
