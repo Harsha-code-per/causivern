@@ -4,7 +4,7 @@
 
 ### Level 1 submission, 24 December 2026
 
-- Reasoning loop over free models: competing explanations, searches for and against each, and code that checks every quote. The playbooks remain as the offline fallback (#99).
+- Reasoning loop over free models: competing explanations, searches that could prove or refute them, and code that checks every quote. The playbooks remain as the offline fallback (#99).
 - Any folder, zip or JSON export is accepted as an incident (#99).
 - Nine recorded investigations with approval packages and reasoning traces in `docs/evidence` (#99).
 - Public landing, demo and results pages, a dashboard, a folding sidebar and live investigation progress (#97, #101).

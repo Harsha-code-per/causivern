@@ -79,7 +79,7 @@ Setting `CAUSIVERN_FREE_MODELS=1` is your statement that these accounts are free
 flowchart LR
     A["Incident export<br/>folder, zip or JSON"] --> B["Read<br/>read-only tools,<br/>secrets masked"]
     B --> C["Ask<br/>competing explanations"]
-    C --> D["Test<br/>search for and against each"]
+    C --> D["Test<br/>search for proof or disproof"]
     D --> E["Check<br/>code verifies every quote"]
     E -->|not proven| C
     E --> F["Approval package<br/>cause, evidence, fix, trace"]

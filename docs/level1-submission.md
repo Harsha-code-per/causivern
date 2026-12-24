@@ -60,7 +60,7 @@ The full timed 7-minute script and fallback drill live in [demo-rehearsal.md](de
 1. **Problem:** Noisy data-platform alerts, unsafe ad-hoc automation, ungrounded AI guesses.
 2. **Core Guarantee:** Strictly read-only systems, even after human approval. Zero execution tools.
 3. **Architecture:** Contract-first v1 pipeline (`BundleAdapter` -> `ReadOnlyEvidenceTools` -> `Detect/Playbooks/Refute` -> `Timeline/BlastRadius` -> `ApprovalPackage` + `RunTrace`).
-4. **How it reasons:** Competing hypotheses, searches for and against each, a quote behind every claim, code that checks each quote, one retry, and playbooks for all nine classes as the fallback.
+4. **How it reasons:** Competing hypotheses, searches that could prove or refute them, a quote behind every claim, code that checks each quote, one retry, and playbooks for all nine classes as the fallback.
 5. **Security & Trust:** Redaction before persistence/model/export, SHA-256 integrity hashes, prompt-injection flagging, honest abstention (`<= 0.5` confidence) with missing evidence.
 6. **Zero-Cost Model Portability:** Free-only pools (NVIDIA, Groq, Gemini, OpenRouter `:free`), conservative budgets, offline CI fallback with no paid escalation.
 7. **Evidence-Backed Demo:** Run `scripts/demo_replay.py` (or live API) on `pipeline-oom`, `ambiguous-two-candidates`, `injection-in-log`, and `secret-in-log`.
