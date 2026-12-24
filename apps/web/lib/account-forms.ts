@@ -15,9 +15,12 @@ export const FORM_ERRORS = {
 export type FormError = keyof typeof FORM_ERRORS;
 
 const ERROR_FOR: Record<number, FormError> = { 401: "wrong", 409: "exists", 422: "invalid", 429: "busy" };
-/** What the free host's gateway answers while the API wakes up. */
-const WAKING = new Set([502, 503, 504]);
-const WAKE_TRIES = 15;
+/** What the free host's gateway answers while the API wakes up. It also refuses cloud servers
+ *  with a 429 web page; the API's own refusals are JSON. */
+const isWaking = (response: Response) =>
+  response.status >= 502 || (response.status !== 500 && !response.headers.get("content-type")?.includes("json"));
+/** About 72 seconds: the host says a start can take a minute. */
+const WAKE_TRIES = 25;
 
 /** Only a path inside the workspace: a crafted link can never send someone to another site. */
 export function safeNext(value: string | null | undefined): string {
@@ -67,7 +70,7 @@ export async function handleAccountForm(request: Request, action: AccountAction,
       const session = (await response.json()) as { token: string; expires_in: number };
       return go(next, sessionCookie(request, session.token, session.expires_in));
     }
-    if (response && !WAKING.has(response.status)) return fail(ERROR_FOR[response.status] ?? "waking");
+    if (response && !isWaking(response)) return fail(ERROR_FOR[response.status] ?? "waking");
     if (attempt >= WAKE_TRIES) return fail("waking");
     await (deps.pause ?? (() => new Promise((done) => setTimeout(done, 3000))))();
   }

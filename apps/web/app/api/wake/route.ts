@@ -21,10 +21,13 @@ function askHost(baseUrl: string): Promise<boolean> {
 }
 
 // Public on purpose: visitors to the landing page wake the sleeping API host before they need
-// it. It takes no input, returns one word and never touches reviewer or incident data.
+// it. It takes no input and never touches reviewer or incident data. While the host sleeps, the
+// answer names its public health address, because its gateway only lets a real browser wake it.
 export async function GET(): Promise<Response> {
   const config = getApiConfig();
   if (!config) return Response.json({ state: "sample" }, { headers: NO_STORE });
   const ready = Date.now() - readyAt < FRESH_MS || (await askHost(config.baseUrl));
-  return Response.json({ state: ready ? "ready" : "waking" }, { headers: NO_STORE });
+  if (ready) return Response.json({ state: "ready" }, { headers: NO_STORE });
+  const host = config.baseUrl.startsWith("https:") ? `${config.baseUrl}/health` : undefined;
+  return Response.json({ state: "waking", host }, { headers: NO_STORE });
 }
