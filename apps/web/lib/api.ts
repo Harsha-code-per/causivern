@@ -11,6 +11,10 @@ const HOSTED_TIMEOUT_MS = 90_000;
 export const RUN_TIMEOUT_MS = 120_000;
 export const PAGE_SIZE = 25;
 
+// The bearer token may travel over plain HTTP only to loopback or to the Compose
+// service `api` on the private bridge network; everything else must use HTTPS.
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
 export type ApiConfig = {
   baseUrl: string;
   token: string;
@@ -30,8 +34,9 @@ export function getApiConfig(): ApiConfig | null {
   } catch {
     return null;
   }
+  const composeHttp = process.env.CAUSIVERN_COMPOSE_NETWORK === "1" && parsed.origin === "http://api:8000";
   if (
-    (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname))) ||
+    (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && (LOOPBACK_HOSTS.has(parsed.hostname) || composeHttp))) ||
     parsed.username ||
     parsed.password ||
     parsed.search ||

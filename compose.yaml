@@ -19,9 +19,21 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+    # Same scoped API as the hosted deployment (render.yaml), with local SQLite storage.
+    command: ["uvicorn", "causivern_api.multiworker:create_scoped_app_from_env", "--factory", "--app-dir", "apps/api", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       CAUSIVERN_API_TOKEN: ${CAUSIVERN_API_TOKEN:-}
       CAUSIVERN_DB_PATH: /app/data/causivern.sqlite3
+      CAUSIVERN_CHECKPOINT_DIR: /app/data/checkpoints
+      CAUSIVERN_VAULT_PATH: /app/data/causivern-vault.json
+      # Optional: enables encrypted provider keys on the Providers page.
+      CAUSIVERN_VAULT_KEY: ${CAUSIVERN_VAULT_KEY:-}
+      CAUSIVERN_POOL_POLICY_JSON: ${CAUSIVERN_POOL_POLICY_JSON:-}
+      # Optional: model reasoning with your own free provider keys.
+      CAUSIVERN_FREE_MODELS: ${CAUSIVERN_FREE_MODELS:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
     volumes:
       - api-data:/app/data
     ports:
@@ -36,6 +48,12 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+    environment:
+      CAUSIVERN_API_URL: http://api:8000
+      CAUSIVERN_COMPOSE_NETWORK: "1"
+      CAUSIVERN_API_TOKEN: ${CAUSIVERN_API_TOKEN:-}
+      CAUSIVERN_WEB_ACCESS_TOKEN: ${CAUSIVERN_WEB_ACCESS_TOKEN:-}
+      CAUSIVERN_WEB_ORIGIN: ${CAUSIVERN_WEB_ORIGIN:-http://localhost:3000}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

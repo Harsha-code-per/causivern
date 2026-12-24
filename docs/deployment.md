@@ -8,6 +8,9 @@ All services in [compose.yaml](../compose.yaml) use `restart: "no"` and bind str
 
 ```bash
 export CAUSIVERN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export CAUSIVERN_WEB_ACCESS_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+# Optional: enables encrypted model-provider keys on the Providers page.
+export CAUSIVERN_VAULT_KEY="$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')"
 docker compose up --build
 ```
 
@@ -21,7 +24,13 @@ Stop the stack cleanly when finished (named volumes `postgres-data` and `api-dat
 docker compose down
 ```
 
-Without `CAUSIVERN_API_URL` and `CAUSIVERN_API_TOKEN`, the workspace displays clearly labeled synthetic fixtures. When both are configured on the server, the same workspace lists live incidents and runs through authenticated server-side proxy routes; browser code never receives the API token.
+Compose runs the scoped API (`create_scoped_app_from_env`, as in `render.yaml`) with one workspace, `local`, whose bearer token is `CAUSIVERN_API_TOKEN`. The token may contain any printable ASCII character except spaces. Incidents, runs and checkpoints live in the `api-data` volume, and so do the encrypted provider vault and quota ledger when `CAUSIVERN_VAULT_KEY` is set. The web service reaches it at `http://api:8000` on the private Compose network; Compose sets `CAUSIVERN_COMPOSE_NETWORK=1` to permit that exact origin. Other deployments allow plain HTTP only to loopback. Keep the vault key stable across restarts in protected, ignored local configuration to retain access to existing encrypted keys. Sign in at `http://localhost:3000` as `reviewer` with `CAUSIVERN_WEB_ACCESS_TOKEN` (16+ characters, different from the API token). If you browse from another origin, set `CAUSIVERN_WEB_ORIGIN` to it. Without `CAUSIVERN_API_TOKEN` the API refuses to start ("CAUSIVERN_WORKSPACE_TOKENS is not configured"); without `CAUSIVERN_WEB_ACCESS_TOKEN` the workspace answers 503. `docker compose down` works without either.
+
+An `api-data` volume from the earlier single-token Compose API keeps working: at startup its incidents, runs, reviews and idempotency keys are copied into the `local` workspace. The old tables are left unchanged, and a repeated start adds nothing.
+
+To let a free model investigate, also export `CAUSIVERN_FREE_MODELS=1` and at least one of `GROQ_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY`. Without them the playbooks answer offline.
+
+Without `CAUSIVERN_API_URL` and `CAUSIVERN_API_TOKEN` (for example `pnpm dev` with no API), the workspace displays clearly labeled synthetic fixtures. With both set on the server, it lists live incidents and runs through authenticated server-side proxy routes; browser code never receives the API token.
 
 ## 2. Offline Synthetic Replay (Zero Credentials)
 
