@@ -1,6 +1,9 @@
 # Level 1 Submission Readiness (#16)
 
-Repository: https://github.com/Harsha-code-per/causivern
+- Repository: https://github.com/Harsha-code-per/causivern
+- Presentation, 20 slides: https://drive.google.com/file/d/1NjEt-ZcAC0eTKM2FIcFH3Slu0C283xer/view
+- Demonstration video, 4 min 53 s: https://drive.google.com/file/d/1ltv1TPnL40tkIpIFwzPHNapAwKtnSie2/view
+- Live site: https://causivern.vercel.app
 
 ## Preflight Verification
 
@@ -41,7 +44,7 @@ Create an account at https://causivern.vercel.app/signup, then run a sample or u
 - [x] Live evaluation on 18 incidents written by another model ([report](evaluation-report.md))
 - [x] Self-service accounts with private workspaces, and a public demo (`apps/api/causivern_api/accounts.py`)
 - [x] Zero-cost multi-provider model gateway, free pool discovery/routing, and BYOK encrypted vault (`packages/agent/`)
-- [ ] **Owner actions before Level 1 submission:** publish the presentation link, submit it with the repository link on Unstop, and record any organizer-supplied incident results when provided.
+- [ ] **Owner actions before Level 1 submission:** submit the presentation and repository links above on Unstop, and record any organizer-supplied incident results when provided.
 
 ## Verified Limitations
 
@@ -49,7 +52,7 @@ Create an account at https://causivern.vercel.app/signup, then run a sample or u
 - Live results depend on which free models answer that day.
 - Without a model, refutation matching is literal and generic, and dependency graphs use declared `depends_on` edges only (dangling upstream declarations are accepted and not reported separately).
 - Manual assistive-technology verification (screen reader) and 200% browser zoom checks remain pending; automated keyboard/reflow/reduced-motion/axe checks pass on synthetic workspaces.
-- The timed live rehearsal and published presentation link remain owner/team actions tracked by #24. See [demo-rehearsal.md](demo-rehearsal.md) for the detailed known-limitations list.
+- The timed live rehearsal remains an owner/team action tracked by #24. See [demo-rehearsal.md](demo-rehearsal.md) for the detailed known-limitations list.
 
 ## Demo Sequence (Summary)
 
