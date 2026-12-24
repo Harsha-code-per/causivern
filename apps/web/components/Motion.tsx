@@ -15,7 +15,7 @@ export const MOTION_SCRIPT = `try{if(matchMedia("(prefers-reduced-motion: no-pre
  * - `data-reveal`: gets `data-in` once it has come on screen.
  * Lenis eases wheel, keyboard and anchor scrolling; the page still scrolls natively, so nothing else changes.
  * - `data-scrub`: gets `--p`, 0 to 1. "pin" measures scroll through a tall section,
- *   "enter" measures an element's rise from the bottom of the screen.
+ *   and adds `data-started` once that section is pinned. "enter" measures an element's rise from the bottom of the screen.
  */
 export function Motion() {
   useEffect(() => {
@@ -45,7 +45,10 @@ export function Motion() {
         const box = el.getBoundingClientRect();
         return el.dataset.scrub === "pin" ? -box.top / Math.max(1, box.height - innerHeight) : (innerHeight - box.top) / (innerHeight * 0.75);
       });
-      scrubbed.forEach((el, i) => el.style.setProperty("--p", Math.min(1, Math.max(0, at[i])).toFixed(4)));
+      scrubbed.forEach((el, i) => {
+        el.style.setProperty("--p", Math.min(1, Math.max(0, at[i])).toFixed(4));
+        if (el.dataset.scrub === "pin") el.toggleAttribute("data-started", at[i] >= 0);
+      });
     };
     const queue = () => {
       frame ||= requestAnimationFrame(measure);

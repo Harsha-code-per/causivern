@@ -11,8 +11,9 @@
 - Public pages wake the sleeping API host and show when it is ready (#101). The visitor's browser does the waking, because the host refuses it from the web server (#104).
 - Anyone can create an account and investigate their own incident in a private workspace; zip files can be uploaded (#104).
 - The landing page scrolls smoothly, and its opening text arrives as the hero fades; `/health` answers uptime monitors (#107).
+- The hero scene finishes before its sentence appears, and the sentence plays in full over it instead of following the scroll (#107).
 - The landing navbar no longer pops out while reading down, and leaves the hero without a dark bar (#107).
-- Reports state the business impact and the links between systems when quoted records show them, and planned work is never accepted as a cause (#109).
+- Reports state the business impact and the links between systems when quoted records show them, and the models must say whether a cause is planned work (#109).
 - Docker Compose runs the same API as the hosted site, with the live workspace (#95).
 
 ### Foundation

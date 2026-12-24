@@ -146,10 +146,10 @@ export function Trails() {
     const look = { x: 0, y: 0, toX: 0, toY: 0 };
     let [frame, visible, last, flow, go, arrive] = [0, true, 0, 0, 0, still ? 1 : 0];
 
-    // How far through the pinned hero the page is, 0 to 1.
+    // The flight, 0 to 1. It arrives 55% through the pinned hero, before the statement (landing.css).
     const target = () => {
       const box = canvas.parentElement!.parentElement!.getBoundingClientRect();
-      return Math.min(1, Math.max(0, -box.top / Math.max(1, box.height - innerHeight)));
+      return Math.min(1, Math.max(0, -box.top / Math.max(1, (box.height - innerHeight) * 0.55)));
     };
 
     const draw = (now: number) => {

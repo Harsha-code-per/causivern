@@ -376,24 +376,31 @@ test("the landing navbar spans the screen, stays bare over the hero, and the cla
   }
 });
 
-test("the hero hands over to the text with no blank screen, and Home works mid-glide", async () => {
+test("the hero scene ends before its sentence plays in full, and Home works mid-glide", async () => {
   const url = new URL(process.env.CAUSIVERN_TEST_WEB_URL ?? "http://127.0.0.1:3000");
   const browser = await chromium.launch({ executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(new URL("/", url).href, { waitUntil: "networkidle" });
-    for (let at = 0; at <= 240; at += 10) {
+    const look = async (at) => {
       await page.evaluate((y) => scrollTo({ top: (y * innerHeight) / 100, behavior: "instant" }), at);
-      await page.waitForTimeout(60);
-      const seen = await page.evaluate(() => {
-        const share = (el) => {
-          const box = el.getBoundingClientRect();
-          return box.bottom > innerHeight / 2 && box.top < innerHeight / 2 ? Number(getComputedStyle(el).opacity) : 0;
-        };
-        return share(document.querySelector(".opening-stage")) + share(document.querySelector(".lit"));
-      });
-      assert.ok(seen > 0.8, `the middle of the screen is empty ${at}% down (${seen})`);
+      await page.waitForTimeout(100);
+      // Let what this position started play out: wherever a visitor stops, nothing may be half done.
+      await page.evaluate(() => Promise.all(document.querySelector(".statement").getAnimations({ subtree: true }).map((one) => one.finished.catch(() => {}))));
+      return page.evaluate(() => ({
+        words: [...new Set([...document.querySelectorAll(".lit span")].map((el) => getComputedStyle(el).opacity))].join(),
+        claim: Number(getComputedStyle(document.querySelector(".opening-copy")).opacity),
+        pinned: document.querySelector(".opening-stage").getBoundingClientRect().top === 0,
+      }));
+    };
+    for (const at of [0, 40, 80, 115]) {
+      const seen = await look(at);
+      assert.deepEqual([seen.words, seen.pinned], ["0", true], `the scene plays alone ${at}% down`);
     }
+    for (const at of [125, 160, 199]) {
+      assert.deepEqual(await look(at), { words: "1", claim: 0, pinned: true }, `the whole sentence is over the scene ${at}% down`);
+    }
+    assert.equal((await look(80)).words, "0", "going back up puts the scene back");
     await page.mouse.move(700, 450);
     for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 200);
     await page.waitForTimeout(100);
