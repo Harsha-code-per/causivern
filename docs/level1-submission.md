@@ -1,6 +1,8 @@
 # Level 1 Submission Readiness (#16)
 
-Repository: https://github.com/Harsha-code-per/causivern
+- Repository: https://github.com/Harsha-code-per/causivern
+- Demonstration video, 4 min 53 s: https://drive.google.com/file/d/1ltv1TPnL40tkIpIFwzPHNapAwKtnSie2/view
+- Live site: https://causivern.vercel.app
 
 ## Preflight Verification
 
