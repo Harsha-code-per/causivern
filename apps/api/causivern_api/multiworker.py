@@ -924,6 +924,7 @@ def create_scoped_app(
 
         executor.submit(work)
 
+    @app.head("/health", include_in_schema=False)  # uptime monitors ask with HEAD
     @app.get("/health")
     def health() -> dict[str, str]:
         if isinstance(store, PostgresWorkspaceStore):

@@ -350,8 +350,12 @@ test("the landing navbar spans the screen, stays bare over the hero, and the cla
     await page.mouse.move(700, 450);
     for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);
     await state("away");
+    // Let each glide finish, or it fights the next scroll.
+    const settled = () => page.waitForFunction(() => !document.documentElement.classList.contains("lenis-scrolling"));
+    await settled();
     await page.mouse.wheel(0, -300);
     await state("back");
+    await settled();
 
     // Every hidden-until-seen block must appear once a visitor has scrolled past it.
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -361,6 +365,34 @@ test("the landing navbar spans the screen, stays bare over the hero, and the cla
     }
     assert.equal(await page.locator("[data-reveal]:not([data-in])").count(), 0);
     assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the hero hands over to the text with no blank screen, and Home works mid-glide", async () => {
+  const url = new URL(process.env.CAUSIVERN_TEST_WEB_URL ?? "http://127.0.0.1:3000");
+  const browser = await chromium.launch({ executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(new URL("/", url).href, { waitUntil: "networkidle" });
+    for (let at = 0; at <= 240; at += 10) {
+      await page.evaluate((y) => scrollTo({ top: (y * innerHeight) / 100, behavior: "instant" }), at);
+      await page.waitForTimeout(60);
+      const seen = await page.evaluate(() => {
+        const share = (el) => {
+          const box = el.getBoundingClientRect();
+          return box.bottom > innerHeight / 2 && box.top < innerHeight / 2 ? Number(getComputedStyle(el).opacity) : 0;
+        };
+        return share(document.querySelector(".opening-stage")) + share(document.querySelector(".lit"));
+      });
+      assert.ok(seen > 0.8, `the middle of the screen is empty ${at}% down (${seen})`);
+    }
+    await page.mouse.move(700, 450);
+    for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 200);
+    await page.waitForTimeout(100);
+    await page.keyboard.press("Home");
+    await page.waitForFunction(() => scrollY === 0, null, { timeout: 5000 });
   } finally {
     await browser.close();
   }

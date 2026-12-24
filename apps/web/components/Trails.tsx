@@ -157,7 +157,7 @@ export function Trails() {
       const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
       last = now;
       const before = go;
-      go = still ? 0 : go + (target() - go) * (1 - Math.exp(-dt * 7));
+      go = still ? 0 : go + (target() - go) * (1 - Math.exp(-dt * 14));
       arrive = Math.min(1, arrive + dt / 1.8);
       // Light runs towards the visitor at rest, and back to the origin while they scroll down.
       flow += dt - (go - before) * 9;

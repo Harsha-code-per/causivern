@@ -52,7 +52,7 @@ export function SiteNav() {
         <Icon name="menu" />
       </button>
       {/* A native popover: Escape and focus return come with the browser. */}
-      <div id="site-menu" popover="auto" ref={menu} className="site-menu">
+      <div id="site-menu" popover="auto" data-lenis-prevent ref={menu} className="site-menu">
         <button type="button" className="site-menu-button" popoverTarget="site-menu" popoverTargetAction="hide" aria-label="Close menu">
           <Icon name="close" />
         </button>

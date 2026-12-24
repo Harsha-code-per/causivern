@@ -913,10 +913,6 @@
 }
 
 /* ---------- Motion. Everything below needs html[data-motion], which reduced motion never sets. ---------- */
-html[data-motion]:has(.landing) {
-  scroll-behavior: smooth;
-}
-
 html[data-motion] {
   --out: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -957,6 +953,7 @@ html[data-motion] {
   .opening-stage {
     position: sticky;
     top: 0;
+    opacity: calc((1 - var(--p, 0)) * 7);
   }
 
   .opening-copy {
@@ -964,17 +961,10 @@ html[data-motion] {
     scale: calc(1 + var(--p, 0) * 0.7);
   }
 
-  .opening-stage::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: #0c0a28;
-    opacity: calc((var(--p, 0) - 0.86) * 7.2);
-    pointer-events: none;
-  }
-
+  /* Pins 20svh before the hero lets go, so the words fade in, in place, as the scene fades out. */
   .statement {
     height: 260svh;
+    margin-top: -120svh;
     padding-block: 0;
   }
 
@@ -987,6 +977,8 @@ html[data-motion] {
     justify-content: center;
     column-gap: 0.26em;
     height: 100svh;
+    opacity: calc(var(--p, 0) * 8);
+    pointer-events: none;
   }
 
   .lit span {
