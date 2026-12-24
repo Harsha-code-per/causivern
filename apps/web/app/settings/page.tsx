@@ -1,3 +1,4 @@
+import { AppShell } from "../../components/AppShell";
 import { ProviderSettingsPanel } from "../../components/ProviderSettingsPanel";
 import { loadProviderSettings } from "../../lib/byok";
 
@@ -8,28 +9,13 @@ export default async function SettingsPage() {
   const editable = result.status === "ready";
 
   return (
-    <>
-      <a href="#main" className="skip-link">
-        Skip to provider settings
-      </a>
-      <header className="masthead">
-        <div className="masthead-brand">
-          <p className="product">Causivern</p>
-          <nav aria-label="Workspace navigation" className="masthead-nav">
-            <a href="/" className="nav-link">
-              Reviews
-            </a>
-            <a href="/settings" className="nav-link" aria-current="page">
-              Providers
-            </a>
-          </nav>
-        </div>
-        <p className={`mode-pill mode-${result.mode}`}>
-          {result.mode === "live" ? "Live API (server-side vault)" : "Offline mode"}
-        </p>
-      </header>
-      <main id="main" className="settings-main" tabIndex={-1}>
-        <h1 className="answer-title">Model providers &amp; free quotas</h1>
+    <AppShell
+      section="providers"
+      status={result.status === "ready" ? "live" : result.status === "offline" ? "sample" : "unreachable"}
+      skipLabel="Skip to provider settings"
+    >
+      <main id="main" className="page page-narrow" tabIndex={-1}>
+        <h1 className="page-title">Model providers and free quotas</h1>
         <p className="prose">
           Keys are write-only and encrypted on the server with AES-256-GCM bound to your
           workspace and provider. Plaintext credentials are never returned, logged, or
@@ -42,6 +28,6 @@ export default async function SettingsPage() {
         )}
         <ProviderSettingsPanel providers={result.providers} editable={editable} />
       </main>
-    </>
+    </AppShell>
   );
 }

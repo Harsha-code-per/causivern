@@ -12,6 +12,7 @@ import {
   callTotals,
   causalEndpoints,
   citationAnchor,
+  citationCounts,
   confidenceBand,
   evidenceCoverage,
   evidencePositions,
@@ -225,4 +226,15 @@ test("review form keeps the idempotency key for retry and blocks repeats after r
   );
   assert.equal(unrelated.statusMessage, null);
   assert.equal(reviewFormReducer(recorded, { type: "run_changed", sameRun: false }).statusMessage, null);
+});
+
+test("citation counts include hypotheses, timeline and recommendations, not only claims", () => {
+  const counts = citationCounts(ready);
+  const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
+  const claimCitations = allClaims(ready).reduce((sum, claim) => sum + claim.evidence_ids.length, 0);
+  assert.ok(total > claimCitations, "non-claim citations must be counted");
+  const cited = new Set(counts.keys());
+  for (const id of cited) assert.ok(ready.evidence?.some((item) => item.id === id), `unknown evidence ${id}`);
+  const empty = { ...ready, classification: null, diagnosis: null, hypotheses: [], timeline: [], dependencies: [], blast_radius: null, recommendations: [] } as ApprovalPackage;
+  assert.equal(citationCounts(empty).size, 0);
 });

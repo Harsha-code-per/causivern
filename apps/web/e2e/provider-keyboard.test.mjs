@@ -39,7 +39,7 @@ test("provider confirmation owns Escape and restores focus", async () => {
     await deleteButton(groq).waitFor();
     assert.equal(await deleteButton(groq).evaluate((button) => button === document.activeElement), true);
     await deleteButton(groq).click();
-    await page.getByRole("link", { name: "Reviews" }).focus();
+    await page.getByRole("link", { name: "Incidents", exact: true }).focus();
     await page.keyboard.press("Escape");
     assert.equal(await confirmation(groq).count(), 1);
     await confirmation(groq).focus();

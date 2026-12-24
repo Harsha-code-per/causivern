@@ -22,7 +22,7 @@ test("upload synthetic incident bundle and investigate end to end", async () => 
       viewport: { width: 1280, height: 800 },
       reducedMotion: "reduce",
     });
-    await page.goto(url.href, { waitUntil: "networkidle" });
+    await page.goto(new URL("/workspace", url).href, { waitUntil: "networkidle" });
 
     // Empty state should offer labeled bundle upload control.
     const fileInput = page.getByLabel(/Incident bundle/i);

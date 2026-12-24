@@ -50,7 +50,7 @@ export function StartRunButton({
       }
       attemptKeyRef.current = null;
       setStatus("Investigation started.");
-      router.push(`/?offset=${offset}&incident=${encodeURIComponent(incidentId)}`);
+      router.push(`/workspace?offset=${offset}&incident=${encodeURIComponent(incidentId)}`);
       router.refresh();
     } catch {
       setError("Network error while starting investigation. Retry safely; the request is idempotent.");

@@ -11,14 +11,18 @@ import {
 type Props = {
   graph: CausalGraphModel;
   evidenceIndexes: Record<string, number>;
+  /** Page that lists the evidence, when it is not this page. */
+  evidenceHref?: string;
 };
 
 function EvidenceRefs({
   ids,
   evidenceIndexes,
+  evidenceHref = "",
 }: {
   ids: readonly string[];
   evidenceIndexes: Record<string, number>;
+  evidenceHref?: string;
 }) {
   if (ids.length === 0) return null;
   return (
@@ -33,7 +37,7 @@ function EvidenceRefs({
             {position === undefined ? (
               "not in package"
             ) : (
-              <a href={`#ev-${id}`}>{position}</a>
+              <a href={`${evidenceHref}#ev-${id}`}>{position}</a>
             )}
           </span>
         );
@@ -43,7 +47,7 @@ function EvidenceRefs({
   );
 }
 
-export function InteractiveCausalGraph({ graph, evidenceIndexes }: Props) {
+export function InteractiveCausalGraph({ graph, evidenceIndexes, evidenceHref }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   if (graph.nodes.length === 0) return null;
 
@@ -129,6 +133,7 @@ export function InteractiveCausalGraph({ graph, evidenceIndexes }: Props) {
               <EvidenceRefs
                 ids={detail.node.evidence_ids}
                 evidenceIndexes={evidenceIndexes}
+                evidenceHref={evidenceHref}
               />
             </p>
             {detail.incoming.length > 0 && (
@@ -142,6 +147,7 @@ export function InteractiveCausalGraph({ graph, evidenceIndexes }: Props) {
                       <EvidenceRefs
                         ids={edge.evidence_ids}
                         evidenceIndexes={evidenceIndexes}
+                evidenceHref={evidenceHref}
                       />
                     </li>
                   ))}
@@ -159,6 +165,7 @@ export function InteractiveCausalGraph({ graph, evidenceIndexes }: Props) {
                       <EvidenceRefs
                         ids={edge.evidence_ids}
                         evidenceIndexes={evidenceIndexes}
+                evidenceHref={evidenceHref}
                       />
                     </li>
                   ))}

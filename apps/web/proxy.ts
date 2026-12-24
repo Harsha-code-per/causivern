@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getApiConfig } from "./lib/api";
-import { authFailure, webAuthStatus } from "./lib/web-auth";
+import { authFailure, isPublicPath, webAuthStatus } from "./lib/web-auth";
 
 export function proxy(request: NextRequest) {
-  if (getApiConfig()) {
+  if (getApiConfig() && !isPublicPath(request.nextUrl.pathname)) {
     const status = webAuthStatus(request.headers.get("authorization"));
     if (status !== 200) return authFailure(status);
   }
