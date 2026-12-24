@@ -5,6 +5,7 @@ import { RailToggle } from "./RailToggle";
 
 export type ShellSection = "incidents" | "demo" | "proof" | "providers";
 export type ConnectionStatus = "live" | "sample" | "unreachable";
+export type RecentItem = { id: string; href: string; title: string; current: boolean };
 
 const NAV: { section: ShellSection; href: string; label: string }[] = [
   { section: "incidents", href: "/workspace", label: "Incidents" },
@@ -26,11 +27,13 @@ export function BrandMark() {
 export function AppShell({
   section,
   status,
+  recent = [],
   skipLabel = "Skip to content",
   children,
 }: {
   section: ShellSection;
   status?: ConnectionStatus;
+  recent?: RecentItem[];
   skipLabel?: string;
   children: ReactNode;
 }) {
@@ -47,20 +50,32 @@ export function AppShell({
           </a>
           <RailToggle />
         </div>
-        <nav aria-label="Workspace navigation" className="rail-nav" id="rail-nav">
-          {NAV.map((item) => (
-            <a
-              key={item.section}
-              href={item.href}
-              className="nav-link"
-              aria-current={item.section === section ? "page" : undefined}
-            >
-              <Icon name={item.section} />
-              <span className="rail-label">{item.label}</span>
-              <span className="rail-tip" aria-hidden="true">{item.label}</span>
-            </a>
-          ))}
-        </nav>
+        <div className="rail-body" id="rail-body">
+          <nav aria-label="Workspace navigation" className="rail-nav">
+            {NAV.map((item) => (
+              <a
+                key={item.section}
+                href={item.href}
+                className="nav-link"
+                aria-current={item.section === section ? "page" : undefined}
+              >
+                <Icon name={item.section} />
+                <span className="rail-label">{item.label}</span>
+                <span className="rail-tip" aria-hidden="true">{item.label}</span>
+              </a>
+            ))}
+          </nav>
+          {recent.length > 0 && (
+            <nav aria-label="Recent incidents" className="rail-recent">
+              <h2>Recent</h2>
+              {recent.map((item) => (
+                <a key={item.id} href={item.href} aria-current={item.current ? "page" : undefined}>
+                  {item.title}
+                </a>
+              ))}
+            </nav>
+          )}
+        </div>
         {status && (
           <div className="rail-foot">
             <Heartbeat initial={status} />

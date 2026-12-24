@@ -301,3 +301,80 @@ test("the sidebar collapses, keeps its names, stays collapsed, and the logo beco
     await browser.close();
   }
 });
+
+test("a narrow window starts collapsed and opens the sidebar over the page", async () => {
+  const url = new URL(process.env.CAUSIVERN_TEST_WEB_URL ?? "http://127.0.0.1:3000");
+  const browser = await chromium.launch({ executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined });
+  try {
+    const page = await browser.newPage({ viewport: { width: 800, height: 800 } });
+    await page.goto(new URL("/demo", url).href, { waitUntil: "networkidle" });
+    const railWidth = (test) => page.waitForFunction(test);
+    await railWidth(() => document.querySelector(".rail").getBoundingClientRect().width < 100);
+    const mainLeft = () => page.locator("main").evaluate((el) => el.getBoundingClientRect().left);
+    const before = await mainLeft();
+    await page.getByRole("button", { name: "Expand sidebar" }).click();
+    await railWidth(() => document.querySelector(".rail").getBoundingClientRect().width > 250);
+    assert.equal(await mainLeft(), before, "the page moved when the sidebar opened over it");
+    assert.ok(await page.getByRole("navigation", { name: "Recent incidents" }).getByRole("link").count() > 0);
+    await page.keyboard.press("Escape");
+    await railWidth(() => document.querySelector(".rail").getBoundingClientRect().width < 100);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the landing navbar spans the screen, stays bare over the hero, and the claim is centred", async () => {
+  const url = new URL(process.env.CAUSIVERN_TEST_WEB_URL ?? "http://127.0.0.1:3000");
+  const browser = await chromium.launch({ executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(new URL("/", url).href, { waitUntil: "networkidle" });
+    const nav = page.locator(".site-nav");
+    const look = () => nav.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return { left: box.left, width: box.width, page: document.documentElement.clientWidth, background: getComputedStyle(el).backgroundColor };
+    });
+    const bare = await look();
+    assert.deepEqual([bare.left, bare.width, bare.background], [0, bare.page, "rgba(0, 0, 0, 0)"]);
+    const offCentre = await page.locator("h1").evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return Math.abs(box.left + box.width / 2 - document.documentElement.clientWidth / 2);
+    });
+    assert.ok(offCentre < 2, `the claim is ${offCentre}px off centre`);
+
+    const state = (name) => page.waitForFunction((want) => document.querySelector(".site-nav").dataset.state === want, name);
+    await page.mouse.move(700, 450);
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);
+    await state("away");
+    await page.mouse.wheel(0, -300);
+    await state("back");
+
+    // Every hidden-until-seen block must appear once a visitor has scrolled past it.
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let y = 0; y <= height; y += 600) {
+      await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), y);
+      await page.waitForTimeout(40);
+    }
+    assert.equal(await page.locator("[data-reveal]:not([data-in])").count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the landing page shows all its content without JavaScript", async () => {
+  const url = new URL(process.env.CAUSIVERN_TEST_WEB_URL ?? "http://127.0.0.1:3000");
+  const browser = await chromium.launch({ executablePath: process.env.CAUSIVERN_TEST_CHROMIUM || undefined });
+  try {
+    const page = await browser.newPage({ javaScriptEnabled: false });
+    await page.goto(new URL("/", url).href);
+    for (const name of ["Find what broke first.", "This is where it began.", "Guess.", "Now watch it work."]) {
+      const heading = page.getByRole("heading", { name });
+      assert.equal(await heading.evaluate((el) => getComputedStyle(el.firstElementChild ?? el).transform + getComputedStyle(el).opacity), "none1", name);
+    }
+  } finally {
+    await browser.close();
+  }
+});

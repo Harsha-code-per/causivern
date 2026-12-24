@@ -3,7 +3,7 @@ import { PAGE_SIZE } from "../lib/api";
 import type { ApprovalPackage, Run, RunState } from "../lib/contracts.generated";
 import { RUN_STATE_LABEL, failureClassLabel } from "../lib/view";
 import type { WorkspaceResult } from "../lib/workspace";
-import { AppShell, type ShellSection } from "./AppShell";
+import { AppShell, type RecentItem, type ShellSection } from "./AppShell";
 import { AutoRetry } from "./AutoRetry";
 import { BundleUpload } from "./BundleUpload";
 import { Overview } from "./Overview";
@@ -12,6 +12,9 @@ import { recordedByRun } from "../lib/recorded";
 import { IncidentDetail, parseTab, type TabId } from "./incident";
 import { SeverityGlyph, StateDot } from "./glyphs";
 import { StartRunButton } from "./StartRunButton";
+
+/** How many incidents the sidebar lists. */
+const RECENT = 8;
 
 type Query = { incident?: string; tab?: string; state?: string; offset: number };
 
@@ -148,11 +151,17 @@ export function IncidentWorkspace({
     );
   }
 
+  const recent: RecentItem[] = result.packages.slice(0, RECENT).map((pkg) => ({
+    id: pkg.incident.id,
+    href: link(basePath, { incident: pkg.incident.id, offset }),
+    title: pkg.incident.signals[0]?.summary ?? "Untitled incident",
+    current: pkg.incident.id === query.incident,
+  }));
   const selected = query.incident ? result.packages.find((pkg) => pkg.incident.id === query.incident) : undefined;
 
   if (query.incident && !selected) {
     return (
-      <AppShell section={section} status={status}>
+      <AppShell section={section} status={status} recent={recent}>
         <main id="main" className="page page-narrow" tabIndex={-1}>
           <h1 className="page-title">Incident not found on this page</h1>
           {paging}
@@ -166,7 +175,7 @@ export function IncidentWorkspace({
     const run = result.latestRuns[selected.incident.id] ?? selected.run;
     if (live && run.state === "investigating") {
       return (
-        <AppShell section={section} status={status} skipLabel="Skip to investigation">
+        <AppShell section={section} status={status} recent={recent} skipLabel="Skip to investigation">
           <main id="main" className="page page-narrow" tabIndex={-1}>
             <p className="crumb">
               <a href={link(basePath, { offset })}>All incidents</a>
@@ -182,7 +191,7 @@ export function IncidentWorkspace({
     const href = (t: TabId, hash?: string) =>
       link(basePath, { incident: selected.incident.id, tab: t === "summary" ? undefined : t, offset }, hash);
     return (
-      <AppShell section={section} status={status} skipLabel="Skip to investigation">
+      <AppShell section={section} status={status} recent={recent} skipLabel="Skip to investigation">
         <main id="main" className="page" tabIndex={-1}>
           {result.notice && <p role="status" className="review-notice">{result.notice}</p>}
           <p className="crumb">
@@ -202,7 +211,7 @@ export function IncidentWorkspace({
   }
 
   return (
-    <AppShell section={section} status={status}>
+    <AppShell section={section} status={status} recent={recent}>
       <main id="main" className="page" tabIndex={-1}>
         <div className="page-head">
           <h1 className="page-title">{live ? "Incidents" : "Demo incidents"}</h1>

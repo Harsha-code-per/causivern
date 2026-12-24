@@ -1,15 +1,17 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import "./landing.css";
-import { BrandMark } from "../components/AppShell";
 import { IncidentDetail } from "../components/incident";
+import { Motion, MOTION_SCRIPT } from "../components/Motion";
+import { SiteNav } from "../components/SiteNav";
 import { SpotTheCause } from "../components/SpotTheCause";
 import { StoryClock, type Stop } from "../components/StoryClock";
+import { Trails } from "../components/Trails";
 import type { Evidence } from "../lib/contracts.generated";
 import proof from "../lib/proof.json";
 import { clock, minutesBetween, story } from "../lib/story";
 
 // Public landing page. It follows one recorded incident from its alert back to its cause.
-// The server sends the complete page; the scripts only add the guess and the running clock.
+// The server sends the complete page; the scripts only add the guess and the motion.
 
 const { pkg, alert, quiet, refused, cause } = story;
 const demo = `/demo?incident=${pkg.incident.id}`;
@@ -29,11 +31,37 @@ const STOPS: Stop[] = [
   { time: clock(cause.observed_at!), note: before(cause), label: "Config change" },
 ];
 
+/** Position in a list, for staggered motion. */
+const at = (i: number) => ({ "--i": i }) as CSSProperties;
+
+/** Words that light up one by one as the reader scrolls. */
+function Lit({ text }: { text: string }) {
+  const words = text.split(" ");
+  return (
+    <p className="lit" style={{ "--n": words.length } as CSSProperties}>
+      {words.map((word, i) => (
+        <span key={i} style={at(i)}>{word} </span>
+      ))}
+    </p>
+  );
+}
+
+/** One mark for each test case; the ones it got right are filled. */
+function Cases({ right, total }: { right: number; total: number }) {
+  return (
+    <span className="cases-row" aria-hidden="true">
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} style={at(i)} className={i < right ? "case is-right" : "case"} />
+      ))}
+    </span>
+  );
+}
+
 function Diff({ text }: { text: string }) {
   return (
     <pre className="record-body">
       {text.split("\n").map((line, i) => (
-        <span key={i} className={/^\s*\+(?!\+)/.test(line) ? "diff-add" : /^\s*-(?!-)/.test(line) ? "diff-del" : undefined}>
+        <span key={i} style={at(i)} className={/^\s*\+(?!\+)/.test(line) ? "diff-add" : /^\s*-(?!-)/.test(line) ? "diff-del" : undefined}>
           {line}
           {"\n"}
         </span>
@@ -58,7 +86,7 @@ function RecordCard({ item, diff = false }: { item: Evidence; diff?: boolean }) 
 
 function Chapter({ title, text, children }: { title: string; text: ReactNode; children: ReactNode }) {
   return (
-    <article className="chapter" data-chapter>
+    <article className="chapter" data-chapter data-reveal>
       <h3>{title}</h3>
       <p>{text}</p>
       {children}
@@ -73,34 +101,42 @@ export default function Landing() {
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <header className="site-nav">
-        <a href="/" className="brand" aria-label="Causivern home">
-          <BrandMark />
-          <span>Causivern</span>
-        </a>
-        <nav aria-label="Site">
-          <a href="#story">The story</a>
-          <a href="/proof">Results</a>
-          <a href="/demo">Demo</a>
-          <a href="/workspace" className="btn btn-glass btn-small">
-            Reviewer sign-in
-          </a>
-        </nav>
-      </header>
+      <script dangerouslySetInnerHTML={{ __html: MOTION_SCRIPT }} />
+      <Motion />
+      <SiteNav />
 
       <main id="main">
-        <div className="opening">
-          <img className="opening-photo" src="/images/interchange-night.webp" alt="" width={2000} height={1333} />
-          <div className="opening-copy">
-            <h1>The alert is the last stop.</h1>
-            <p>
-              Causivern traces an incident back to the change that started it. It shows the record behind every
-              step, and a person decides what happens next.
-            </p>
-            <a className="btn btn-sodium" href={demo}>
-              Watch a recorded investigation
-            </a>
+        <section className="opening" data-scrub="pin" aria-labelledby="hero-title">
+          <div className="opening-stage">
+            <Trails />
+            <div className="opening-copy">
+              <h1 id="hero-title">
+                <span className="rise"><span>Find what</span></span> <span className="rise"><span>broke first.</span></span>
+              </h1>
+              <p>
+                Causivern follows an incident back to the change that started it, and shows you the record behind
+                every step. You decide what happens next.
+              </p>
+              <div className="opening-actions">
+                <a className="btn btn-sodium" href={demo}>
+                  Watch an investigation
+                </a>
+                <a className="btn btn-glass" href="#story">
+                  See how it works
+                </a>
+              </div>
+            </div>
+            <p className="opening-cue" aria-hidden="true">Scroll to go back in time</p>
           </div>
+        </section>
+
+        <section className="statement" data-scrub="pin" aria-label="The problem">
+          <Lit
+            text={`An alert tells you where the damage showed up. It started somewhere else. This time it was one config change, ${story.minutes} minutes earlier, in a service that never raised an alert.`}
+          />
+        </section>
+
+        <div className="guess" data-reveal>
           <SpotTheCause
             rows={story.records.map((item) => ({
               id: item.id,
@@ -117,7 +153,7 @@ export default function Landing() {
         </div>
 
         <section id="story" className="story" aria-labelledby="story-title">
-          <h2 id="story-title">Scroll to go back in time.</h2>
+          <h2 id="story-title" data-reveal className="rise"><span>From {clock(alert.observed_at!)} back to {clock(cause.observed_at!)}.</span></h2>
           <div className="story-grid">
             <StoryClock stops={STOPS} />
             <div className="chapters">
@@ -131,11 +167,11 @@ export default function Landing() {
                 title="Every explanation gets tested."
                 text={`Causivern reads all ${story.records.length} records with read-only tools. A model proposes ${hypotheses.length} explanations, then looks for proof for and against each. ${rejected} do not survive.`}
               >
-                <ul className="theories">
-                  {hypotheses.map((item) => (
-                    <li key={item.id} className={`theory theory-${item.status}`}>
+                <ul className="theories" data-reveal>
+                  {hypotheses.map((item, i) => (
+                    <li key={item.id} style={at(i)} className={`theory theory-${item.status}`}>
                       <span className="theory-status">{item.status === "supported" ? "Holds up" : item.status === "rejected" ? "Ruled out" : "Open"}</span>
-                      {item.statement}
+                      <p><span className="theory-text">{item.statement}</span></p>
                     </li>
                   ))}
                 </ul>
@@ -159,13 +195,13 @@ export default function Landing() {
         {fix && (
           <section className="decide" aria-labelledby="decide-title">
             <div className="decide-copy">
-              <h2 id="decide-title">{story.seconds} seconds later, it stops and asks.</h2>
+              <h2 id="decide-title">{story.seconds} seconds in, it stops and asks you.</h2>
               <p>
                 Causivern proposes the smallest fix, says what could go wrong and how to undo it. It has no way to
                 apply the change. That is up to you.
               </p>
             </div>
-            <div className="slip">
+            <div className="slip" data-scrub="enter">
               <p className="slip-title">{fix.description}</p>
               {fix.proposed_patch && <Diff text={fix.proposed_patch} />}
               <dl>
@@ -179,9 +215,9 @@ export default function Landing() {
         )}
 
         <section className="showcase" aria-labelledby="showcase-title">
-          <h2 id="showcase-title">The same incident, on the reviewer’s desk.</h2>
-          <div className="showcase-stage">
-            <div className="showcase-frame" data-tilt inert>
+          <h2 id="showcase-title" data-reveal className="rise"><span>Everything you need to say yes or no.</span></h2>
+          <div className="showcase-stage" data-scrub="enter">
+            <div className="showcase-frame" inert>
               <IncidentDetail pkg={pkg} run={pkg.run} mode="fixture" tab="summary" titleLevel="h2" href={() => demo} />
             </div>
           </div>
@@ -204,18 +240,18 @@ export default function Landing() {
               <a href="/proof">Read all the results</a>
             </p>
           </div>
-          <dl className="race">
+          <dl className="race" data-reveal>
             <div>
               <dt>Causivern with free models</dt>
               <dd>
-                <span className="race-bar" style={{ width: `${(live.root_correct / live.cases) * 100}%` }} aria-hidden="true" />
+                <Cases right={live.root_correct} total={live.cases} />
                 {live.root_correct} of {live.cases}
               </dd>
             </div>
             <div className="race-base">
               <dt>Its offline playbooks alone</dt>
               <dd>
-                <span className="race-bar" style={{ width: `${(offline.root_correct / offline.cases) * 100}%` }} aria-hidden="true" />
+                <Cases right={offline.root_correct} total={offline.cases} />
                 {offline.root_correct} of {offline.cases}
               </dd>
             </div>
@@ -223,28 +259,29 @@ export default function Landing() {
         </section>
 
         <section className="promises" aria-labelledby="promises-title">
-          <h2 id="promises-title">Three things it will not do.</h2>
+          <h2 id="promises-title">Three things it will never do.</h2>
           <ul>
-            <li>
-              <h3>Guess.</h3>
+            <li data-reveal>
+              <h3 className="rise"><span>Guess.</span></h3>
               <p>Code checks that each quote is really in the record. If the proof is missing, it says what it would need.</p>
             </li>
-            <li>
-              <h3>Touch your systems.</h3>
+            <li data-reveal>
+              <h3 className="rise"><span>Touch your systems.</span></h3>
               <p>Every tool is read-only, before and after approval. Secrets are masked before a model or a log sees them.</p>
             </li>
-            <li>
-              <h3>Take orders from a log line.</h3>
+            <li data-reveal>
+              <h3 className="rise"><span>Take orders from a log line.</span></h3>
               <p>Text in a record that reads like an instruction is set aside and reported, never followed.</p>
             </li>
           </ul>
         </section>
 
-        <section className="closing" aria-labelledby="closing-title">
-          <h2 id="closing-title">Find where it began.</h2>
+        <section className="closing" data-scrub="enter" aria-labelledby="closing-title">
+          <img className="closing-photo" src="/images/interchange-night.webp" alt="" width={2000} height={1333} loading="lazy" />
+          <h2 id="closing-title" data-reveal className="rise"><span>Now watch it work.</span></h2>
           <p className="closing-actions">
             <a className="btn btn-sodium" href="/demo">
-              Try the demo
+              Open the demo
             </a>
             <a className="btn btn-glass" href="https://github.com/Harsha-code-per/causivern">
               Read the code

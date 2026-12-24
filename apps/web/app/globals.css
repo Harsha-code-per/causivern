@@ -1312,36 +1312,41 @@ a.tag:focus-visible .tag-peek {
   box-shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.6);
 }
 
-/* ---------- Console shell: glass rail + main ---------- */
+/* ---------- Console shell: a sidebar that folds to icons ----------
+   Icons keep the same place in both states; only the width and the words change. */
 .console {
+  --rail-open: 17rem;
+  --rail-shut: 4.5rem;
+  --rail-ease: 0.32s cubic-bezier(0.22, 1, 0.36, 1);
   display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-columns: var(--rail-open) minmax(0, 1fr);
   min-height: 100vh;
+  transition: grid-template-columns var(--rail-ease);
 }
 
 .rail {
   position: sticky;
   top: 0;
-  height: 100vh;
+  z-index: 20;
   display: flex;
   flex-direction: column;
-  gap: 1.75rem;
-  padding: 1.25rem 0.875rem;
-  background: rgba(12, 10, 36, 0.55);
-  border-right: 1px solid var(--rule);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  z-index: 20;
+  gap: 1.25rem;
+  width: var(--rail-open);
+  height: 100vh;
+  height: 100dvh;
+  padding: 0.875rem 0.75rem;
+  background: #14112f;
+  transition: width var(--rail-ease), box-shadow 0.3s;
+  view-transition-name: rail;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.25rem 0.5rem;
+  gap: 0.75rem;
   color: var(--ink);
   font-family: var(--display);
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   font-weight: 600;
   text-decoration: none;
 }
@@ -1351,6 +1356,7 @@ a.tag:focus-visible .tag-peek {
   height: 28px;
   flex: none;
   color: var(--ink);
+  transition: opacity 0.18s, transform 0.25s;
 }
 
 .rail-head {
@@ -1358,67 +1364,97 @@ a.tag:focus-visible .tag-peek {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 2.75rem;
+  height: 3rem;
+}
+
+.rail-head .brand {
+  min-width: 0;
+  min-height: 3rem;
+  padding-left: 0.625rem;
 }
 
 .rail-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: 50%;
   background: none;
   color: var(--ink-soft);
   cursor: pointer;
-  transition: opacity 0.15s;
+  transition: opacity 0.18s, background-color 0.18s, color 0.18s;
+}
+
+.rail-toggle .icon {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.25s;
 }
 
 .rail-toggle:hover {
-  background: var(--surface);
+  background: var(--surface-muted);
   color: var(--ink);
 }
 
-.brand-mark {
-  transition: opacity 0.15s;
-}
-
-/* Name of an icon while the sidebar is collapsed. */
+/* Name of a control while its words are folded away. */
 .rail-tip {
-  display: none;
   position: absolute;
-  left: calc(100% + 0.6rem);
+  top: 50%;
+  left: calc(100% + 0.75rem);
   z-index: 30;
   padding: 0.35rem 0.7rem;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--ink);
   color: var(--night-deep);
+  font-family: var(--sans);
   font-size: 0.875rem;
+  font-weight: 500;
   white-space: nowrap;
   pointer-events: none;
+  visibility: hidden;
   opacity: 0;
+  transform: translate(-0.35rem, -50%);
+  transition: opacity 0.15s, transform 0.2s;
 }
 
-.nav-link:is(:hover, :focus-visible) .rail-tip {
-  opacity: 1;
+.rail-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: opacity 0.2s;
+}
+
+.rail-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.75rem;
+  min-height: 0;
 }
 
 .rail-nav {
   display: grid;
-  gap: 0.2rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
 }
 
 .nav-link {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  min-height: 2.6rem;
-  padding: 0.55rem 0.75rem;
-  border-radius: 9px;
+  gap: 0.9rem;
+  height: 3rem;
+  padding: 0 0.9rem;
+  border-radius: 1.5rem;
   color: var(--ink-soft);
   font-weight: 500;
   text-decoration: none;
+  transition: background-color 0.18s, color 0.18s;
 }
 
 .nav-link:hover {
@@ -1427,36 +1463,76 @@ a.tag:focus-visible .tag-peek {
 }
 
 .nav-link[aria-current="page"] {
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(141, 120, 240, 0.26);
   color: var(--ink);
-  box-shadow: inset 2px 0 0 var(--sodium);
 }
 
 .icon {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   flex: none;
+}
+
+.rail-recent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  gap: 0.1rem;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+  transition: opacity 0.2s 0.08s, visibility 0s;
+}
+
+.rail-recent h2 {
+  padding: 0 0.9rem 0.4rem;
+  font-size: 0.875rem;
+}
+
+.rail-recent a {
+  flex: none;
+  padding: 0.5rem 0.9rem;
+  border-radius: 1.5rem;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rail-recent a:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.rail-recent a[aria-current="page"] {
+  background: rgba(141, 120, 240, 0.26);
+  color: var(--ink);
+}
+
+.rail-recent a:focus-visible {
+  outline-offset: -3px;
 }
 
 .rail-foot {
   margin-top: auto;
-  padding: 0.85rem 0.5rem 0.25rem;
-  border-top: 1px solid var(--rule);
 }
 
 .beat {
   display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
+  align-items: center;
+  gap: 1.25rem;
+  width: 100%;
+  height: 3rem;
+  padding: 0 1.25rem;
+  border-radius: 1.5rem;
   font-size: 0.875rem;
 }
 
 button.beat {
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0.35rem 0.25rem;
   border: 0;
-  border-radius: 9px;
   background: none;
   color: inherit;
   font-family: inherit;
@@ -1466,10 +1542,6 @@ button.beat {
 
 button.beat:hover {
   background: var(--surface);
-}
-
-.beat .dot {
-  margin-top: 0.5rem;
 }
 
 .beat-meta {
@@ -2202,76 +2274,67 @@ button.beat:hover {
   }
 }
 
-/* Sidebar: icons only below 1024px, or when the reviewer collapses it. */
-@media (max-width: 1023px) {
-  .console {
-    grid-template-columns: 4.5rem minmax(0, 1fr);
-  }
+/* From 640px the sidebar folds. */
+@media (min-width: 640px) {
+  html[data-rail="closed"] {
+    .console {
+      grid-template-columns: var(--rail-shut) minmax(0, 1fr);
+    }
 
-  .rail-toggle {
-    display: none;
-  }
+    .rail {
+      width: var(--rail-shut);
+    }
 
-  .rail-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
+    .rail-label {
+      opacity: 0;
+    }
 
-  .rail-tip {
-    display: block;
-  }
+    .rail-recent {
+      visibility: hidden;
+      opacity: 0;
+      transition: none;
+    }
 
-  .rail-head,
-  .nav-link {
-    justify-content: center;
+    /* The expand control lies over the logo and takes its place on hover or focus. */
+    .rail-toggle {
+      opacity: 0;
+    }
+
+    .rail-toggle .icon {
+      transform: scale(0.7);
+    }
+
+    .rail-head:is(:hover, :has(:focus-visible)) {
+      .rail-toggle {
+        opacity: 1;
+      }
+
+      .rail-toggle .icon {
+        transform: none;
+      }
+
+      .brand-mark {
+        opacity: 0;
+        transform: scale(0.7);
+      }
+    }
+
+    :is(.nav-link, .rail-toggle):is(:hover, :focus-visible) .rail-tip {
+      visibility: visible;
+      opacity: 1;
+      transform: translate(0, -50%);
+    }
   }
 }
 
-@media (min-width: 1024px) {
+/* Narrow windows: the open sidebar lies over the page instead of squeezing it. */
+@media (min-width: 640px) and (max-width: 1023px) {
   .console {
-    transition: grid-template-columns 0.25s ease;
+    grid-template-columns: var(--rail-shut) minmax(0, 1fr);
   }
 
-  html[data-rail="closed"] .console {
-    grid-template-columns: 4.5rem minmax(0, 1fr);
-  }
-
-  html[data-rail="closed"] .rail-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-
-  html[data-rail="closed"] .rail-tip {
-    display: block;
-  }
-
-  html[data-rail="closed"] :is(.rail-head, .nav-link) {
-    justify-content: center;
-  }
-
-  /* Collapsed: the expand control lies over the logo and takes its place on hover or focus. */
-  html[data-rail="closed"] .rail-toggle {
-    position: absolute;
-    inset: 0;
-    width: auto;
-    margin: 0;
-    opacity: 0;
-  }
-
-  html[data-rail="closed"] .rail-head:is(:hover, :focus-within) .rail-toggle {
-    opacity: 1;
-  }
-
-  html[data-rail="closed"] .rail-head:is(:hover, :focus-within) .brand-mark {
-    opacity: 0;
+  html:not([data-rail="closed"]) .rail {
+    box-shadow: 0 0 80px 20px rgba(0, 0, 0, 0.6);
   }
 }
 
@@ -2287,8 +2350,8 @@ button.beat:hover {
     right: 0;
     bottom: 0;
     left: 0;
+    width: auto;
     height: auto;
-    flex-direction: row;
     padding: 0.35rem 0.5rem;
     border-top: 1px solid var(--rule);
     border-right: 0;
@@ -2297,6 +2360,8 @@ button.beat:hover {
 
   .rail-head,
   .rail-tip,
+  .rail-label,
+  .rail-recent,
   .rail-foot {
     display: none;
   }
@@ -2307,6 +2372,59 @@ button.beat:hover {
     width: 100%;
   }
 
+}
+
+/* ---------- Motion ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* Pages cross-fade into each other, and the sidebar stays where it is. */
+  @view-transition {
+    navigation: auto;
+  }
+
+  .console .page > * {
+    animation: settle 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .console .page > :nth-child(2) { animation-delay: 0.05s; }
+  .console .page > :nth-child(3) { animation-delay: 0.1s; }
+  .console .page > :nth-child(n + 4) { animation-delay: 0.15s; }
+
+  .bar {
+    animation: grow 0.9s 0.25s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    transform-origin: 0 50%;
+  }
+
+  .cdot {
+    animation: drop 0.7s 0.3s cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+  }
+
+  .incident-row .incident-title {
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .incident-row:hover .incident-title {
+    transform: translateX(0.4rem);
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-2.5rem);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
