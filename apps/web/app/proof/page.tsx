@@ -51,7 +51,7 @@ export default function ProofPage() {
                 </tr>
                 {runs.map((run, i) => (
                   <tr key={i}>
-                    <td>{i === runs.length - 1 ? `Live run ${i + 1}, current code` : `Live run ${i + 1}`}</td>
+                    <td>{`Live run ${i + 1}`}</td>
                     <td><strong>{run.root_correct} of {run.cases}</strong></td>
                     <td>{run.class_correct} of {run.cases}</td>
                     <td>{run.confident_and_wrong}</td>
@@ -63,9 +63,11 @@ export default function ProofPage() {
           </div>
           <p className="note">
             Runs 1 and 2 exposed two bugs: answers that mentioned a service account were thrown away, and planned
-            maintenance was not recognised as a false alarm. We also changed how it waits out rate limits. So the last
-            run is no longer a blind test. Failure class is harder to score: the set labels near-identical permission
-            changes with three different classes.
+            maintenance was not recognised as a false alarm. We also changed how it waits out rate limits, so runs 3 and
+            4 are not blind tests. Run 4 also had to state the impact and the links between systems, and it did worse:
+            it called one planned maintenance window an incident. The code now refuses that answer. We have not repeated
+            all 18 since. Failure class is harder to score: the set labels near-identical permission changes with three
+            different classes.
           </p>
           <details className="cases">
             <summary>Every case in the last run</summary>

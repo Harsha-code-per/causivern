@@ -14,7 +14,7 @@ A 2023 survey of 200 data professionals found an average of [67 data incidents a
 
 ## The outcome
 
-The on-call engineer opens one page that says what broke first, shows the record behind each step, and proposes the smallest fix. They approve it, reject it or ask for more. In our [latest live run](evaluation-report.md), 18 synthetic incidents took a median of 11 seconds each.
+The on-call engineer opens one page that says what broke first, shows the record behind each step, and proposes the smallest fix. They approve it, reject it or ask for more. In our [last two live runs](evaluation-report.md), 18 synthetic incidents took a median of 11 and 24 seconds each.
 
 Causivern saves the search. It does not make the decision and never touches the system.
 

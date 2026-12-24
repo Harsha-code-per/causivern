@@ -43,7 +43,13 @@ from causivern_contracts.models import (
 )
 from pydantic import ValidationError
 
-from .detect import CORRELATION_WINDOW, SeverityInputs, assess_severity, group_signals
+from .detect import (
+    CORRELATION_WINDOW,
+    ESTIMATED_SEVERITY,
+    SeverityInputs,
+    assess_severity,
+    group_signals,
+)
 from .feedback import run_feedback_searches
 from .playbooks import (
     PLAYBOOKS,
@@ -577,6 +583,7 @@ def _with_severity(
         ),
     )
     severity, reason = assessment.severity, assessment.rationale
+    missing = assessment.missing
     if (
         severity == Severity.UNKNOWN
         and classification.severity != Severity.UNKNOWN
@@ -587,6 +594,7 @@ def _with_severity(
             f"Severity {severity.value} is estimated from the cited records because "
             "no business impact was declared"
         )
+        missing = (ESTIMATED_SEVERITY,)
     updated = Classification.model_validate(
         classification.model_dump()
         | {
@@ -605,7 +613,7 @@ def _with_severity(
             ),
         }
     )
-    return updated, (*notes, *assessment.missing)
+    return updated, (*notes, *missing)
 
 
 def assess_from_evidence(

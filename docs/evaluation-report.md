@@ -11,9 +11,10 @@ A case is correct when Causivern names the exact component where the incident be
 | Playbooks only, no model | 5 / 18 | 5 / 18 | 1 | under 1 s |
 | Live run 1 | 15 / 17 | 8 / 17 | 1 | 21 s / 42 s |
 | Live run 2 | 15 / 18 | 8 / 18 | 1 | 23 s / 62 s |
-| Live run 3, current code | **18 / 18** | **12 / 18** | **0** | 11 s / 31 s |
+| Live run 3 | **18 / 18** | **12 / 18** | **0** | 11 s / 31 s |
+| Live run 4, also states impact and links | 16 / 18 | 10 / 18 | 1 | 24 s / 150 s |
 
-"Confident and wrong" means a wrong component with confidence of at least 0.7. Run 3 made 58 model calls and 133 tool calls, used 158,761 tokens and cost nothing.
+"Confident and wrong" means a wrong component with confidence of at least 0.7. Run 3 made 58 model calls and 133 tool calls, used 158,761 tokens and cost nothing. Run 4 made 73 model calls and 128 tool calls, used 201,150 tokens and cost nothing.
 
 **Run 3 is not blind.** The first two runs exposed problems that we fixed before it:
 
@@ -23,9 +24,16 @@ A case is correct when Causivern names the exact component where the incident be
 
 None of the fixes mentions an incident, a component or a phrase from the set. Even so, the fair figure for a first encounter is run 1.
 
+**Run 4 was worse than run 3.** Issue #109 asked the models for two more things: the impact, and the links between systems. Two components were missed:
+
+- `false_alarm-1`: planned maintenance was called an incident with high confidence, the same mistake as in runs 1 and 2. The models must now say whether the cause is planned work, and the code sends back an answer that says so. A model that does not notice can still make this mistake. One live repeat of this incident then gave a false alarm.
+- `identity_connectivity-1`: it named `GKE` where the cause was in `GCP IAM`, at 0.6 confidence.
+
+It was also slower, probably because the free models had less quota left that day. Later changes to the links, the impact wording and the planned-work check were tested on single incidents, and all 18 have not been repeated since. Expect results between these two runs.
+
 **Failure class is the weaker score, partly because the labels overlap.** All six misses in run 3 are on the right component. Four are permission changes that Causivern calls `identity_connectivity`, where the author chose `gcp_service` or `infrastructure_configuration`. Two are schema changes that it calls `schema_contract`, where the author chose `pipeline`. We left the labels as they were written.
 
-Reproduce it with `uv run python evaluations/run_unseen.py`, and add `--live` with your own free keys set. Raw results: [run 1](../evaluations/unseen-runs/run-1.json), [run 2](../evaluations/unseen-runs/run-2.json), [run 3](../evaluations/unseen-results-live.json). Run 1 has 17 cases because one had not been written yet.
+Reproduce it with `uv run python evaluations/run_unseen.py`, and add `--live` with your own free keys set. Raw results: [run 1](../evaluations/unseen-runs/run-1.json), [run 2](../evaluations/unseen-runs/run-2.json), [run 3](../evaluations/unseen-runs/run-3.json), [run 4](../evaluations/unseen-results-live.json). Run 1 has 17 cases because one had not been written yet.
 
 Nine complete runs, each with its approval package, Markdown report and reasoning trace, are in [docs/evidence](evidence/README.md).
 

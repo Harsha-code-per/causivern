@@ -340,7 +340,7 @@ function InvestigationTab({ ctx }: { ctx: Ctx }) {
             <ul className="deps">
               {dependencies.map((edge) => (
                 <li key={`${edge.upstream}-${edge.downstream}-${edge.relation}`}>
-                  <code>{edge.upstream}</code> {edge.relation.replaceAll("_", " ")} <code>{edge.downstream}</code>{" "}
+                  <code>{edge.downstream}</code> {edge.relation.replaceAll("_", " ")} <code>{edge.upstream}</code>{" "}
                   <Tags ids={edge.evidence_ids} ctx={ctx} />
                 </li>
               ))}

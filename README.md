@@ -33,13 +33,14 @@ Another model wrote 18 incidents from the problem statement alone. It never saw 
 | Playbooks only, no model | 5 of 18 | 5 of 18 | 1 | under 1 s |
 | Live run 1, first encounter | 15 of 17 | 8 of 17 | 1 | 21 s |
 | Live run 2 | 15 of 18 | 8 of 18 | 1 | 23 s |
-| Live run 3, current code | **18 of 18** | **12 of 18** | **0** | 11 s |
+| Live run 3 | **18 of 18** | **12 of 18** | **0** | 11 s |
+| Live run 4, also states impact and links | 16 of 18 | 10 of 18 | 1 | 24 s |
 
-Runs 1 and 2 exposed bugs that we fixed before run 3, so run 3 is not blind. Run 1 is the fair figure for a first encounter. Run 1 has 17 cases because one had not been written yet. All three cost nothing. [How this was measured](docs/evaluation-report.md).
+Runs 1 and 2 exposed bugs that we fixed before run 3, so runs 3 and 4 are not blind. Run 1 is the fair figure for a first encounter. In run 4 the models also had to state the impact and the links between systems, and one planned maintenance window was called an incident. The code now refuses that answer; we have not repeated all 18 since. Run 1 has 17 cases because one had not been written yet. All four cost nothing. [How this was measured](docs/evaluation-report.md).
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/) and Python 3.12 to 3.14. No account, key or network access is needed after the install.
+It is tested on Linux and needs no GPU. You need [uv](https://docs.astral.sh/uv/) and Python 3.12 to 3.14. No account, key or network access is needed after the install.
 
 ```bash
 uv sync --frozen
@@ -78,7 +79,7 @@ Setting `CAUSIVERN_FREE_MODELS=1` is your statement that these accounts are free
 flowchart LR
     A["Incident export<br/>folder, zip or JSON"] --> B["Read<br/>read-only tools,<br/>secrets masked"]
     B --> C["Ask<br/>competing explanations"]
-    C --> D["Test<br/>search for and against each"]
+    C --> D["Test<br/>search for proof or disproof"]
     D --> E["Check<br/>code verifies every quote"]
     E -->|not proven| C
     E --> F["Approval package<br/>cause, evidence, fix, trace"]
@@ -97,11 +98,22 @@ If no model answers, nine generic playbooks and an `unknown` fallback take over,
 
 | Requirement | What the package contains |
 |---|---|
-| Observe | Incident or false alarm, grouped alerts, failure class, severity, business impact, first affected component |
+| Observe | Incident or false alarm, grouped alerts, failure class, severity, business impact, first affected component, affected parts downstream |
 | Investigate | Competing hypotheses, evidence for and against, dependencies, timeline, full tool trace |
 | Diagnose | Symptom, root cause and its location, causal chain, confidence, missing evidence |
 | Recommend | Smallest proposed change with its risk, impact, validation and rollback |
 | Review | Approve, reject or request more investigation, with an audit record |
+
+### What goes in, and what comes out
+
+| | Format |
+|---|---|
+| **Input** | A folder, a zip or any JSON export holding logs, metrics, configs, changes, code, run history or alerts. File and field names decide what each record is. The optional [v1 bundle format](docs/bundles.md) adds declared impact and SLA. |
+| **`package.json`** | The full diagnosis for machines, checked against the [v1 schema](packages/contracts/schema/v1.json): signal, class, severity, affected parts, evidence, hypotheses, timeline, dependencies, root cause, confidence, missing evidence, proposed fix. [Example](docs/evidence/api-rate-limit/package.json). |
+| **`package.md`** | The same report for people. [Example](docs/evidence/api-rate-limit/package.md). |
+| **`trace.json`** | Every step, tool call, search and changed decision, with models, tokens and time. [Example](docs/evidence/api-rate-limit/trace.json). |
+
+A new kind of failure needs [one playbook and one test incident](docs/investigation.md#add-a-failure-class), not a redesign.
 
 ## What it will never do
 
@@ -211,6 +223,7 @@ Tests use synthetic data and block network sockets. Reproduce the results with `
 - Every incident here is synthetic. None came from a real company or from the organizers.
 - Live results vary with the free models available that day.
 - Failure class is weaker than root cause. All six misses in run 3 were on the right component, and several labels overlap.
+- Results move between runs: the last two named 18 and 16 of 18 components.
 - Masking finds common patterns. Other sensitive content needs source-specific rules.
 - Accounts have no password reset, email check or self-service deletion yet.
 - A manual screen-reader review is still to be done. Automated accessibility checks pass.

@@ -169,6 +169,133 @@ def test_unknown_component_or_unlisted_ref_is_never_a_root_cause() -> None:
     assert any("citations did not match" in note for note in package.missing_evidence)
 
 
+def test_dependencies_and_impact_count_only_when_quoted_records_show_them() -> None:
+    ingest, table = "Job:rate-ingest", "quotes-table"
+    payload = _bundle(
+        [
+            _rec("c1", "change", "carrier-api", "rate limit lowered from 5000 to 60"),
+            _rec("l1", "log", ingest, "calls to carrier-api refused"),
+            _rec("m1", "metric", table, "rate-ingest late 130 min on quotes_hourly_v2"),
+            _rec("l2", "log", "billing", "deploy 7 healthy"),
+            _rec("l3", "log", "warehouse", "reads topic quotes_hourly_v2"),
+        ]
+    )
+
+    def answer(prompt: str) -> dict[str, Any]:
+        def link(up: str, down: str, component: str, quote: str) -> dict[str, Any]:
+            cites = _cite(prompt, component, quote)
+            return {"upstream": up, "downstream": down, "citations": cites}
+
+        return diagnosis(
+            prompt,
+            root_cause_component="carrier-api",
+            root_cause_citations=_cite(prompt, "carrier-api", "rate limit lowered"),
+            impact="Shipping quotes are more than two hours old.",
+            impact_citations=_cite(prompt, table, "late 130 min"),
+            dependencies=[
+                link("carrier-api", ingest, ingest, "calls to carrier-api"),
+                # The record names the job in short form.
+                link(ingest, table, table, "rate-ingest late"),
+                # Neither names the other, but both name the same topic.
+                link(table, "warehouse", "warehouse", "quotes_hourly_v2"),
+                # A real quote that ties nothing together.
+                link(ingest, "billing", "billing", "deploy 7 healthy"),
+                # An invented quote.
+                link(table, "billing", "billing", "reads quotes-table"),
+            ],
+        )
+
+    package, _ = _run(payload, ScriptedPool(answer))
+    edges = {(e.upstream, e.downstream) for e in package.dependencies}
+    assert edges == {("carrier-api", ingest), (ingest, table), (table, "warehouse")}
+    radius, classification = package.blast_radius, package.classification
+    assert radius and classification
+    assert radius.origin == classification.first_affected_component == "carrier-api"
+    assert radius.downstream == (ingest, table, "warehouse")
+    assert any("not declared" in note for note in radius.limits)
+    assert "two hours old" in (classification.business_impact or "")
+
+
+def test_a_link_needs_a_whole_name_a_shared_thing_and_the_declared_direction() -> None:
+    payload = _bundle(
+        [
+            _rec("c1", "change", "orders", "row limit lowered from 5000 to 60"),
+            _rec("l1", "log", "billing", "reads from orders-archive"),
+            _rec("l2", "log", "search", {"error_code": "QUOTA_EXCEEDED"}),
+            _rec("l3", "log", "maps", {"error_code": "CONNECTION_REFUSED"}),
+            _rec("d1", "metadata", "warehouse", {"depends_on": ["source-api"]}),
+            _rec("l4", "log", "source-api", "deploy 7 healthy"),
+            _rec("l5", "log", "loader", "nothing read from orders-sub"),
+        ]
+    )
+
+    def answer(prompt: str) -> dict[str, Any]:
+        def link(up: str, down: str, component: str, quote: str) -> dict[str, Any]:
+            cites = _cite(prompt, component, quote)
+            return {"upstream": up, "downstream": down, "citations": cites}
+
+        return diagnosis(
+            prompt,
+            root_cause_component="orders",
+            root_cause_citations=_cite(prompt, "orders", "row limit lowered"),
+            dependencies=[
+                # The record names another system whose name starts the same way.
+                link("orders", "billing", "billing", "reads from orders-archive"),
+                # Two records share a field name, not a topic or a table.
+                link("search", "maps", "maps", "CONNECTION_REFUSED"),
+                # The record declares the opposite direction.
+                link("warehouse", "source-api", "warehouse", "source-api"),
+                # The subscription of the topic `orders`.
+                link("orders", "loader", "loader", "nothing read from orders-sub"),
+            ],
+        )
+
+    package, _ = _run(payload, ScriptedPool(answer))
+    assert package.classification
+    assert package.classification.first_affected_component == "orders"
+    edges = {(e.upstream, e.downstream) for e in package.dependencies}
+    assert edges == {("source-api", "warehouse"), ("orders", "loader")}
+
+
+def test_unquoted_impact_is_left_unknown_and_bad_links_do_not_lower_confidence() -> (
+    None
+):
+    def answer(prompt: str, **extra: Any) -> dict[str, Any]:
+        return diagnosis(prompt, **extra)
+
+    fake = [{"ref": "E1", "quote": "this text is in no record"}]
+    link = {"upstream": "billing-api", "downstream": "fct-orders", "citations": fake}
+    clean, _ = _run(BUNDLE, ScriptedPool(answer))
+    noisy, _ = _run(
+        BUNDLE,
+        ScriptedPool(
+            lambda prompt: answer(
+                prompt,
+                impact="Everyone lost money",
+                impact_citations=fake,
+                dependencies=[link],
+            )
+        ),
+    )
+    assert clean.diagnosis and noisy.diagnosis and noisy.classification
+    assert noisy.dependencies == ()
+    assert (noisy.classification.business_impact or "").startswith("Unknown")
+    assert noisy.diagnosis.confidence == clean.diagnosis.confidence
+    # The alert itself may say what is late.
+    alerted, _ = _run(
+        BUNDLE,
+        ScriptedPool(
+            lambda prompt: answer(
+                prompt,
+                impact="Revenue figures are out of date",
+                impact_citations=[{"ref": "E1", "quote": "Revenue is stale"}],
+            )
+        ),
+    )
+    assert alerted.classification
+    assert "read from the alert" in (alerted.classification.business_impact or "")
+
+
 def test_low_confidence_abstains_and_names_missing_evidence() -> None:
     def unsure(prompt: str) -> dict[str, Any]:
         return diagnosis(
@@ -251,6 +378,18 @@ def test_false_alarm_needs_a_quoted_record() -> None:
 
     package, _ = _run(BUNDLE, ScriptedPool(unproven, unproven))
     assert package.completion != "false_alarm"
+
+
+def test_planned_work_named_as_a_cause_is_sent_back_and_never_accepted() -> None:
+    def stubborn(prompt: str) -> dict[str, Any]:
+        return diagnosis(prompt, cause_is_planned=True, confidence=0.95)
+
+    pool = ScriptedPool(stubborn, stubborn)
+    package, trace = _run(BUNDLE, pool)
+    assert "planned work" in pool.prompts[-1]
+    assert any(event.kind == "loop" for event in trace.events)
+    confident = package.diagnosis.confidence if package.diagnosis else 0
+    assert confident < 0.95
 
 
 def test_downstream_alert_without_own_records_is_not_blank_offline() -> None:

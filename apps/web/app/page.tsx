@@ -38,7 +38,7 @@ const at = (i: number) => ({ "--i": i }) as CSSProperties;
 function Lit({ text }: { text: string }) {
   const words = text.split(" ");
   return (
-    <p className="lit" style={{ "--n": words.length } as CSSProperties}>
+    <p className="lit">
       {words.map((word, i) => (
         <span key={i} style={at(i)}>{word} </span>
       ))}

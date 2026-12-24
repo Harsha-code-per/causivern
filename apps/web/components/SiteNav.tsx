@@ -11,21 +11,35 @@ const LINKS = [
   { href: "/demo", label: "Demo" },
 ];
 
+/** How far up a visitor scrolls before the navbar returns: more than two wheel notches. */
+const RETURN_AFTER = 260;
+
 /**
  * The public navbar: the full width of the screen and bare over the hero. Past the hero it
- * leaves while the visitor reads down and comes back, frosted, when they scroll up.
+ * leaves while the visitor reads down and comes back, frosted, when they clearly scroll up.
  */
 export function SiteNav() {
   const [state, setState] = useState<"bare" | "away" | "back">("bare");
   const menu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let last = scrollY;
+    // The furthest point of the current direction. Going down hides the navbar at once; it
+    // returns only after RETURN_AFTER px back up, so a nudge while reading leaves it alone.
+    let turn = scrollY;
+    let shown = true;
     const onScroll = () => {
-      const moved = scrollY - last;
-      if (scrollY < innerHeight * 0.5) setState("bare");
-      else if (Math.abs(moved) > 6) setState(moved > 0 ? "away" : "back");
-      if (Math.abs(moved) > 6) last = scrollY;
+      if (scrollY < innerHeight * 0.5) {
+        shown = true;
+        turn = scrollY;
+        setState("bare");
+        return;
+      }
+      turn = shown ? Math.min(turn, scrollY) : Math.max(turn, scrollY);
+      if (shown ? scrollY - turn > 6 : turn - scrollY > RETURN_AFTER) {
+        shown = !shown;
+        turn = scrollY;
+        setState(shown ? "back" : "away");
+      }
     };
     onScroll();
     addEventListener("scroll", onScroll, { passive: true });

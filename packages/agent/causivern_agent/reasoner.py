@@ -31,6 +31,7 @@ from causivern_contracts.models import (
     CausalLink,
     Claim,
     Classification,
+    DependencyEdge,
     Diagnosis,
     Evidence,
     FailureClass,
@@ -44,7 +45,12 @@ from causivern_contracts.models import (
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from .budget import RunBudget
-from .detect import group_signals
+from .detect import (
+    ESTIMATED_SEVERITY,
+    MISSING_IMPACT,
+    UNKNOWN_IMPACT,
+    group_signals,
+)
 from .investigation import (
     InvestigationResult,
     _abstain,
@@ -55,8 +61,9 @@ from .investigation import (
 from .model_gateway import Message
 from .model_pool import ModelPool, TaskTier
 from .playbooks import PLAYBOOKS
+from .timeline import build_blast_radius, build_dependencies
 
-PROMPT_VERSION = "reason-v2"
+PROMPT_VERSION = "reason-v3"
 SEED = 7
 MAX_ROUNDS = 2
 MAX_PROMPT_CHARS = 26_000
@@ -66,6 +73,7 @@ MIN_CONFIDENCE = 0.5
 MAX_CONFIDENCE = 0.95
 SEARCH_LIMIT = 8
 _MIN_QUOTE = 6
+MAX_DEPENDENCIES = 8
 UNLISTED_FLAGS = "more flagged records were not used as cause evidence"
 UNGROUNDED = (
     "The model named a cause, but its citations did not match retrieved records"
@@ -134,6 +142,12 @@ class ProposedFix(_Model):
     rollback: list[Short] = []
 
 
+class ProposedDependency(_Model):
+    upstream: Short
+    downstream: Short
+    citations: list[Citation] = []
+
+
 class ModelDiagnosis(_Model):
     outcome: Literal["incident", "false_alarm", "uncertain"]
     outcome_reason: Long
@@ -143,12 +157,16 @@ class ModelDiagnosis(_Model):
     root_cause: Long | None = None
     root_cause_component: Short | None = None
     root_cause_citations: list[Citation] = []
+    cause_is_planned: bool = False
     causal_steps: list[CausalStep] = []
     hypotheses: list[HypothesisVerdict] = []
     confidence: Annotated[float, Field(ge=0, le=1)]
     confidence_reason: Long
     missing_evidence: list[Short] = []
     follow_up_searches: list[Short] = []
+    impact: Short | None = None
+    impact_citations: list[Citation] = []
+    dependencies: list[ProposedDependency] = []
     fix: ProposedFix | None = None
 
 
@@ -326,7 +344,15 @@ Decide what the records prove.
 - causal_steps run from the root cause to the alert, 1 to 4 short steps, each with citations.
 - outcome is false_alarm when records show the alert is expected (planned maintenance, a scheduled pause or load that
   explains it) or already recovered, with no other fault. Cite them in outcome_citations.
+- cause_is_planned is true when the cause you name is planned or scheduled work that ran as intended. If nothing else
+  went wrong, the outcome is false_alarm, however large the alert looks.
 - severity comes from business impact, SLA breach and downstream spread in the records. Use unknown if nothing shows it.
+- impact is one plain sentence on what is late, wrong or unavailable because of this, and who relies on it if a record
+  says so. Quote the record that shows the effect in impact_citations; the alert's own record is allowed here.
+  Use null only when no record shows any effect.
+- dependencies are links the records show between components, at most 8: downstream reads from, is fed by, calls or
+  runs on upstream. Use exact component values. Quote the topic, table, job or call that joins them. Follow the path
+  from the root cause to the alert first, then other affected consumers. Never guess a link.
 - If the records do not prove one cause, set root_cause and root_cause_component to null, keep confidence below 0.5
   and list the exact evidence that is missing. A wrong confident answer is worse than an honest uncertain one.
 - follow_up_searches: short literal strings, only if another search could change your answer. Otherwise [].
@@ -519,7 +545,19 @@ async def reason(
             (*hypothesis.supporting_evidence_ids, *hypothesis.refuting_evidence_ids),
             None,
         )
-    result = _assemble(base, adapter, decision, new_events, new_evidence, clock())
+    result = _assemble(
+        base,
+        adapter,
+        decision,
+        new_events,
+        new_evidence,
+        clock(),
+        dependencies=_dependencies(diagnosis, board),
+        impact=_impact(
+            diagnosis, board, [sanitize(s.summary) for s in package.incident.signals]
+        ),
+        complete_read=complete_read,
+    )
     final = result.package.diagnosis
     cited = (
         final.root_cause.evidence_ids
@@ -622,6 +660,11 @@ def _verify(
         )
         return _uncertain(base, board, verdicts, reason_text, run_id), None
 
+    if model.cause_is_planned:
+        return None, (
+            "you named planned work that ran as intended as the cause. That is a false_alarm, "
+            "unless something else failed: then name that instead"
+        )
     root_items = tuple(
         item
         for item in board.verify(model.root_cause_citations)
@@ -789,6 +832,126 @@ def _verdicts(
     return tuple(result)
 
 
+def _mentions(item: Evidence, name: str) -> bool:
+    """The record belongs to this component, or names it in full or in short form.
+
+    `Pub/Sub:carrier-rates-raw` is `carrier-rates-raw` in other systems' records, and
+    `models/fct_orders.sql` is `fct_orders`.
+    """
+    short = re.sub(r"\.\w{1,4}$", "", re.split(r"[:/]", name)[-1])
+    text = item.redacted_content.casefold()
+    # A whole name only: `orders` is not named by `orders-archive`. A topic's own
+    # subscription, `orders-sub`, does name it.
+    return name == item.component or any(
+        len(form) >= 4
+        and re.search(
+            rf"(?<![\w-]){re.escape(form)}(?:[-_]sub(?:scription)?)?(?![\w-])", text
+        )
+        for form in (name.casefold(), short.casefold())
+    )
+
+
+def _shared_names(board: _Board) -> dict[UUID, set[str]]:
+    """Specific names in each record, such as a topic, table or job.
+
+    A name that most systems mention, such as the project, ties nothing together. Nor does
+    a field name: two records with an `error_code` need not be about the same thing.
+    """
+    texts = {item.id: item.redacted_content.casefold() for item in board.items.values()}
+    fields = {
+        name
+        for text in texts.values()
+        for name in re.findall(r"([a-z][\w-]*)(?:\\?[\"']\s*:|\s*=)", text)
+    }
+    names = {
+        item.id: {
+            name
+            for name in re.findall(r"[a-z][a-z0-9]*(?:[-_][a-z0-9]+)+", texts[item.id])
+            if len(name) >= 8 and name not in fields
+        }
+        for item in board.items.values()
+    }
+    owners: dict[str, set[str]] = {}
+    for item in board.items.values():
+        for name in names[item.id]:
+            owners.setdefault(name, set()).add(item.component)
+    limit = max(2, len({i.component for i in board.items.values()}) // 2)
+    return {
+        key: {name for name in found if len(owners[name]) <= limit}
+        for key, found in names.items()
+    }
+
+
+def _tie(
+    quoted: Sequence[Evidence], upstream: str, downstream: str, board: _Board
+) -> tuple[Evidence, ...]:
+    """Records that join two components: one names both, or both name the same thing."""
+    names = _shared_names(board)
+    all_items = tuple(board.items.values())
+    for item in quoted:
+        for near, far in ((upstream, downstream), (downstream, upstream)):
+            if not _mentions(item, near):
+                continue
+            if _mentions(item, far):
+                return (item,)
+            for one in (item, *(i for i in all_items if i.component == near)):
+                for other in all_items:
+                    if other.component == far and names[one.id] & names[other.id]:
+                        return tuple({i.id: i for i in (item, one, other)}.values())
+    return ()
+
+
+def _dependencies(model: ModelDiagnosis, board: _Board) -> tuple[DependencyEdge, ...]:
+    """Links with a real quote that ties the two components together."""
+    before = board.dropped
+    known = {item.component.casefold(): item.component for item in board.items.values()}
+    declared = {
+        (e.upstream, e.downstream)
+        for e in build_dependencies(tuple(board.items.values()))[0]
+    }
+    edges: dict[tuple[str, str], DependencyEdge] = {}
+    for link in model.dependencies[:MAX_DEPENDENCIES]:
+        upstream = known.get(link.upstream.casefold(), link.upstream)
+        downstream = known.get(link.downstream.casefold(), link.downstream)
+        items = board.verify(link.citations)
+        # A declared direction is a fact. The model may not turn it around.
+        if (downstream, upstream) in declared and (
+            upstream,
+            downstream,
+        ) not in declared:
+            continue
+        proof = _tie(items, upstream, downstream, board)
+        if upstream != downstream and proof:
+            edges[upstream, downstream] = DependencyEdge(
+                upstream=upstream,
+                downstream=downstream,
+                relation="depends_on",
+                evidence_ids=_ids(proof),
+            )
+    # A link that fails is only left out. It says nothing about the cause.
+    board.dropped = before
+    return tuple(edges.values())
+
+
+def _impact(
+    model: ModelDiagnosis, board: _Board, alerts: Sequence[str]
+) -> tuple[str, tuple[UUID, ...]] | None:
+    """The effect, when a record or the alert says it. An alert never proves a cause."""
+    if not model.impact:
+        return None
+    before = board.dropped
+    items = board.verify(model.impact_citations)
+    board.dropped = before
+    said = [_normal(alert) for alert in alerts]
+    quotes = [_normal(c.quote.strip().strip(".…")) for c in model.impact_citations]
+    in_alert = any(len(q) >= _MIN_QUOTE and q in text for q in quotes for text in said)
+    if not items and not in_alert:
+        return None
+    source = "records" if items else "alert"
+    text = model.impact.rstrip(".")
+    return f"{text} (read from the {source}, not declared)", _ids(items)
+
+
 def _uncertain(
     base: InvestigationResult,
     board: _Board,
@@ -855,17 +1018,54 @@ def _assemble(
     tool_events: Sequence[ToolEvent],
     evidence: Sequence[Evidence],
     now: datetime,
+    *,
+    dependencies: tuple[DependencyEdge, ...],
+    impact: tuple[str, tuple[UUID, ...]] | None,
+    complete_read: bool,
 ) -> InvestigationResult:
     """Replace the playbook decision and re-validate the whole package and trace."""
-    package = base.package
+    declared = {(e.upstream, e.downstream) for e in base.package.dependencies}
+    read = tuple(e for e in dependencies if (e.upstream, e.downstream) not in declared)
+    package = base.package.model_copy(
+        update={"dependencies": (*base.package.dependencies, *read)}
+    )
     all_events = (*package.tool_events, *tool_events)
     all_evidence = (*package.evidence, *evidence)
     classification = decision.classification
     severity_notes: tuple[str, ...] = ()
-    if classification is not None:
-        classification, severity_notes = assess_from_evidence(
-            classification, adapter, package
+    if classification is not None and classification.first_affected_component:
+        # A proven cause is where the damage starts, so the blast radius starts there too.
+        origin = (
+            decision.diagnosis.root_cause_location if decision.diagnosis else None
+        ) or classification.first_affected_component
+        blast = build_blast_radius(
+            origin, package.dependencies, complete_read=complete_read
         )
+        if read:
+            links = "link was" if len(read) == 1 else "links were"
+            note = f"{len(read)} dependency {links} read from the records, not declared"
+            blast = blast.model_copy(update={"limits": (*blast.limits, note)})
+        package = package.model_copy(update={"blast_radius": blast})
+        classification, severity_notes = assess_from_evidence(
+            classification.model_copy(update={"first_affected_component": origin}),
+            adapter,
+            package,
+        )
+        if impact and classification.business_impact == UNKNOWN_IMPACT:
+            text, cited = impact
+            classification = classification.model_copy(
+                update={
+                    "business_impact": text,
+                    "evidence_ids": tuple(
+                        dict.fromkeys((*classification.evidence_ids, *cited))
+                    ),
+                }
+            )
+            severity_notes = tuple(
+                n
+                for n in severity_notes
+                if n not in (MISSING_IMPACT, ESTIMATED_SEVERITY)
+            )
     # Notes about the playbook decision no longer apply; notes about the read still do.
     kept = tuple(
         note
@@ -880,7 +1080,7 @@ def _assemble(
         item.model_copy(update={"tool_calls": len(all_events)}) if not index else item
         for index, item in enumerate(package.usage)
     )
-    blast = package.blast_radius
+    radius = package.blast_radius
     updated = ApprovalPackage.model_validate(
         package.model_dump()
         | {
@@ -901,7 +1101,8 @@ def _assemble(
                 )
             ),
             "completion": decision.completion,
-            "blast_radius": blast.model_dump() if blast else None,
+            "dependencies": [item.model_dump() for item in package.dependencies],
+            "blast_radius": radius.model_dump() if radius else None,
         }
     )
     trace = RunTrace.model_validate(

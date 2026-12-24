@@ -52,16 +52,23 @@
         "class_correct": 12,
         "confident_and_wrong": 0,
         "median_seconds": 10.655000000000001
+      },
+      {
+        "cases": 18,
+        "root_correct": 16,
+        "class_correct": 10,
+        "confident_and_wrong": 1,
+        "median_seconds": 24.365000000000002
       }
     ],
     "live": {
       "cases": 18,
-      "root_correct": 18,
-      "class_correct": 12,
-      "confident_and_wrong": 0,
-      "median_seconds": 10.655000000000001,
-      "max_seconds": 30.52,
-      "model_calls": 58,
+      "root_correct": 16,
+      "class_correct": 10,
+      "confident_and_wrong": 1,
+      "median_seconds": 24.365000000000002,
+      "max_seconds": 150.34,
+      "model_calls": 73,
       "models": [
         "gemini/gemini-3.1-flash-lite",
         "gemini/gemini-3.5-flash-lite",
@@ -85,7 +92,7 @@
         "root_ok": true,
         "class_ok": true,
         "confidence": 0.95,
-        "seconds": 10.26
+        "seconds": 12.26
       },
       {
         "incident": "api_dependency-2",
@@ -94,13 +101,13 @@
           "historical-backfill-worker"
         ],
         "got": [
-          "api_dependency",
+          "infrastructure_configuration",
           "historical-backfill-worker"
         ],
         "root_ok": true,
-        "class_ok": true,
-        "confidence": 0.95,
-        "seconds": 12.17
+        "class_ok": false,
+        "confidence": 0.75,
+        "seconds": 12.92
       },
       {
         "incident": "application_framework-1",
@@ -115,7 +122,7 @@
         "root_ok": true,
         "class_ok": true,
         "confidence": 0.9,
-        "seconds": 8.91
+        "seconds": 12.69
       },
       {
         "incident": "data_quality-1",
@@ -129,8 +136,8 @@
         ],
         "root_ok": true,
         "class_ok": true,
-        "confidence": 0.85,
-        "seconds": 6.03
+        "confidence": 0.95,
+        "seconds": 26.88
       },
       {
         "incident": "data_quality-2",
@@ -144,8 +151,8 @@
         ],
         "root_ok": true,
         "class_ok": true,
-        "confidence": 0.9,
-        "seconds": 30.52
+        "confidence": 0.95,
+        "seconds": 21.85
       },
       {
         "incident": "false_alarm-1",
@@ -154,13 +161,13 @@
           null
         ],
         "got": [
-          "false_alarm",
-          null
+          "pipeline",
+          "airflow"
         ],
-        "root_ok": true,
-        "class_ok": true,
-        "confidence": null,
-        "seconds": 4.78
+        "root_ok": false,
+        "class_ok": false,
+        "confidence": 0.9,
+        "seconds": 17.65
       },
       {
         "incident": "false_alarm-2",
@@ -175,7 +182,7 @@
         "root_ok": true,
         "class_ok": true,
         "confidence": null,
-        "seconds": 17.09
+        "seconds": 8.38
       },
       {
         "incident": "gcp_service-1",
@@ -190,7 +197,7 @@
         "root_ok": true,
         "class_ok": false,
         "confidence": 0.95,
-        "seconds": 11.72
+        "seconds": 83.08
       },
       {
         "incident": "gcp_service-2",
@@ -205,7 +212,7 @@
         "root_ok": true,
         "class_ok": false,
         "confidence": 0.95,
-        "seconds": 6.28
+        "seconds": 112.35
       },
       {
         "incident": "identity_connectivity-1",
@@ -215,12 +222,12 @@
         ],
         "got": [
           "identity_connectivity",
-          "GCP IAM"
+          "GKE"
         ],
-        "root_ok": true,
+        "root_ok": false,
         "class_ok": true,
-        "confidence": 0.9,
-        "seconds": 15.05
+        "confidence": 0.6,
+        "seconds": 150.34
       },
       {
         "incident": "infrastructure_configuration-1",
@@ -235,7 +242,7 @@
         "root_ok": true,
         "class_ok": false,
         "confidence": 0.75,
-        "seconds": 14.92
+        "seconds": 79.75
       },
       {
         "incident": "infrastructure_configuration-2",
@@ -249,8 +256,8 @@
         ],
         "root_ok": true,
         "class_ok": false,
-        "confidence": 0.95,
-        "seconds": 16.96
+        "confidence": 0.9,
+        "seconds": 6.3
       },
       {
         "incident": "pipeline-1",
@@ -264,8 +271,8 @@
         ],
         "root_ok": true,
         "class_ok": false,
-        "confidence": 0.7,
-        "seconds": 5.19
+        "confidence": 0.75,
+        "seconds": 43.12
       },
       {
         "incident": "pipeline-2",
@@ -280,7 +287,7 @@
         "root_ok": true,
         "class_ok": false,
         "confidence": 0.75,
-        "seconds": 4.98
+        "seconds": 7.65
       },
       {
         "incident": "schema_contract-1",
@@ -295,7 +302,7 @@
         "root_ok": true,
         "class_ok": true,
         "confidence": 0.9,
-        "seconds": 11.05
+        "seconds": 7.98
       },
       {
         "incident": "schema_contract-2",
@@ -310,7 +317,7 @@
         "root_ok": true,
         "class_ok": true,
         "confidence": 0.95,
-        "seconds": 9.07
+        "seconds": 81.03
       },
       {
         "incident": "sql_transformation-1",
@@ -325,7 +332,7 @@
         "root_ok": true,
         "class_ok": true,
         "confidence": 0.75,
-        "seconds": 6.84
+        "seconds": 73.73
       },
       {
         "incident": "sql_transformation-2",
@@ -339,8 +346,8 @@
         ],
         "root_ok": true,
         "class_ok": true,
-        "confidence": 0.95,
-        "seconds": 29.18
+        "confidence": 0.9,
+        "seconds": 67.71
       }
     ]
   },

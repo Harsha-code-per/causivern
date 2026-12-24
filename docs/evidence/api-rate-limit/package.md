@@ -82,7 +82,7 @@ Rollback:
 - 2026-12-20T08:42:10+00:00 · Airflow\:dag\_carrier\_rate\_ingest · execution record from Airflow\:dag\_carrier\_rate\_ingest ([05c3b16e-cc0e-5570-ae9a-c34d5201672d](#evidence-05c3b16e-cc0e-5570-ae9a-c34d5201672d))
 - 2026-12-20T08:45:00+00:00 · Airflow\:dag\_carrier\_rate\_ingest · execution record from Airflow\:dag\_carrier\_rate\_ingest ([b086b945-1805-58e3-ba21-3c7f75062b42](#evidence-b086b945-1805-58e3-ba21-3c7f75062b42))
 
-## Declared dependencies
+## Dependencies
 
 ## Tool events
 - 2f9798b6-f8ef-5080-927f-e3bf64d07406 · list\_records · success · [fed20089-f7bf-5b79-9ee5-46b73d6d99d2](#evidence-fed20089-f7bf-5b79-9ee5-46b73d6d99d2), [40c831ee-9d9e-5c73-b933-724f4cad7b01](#evidence-40c831ee-9d9e-5c73-b933-724f4cad7b01), [2fdca94d-6bf4-5d96-b501-2ed53206f141](#evidence-2fdca94d-6bf4-5d96-b501-2ed53206f141), [b529fff7-53a3-5ac2-8b69-62fa6b32bf57](#evidence-b529fff7-53a3-5ac2-8b69-62fa6b32bf57), [9b54299d-e54f-5cf8-a2bb-0a7080c49232](#evidence-9b54299d-e54f-5cf8-a2bb-0a7080c49232), [fb488564-ce95-500d-86f6-72b1f154e74b](#evidence-fb488564-ce95-500d-86f6-72b1f154e74b), [0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40](#evidence-0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40), [1b90d5e9-13d0-58af-b123-4d843b0cd78c](#evidence-1b90d5e9-13d0-58af-b123-4d843b0cd78c), [05c3b16e-cc0e-5570-ae9a-c34d5201672d](#evidence-05c3b16e-cc0e-5570-ae9a-c34d5201672d), [b086b945-1805-58e3-ba21-3c7f75062b42](#evidence-b086b945-1805-58e3-ba21-3c7f75062b42)

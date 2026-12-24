@@ -75,7 +75,7 @@ Rollback:
 - 2026-12-18T06:05:00+00:00 · sync\-service\-account · configuration record from sync\-service\-account ([0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe](#evidence-0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe))
 - 2026-12-18T06:17:00+00:00 · warehouse\-sync · log record from warehouse\-sync ([9506b86d-d805-5f44-bd6e-fa93d3b7ef83](#evidence-9506b86d-d805-5f44-bd6e-fa93d3b7ef83))
 
-## Declared dependencies
+## Dependencies
 
 ## Tool events
 - 2f9798b6-f8ef-5080-927f-e3bf64d07406 · list\_records · success · [0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe](#evidence-0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe), [9506b86d-d805-5f44-bd6e-fa93d3b7ef83](#evidence-9506b86d-d805-5f44-bd6e-fa93d3b7ef83)
