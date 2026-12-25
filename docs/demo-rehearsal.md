@@ -41,14 +41,15 @@ Use these answers with the linked artifacts; avoid claims beyond the verified ev
 - **Is anything paid or billed?** No. Default operation is an offline CPU-only stack requiring no credentials. The optional model pool is free-only with conservative caps and no silent paid fallback; exhausted quota or repeated failures emit an honest `partial` package with missing evidence. See [zero-cost.md](zero-cost.md) and [model-pool.md](model-pool.md).
 - **How are diagnostic claims grounded?** Every claim cites retrieved evidence IDs validated by the v1 Pydantic contracts; unknown evidence IDs are rejected. The submission preflight (`scripts/verify_submission.py`) reports `40/40` cited claims across the synthetic scenarios. See [design-document.md](design-document.md) and [evaluation-report.md](evaluation-report.md).
 - **What happens with prompt injection, secrets, or ambiguity?** Instruction-like records are flagged and excluded from cause evidence; ambiguous or contradicted leading hypotheses abstain with missing evidence; recognized credentials are redacted across nested/padded JSON keys, duplicate-key input fails closed, and exports are secret-scanned. See [security-verification.md](security-verification.md) and `evaluations/adversarial.py`.
-- **Does it work on truly unseen incidents?** The offline suite is a same-author synthetic sanity check (`15` synthetic scenarios, `12` eligible root-cause cases), not generalization proof. Independent organizer/third-party held-out bundles are still required before claiming real-world accuracy. See the limitations in [evaluation-report.md](evaluation-report.md).
+- **Does it work on truly unseen incidents?** The 15-scenario offline suite is a same-author synthetic sanity check (`12` eligible root-cause cases), not generalization proof. Separately, 18 synthetic incidents were written by another model from the problem statement alone and run live with free models; root-component accuracy was `15/17`, `15/18`, `18/18` and `16/18` across the four recorded runs. Organizer/third-party held-out bundles are still required before claiming real-world accuracy. See [evaluation-report.md](evaluation-report.md) and [evidence](evidence/README.md).
 - **What if the network or a free provider fails during the demo?** Use the pre-generated offline replay fallback above, and state clearly that it is offline synthetic output rather than live inference. Live model calls are optional and never required for the deterministic investigation demo.
 - **How are new failure classes handled?** Nine generic playbooks cover the official classes and an `unknown` fallback handles new signatures, returning `partial` with missing evidence rather than looking up incident-specific answers. See [design-document.md](design-document.md).
 - **What about accessibility?** Automated keyboard, reflow, focus, reduced-motion and axe checks pass on synthetic workspaces; a manual screen-reader pass remains a known limitation. See [ACCESSIBILITY.md](../ACCESSIBILITY.md) and issues #20/#33.
+- **Where are the presentation and demo video?** Both are published in [level1-submission.md](level1-submission.md) and linked from the [README](../README.md): the [20-slide presentation](https://drive.google.com/file/d/1NjEt-ZcAC0eTKM2FIcFH3Slu0C283xer/view) and the [4 min 53 s demonstration video](https://drive.google.com/file/d/1ltv1TPnL40tkIpIFwzPHNapAwKtnSie2/view).
 
 ## Known Limitations to State Explicitly
 
-- The 15 synthetic scenarios and playbook signatures were authored in the same repository; independent unseen/organizer bundle evaluation is still pending.
+- The 15 offline synthetic scenarios and playbook signatures were authored in the same repository. The 18 live synthetic incidents were authored independently by another model from the problem statement alone, not by an organizer; organizer/third-party bundle evaluation remains pending.
 - Offline deterministic latencies are not LLM inference latencies. Live free-pool numbers in [model-pool.md](model-pool.md) are single synthetic probes and depend on provider availability and quotas at the time.
 - Refutation matching is literal and generic; semantic contradiction handling awaits a model-assisted pass.
 - Dependency graphs hold declared `depends_on` edges, plus links a model read from quoted records. Cycles, incomplete reads, and an origin with no declared connections are reported as limits; declared edges pointing to an upstream component with no retrieved record are accepted and not reported separately.
@@ -65,7 +66,7 @@ The following credential-free commands were run from this checkout on `main` (`6
 - `python evaluations/adversarial.py` → `10/10` passed, 0 failed.
 - `python scripts/check_docs.py` → repository documentation checks passed.
 
-Timed live rehearsal timing and the published presentation link remain owner/team actions.
+Timed live rehearsal timing remains an owner/team action. The presentation and demonstration video links have been published for Level 1 submission (issue #16, PR #111).
 
 ## Final Deliverables Checklist
 
@@ -75,6 +76,6 @@ Timed live rehearsal timing and the published presentation link remain owner/tea
 - [x] Measured evaluation report & limitations (`docs/evaluation-report.md`)
 - [x] Models, versions, prompts, config, tool inventory & usage declaration (`docs/usage-declaration.md`)
 - [x] Security & resilience verification report (`docs/security-verification.md`, issue #21 merged in #71)
-- [ ] Presentation link published for Level 1 submission (owner action, issue #16)
-- [ ] Independent organizer/unseen bundle results recorded when supplied (issues #16/#23)
+- [x] Presentation and demonstration video links published for Level 1 submission (issue #16, PR #111; [level1-submission.md](level1-submission.md))
+- [ ] Independent organizer/third-party bundle results recorded when supplied (issues #16/#23)
 - [ ] Timed live rehearsal completed with actual timing recorded by the team before finals (January 5, 2027)
