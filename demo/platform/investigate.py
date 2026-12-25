@@ -28,8 +28,26 @@ def investigate(
     export = export_dir(root)
     if not (export / "runs" / "history.json").is_file():
         raise PlatformError("nothing to investigate; run the pipeline first")
-    archive = root / archive_name
-    report_dir = root / report_name
+    root_resolved = root.resolve()
+    export_resolved = export.resolve()
+
+    def target(name: str) -> Path:
+        candidate = (root / name).resolve()
+        if candidate == root_resolved or root_resolved not in candidate.parents:
+            raise PlatformError(
+                "archive and report paths must stay inside the runtime directory"
+            )
+        if candidate == export_resolved or export_resolved in candidate.parents:
+            raise PlatformError(
+                "archive and report paths must stay outside the export directory"
+            )
+        return root / name
+
+    archive = target(archive_name)
+    report_dir = target(report_name)
+    if archive.resolve() == report_dir.resolve():
+        raise PlatformError("archive and report paths must differ")
+    archive.parent.mkdir(parents=True, exist_ok=True)
     archive.unlink(missing_ok=True)
     if report_dir.is_symlink() or report_dir.is_file():
         report_dir.unlink()
@@ -41,7 +59,7 @@ def investigate(
             if not path.is_file() or path.is_symlink():
                 continue
             relative = path.relative_to(export)
-            if relative.parts and relative.parts[0].startswith("."):
+            if any(part.startswith(".") for part in relative.parts):
                 continue
             bundle.write(path, arcname=relative.as_posix())
     # Imported lazily so resetting and running the platform never imports the agent.

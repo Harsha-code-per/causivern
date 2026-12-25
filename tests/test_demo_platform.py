@@ -141,6 +141,9 @@ def test_every_fault_fails_check_and_healthy_run_passes(tmp_path: Path) -> None:
                 json.loads(files["config/config.json"])["credentials"]["key_expires"]
                 < FIXED.date().isoformat()
             )
+            assert "passed its expiry date" in files["changes/changes.json"].decode(
+                "utf-8"
+            )
         elif choice == "memory-limit":
             assert "exited 137" in logs
             assert "out of memory" in logs
@@ -285,6 +288,50 @@ def test_cli_investigate_packs_export_and_writes_report(
     assert package["classification"]["failure_class"] == "identity_connectivity"
 
 
+def test_missing_shipment_and_bad_weight_fail_and_write_evidence(
+    tmp_path: Path,
+) -> None:
+    missing = tmp_path / "missing-shipment"
+    reset(missing, clock=fixed_clock)
+    inbox = missing / "inbox" / "shipment_events.jsonl"
+    lines = [
+        line
+        for line in inbox.read_text(encoding="utf-8").splitlines()
+        if '"shipment_id":"SHP-1000"' not in line
+    ]
+    inbox.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    result = run_pipeline(missing, clock=fixed_clock)
+    assert result.status == "FAILED"
+    assert result.check_passed is False
+    assert result.alert_written is True
+    assert result.metrics["expected_shipments"] == 400
+    assert result.metrics["published_rows"] == 399
+    assert result.metrics["completeness_passed"] is False
+
+    bad_weight = tmp_path / "bad-weight"
+    reset(bad_weight, clock=fixed_clock)
+    bad_inbox = bad_weight / "inbox" / "shipment_events.jsonl"
+    first = json.loads(bad_inbox.read_text(encoding="utf-8").splitlines()[0])
+    first["weight_kg"] = "not-a-number"
+    remaining = bad_inbox.read_text(encoding="utf-8").splitlines()[1:]
+    bad_inbox.write_text(
+        "\n".join([json.dumps(first, separators=(",", ":"))] + remaining) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    bad = run_pipeline(bad_weight, clock=fixed_clock)
+    assert bad.status == "FAILED"
+    assert bad.failed_stage == "load_shipments"
+    assert bad.alert_written is True
+    assert (export_dir(bad_weight) / "alerts" / "parcel-daily-alert.json").is_file()
+    assert (
+        json.loads((export_dir(bad_weight) / "runs" / "history.json").read_text())[
+            "runs"
+        ][-1]["status"]
+        == "FAILED"
+    )
+
+
 def test_invalid_use_is_reported(tmp_path: Path) -> None:
     with pytest.raises(PlatformError, match="unknown change choice"):
         break_platform("not-a-choice", tmp_path / "bad", clock=fixed_clock)
@@ -293,3 +340,14 @@ def test_invalid_use_is_reported(tmp_path: Path) -> None:
     root = reset(tmp_path / "empty", clock=fixed_clock)
     with pytest.raises(PlatformError, match="nothing to investigate"):
         investigate(root)
+    break_platform("wrong-join", root, clock=fixed_clock)
+    run_pipeline(root, clock=fixed_clock)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    with pytest.raises(PlatformError, match="inside the runtime"):
+        investigate(root, archive_name="../outside/evil.zip")
+    with pytest.raises(PlatformError, match="outside the export"):
+        investigate(root, report_name="export")
+    with pytest.raises(PlatformError, match="must differ"):
+        investigate(root, archive_name="same", report_name="same")
+    assert not (outside / "evil.zip").exists()

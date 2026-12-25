@@ -36,7 +36,7 @@ Each command resets the platform, applies one choice, and runs the pipeline. The
 uv run python -m demo.platform investigate
 ```
 
-Packs the current `export/` folder into `data/demo-platform/incident.zip` and starts the existing `python -m causivern_agent` CLI on that archive. It writes `package.json`, `trace.json` and `package.md` to `data/demo-platform/report/`. Without free model keys the CLI uses its offline deterministic playbooks; set `CAUSIVERN_FREE_MODELS=1` with free provider keys to use models.
+Packs the current `export/` folder into `data/demo-platform/incident.zip` and starts the existing `python -m causivern_agent` CLI on that archive. It writes `package.json`, `trace.json` and `package.md` to `data/demo-platform/report/`. Without free model keys the CLI uses its offline deterministic playbooks; set `CAUSIVERN_FREE_MODELS=1` with free provider keys to use models. The existing investigator CLI targets Linux; on Windows use WSL or Linux for `investigate`.
 
 ## Test
 

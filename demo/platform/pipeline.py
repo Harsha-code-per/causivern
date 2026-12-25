@@ -10,9 +10,10 @@ operator but never written to the export.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sqlite3
-import tracemalloc
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -167,7 +168,12 @@ def _parse_iso(value: str) -> datetime:
 
 def _write_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8", newline="\n")
+    temporary = path.with_name(f".{path.name}.tmp")
+    try:
+        temporary.write_text(text, encoding="utf-8", newline="\n")
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def _write_json(path: Path, value: Any) -> None:
@@ -245,6 +251,7 @@ def _healthy_config(now: datetime) -> dict[str, Any]:
             "key_expires": (now.date() + timedelta(days=30)).isoformat(),
         },
         "freshness_target_minutes": _FRESHNESS_TARGET_MINUTES,
+        "expected_shipments": _SHIPMENTS,
     }
 
 
@@ -349,6 +356,12 @@ def break_platform(
         ).isoformat()
         config["deployed_at"] = _iso(now)
         _write_json(config_path, config)
+        _append_change(
+            changes_path,
+            now,
+            "parcel-publish",
+            "warehouse-writer credential passed its expiry date",
+        )
     elif choice == "memory-limit":
         config = _read_json(config_path)
         config["resources"]["memory_limit_mb"] = 0.1
@@ -380,47 +393,49 @@ def _log(export: Path, component: str, now: datetime, message: str) -> None:
         handle.write(f"{_iso(now)} {level:<5} {message}\n")
 
 
+def _row_bytes(row: dict[str, Any]) -> int:
+    """Bytes retained by one loaded row, without touching global profiling."""
+    return sys.getsizeof(row) + sum(sys.getsizeof(value) for value in row.values())
+
+
 def _load_events(
     path: Path, limit_mb: float, required: tuple[str, ...]
 ) -> list[dict[str, Any]]:
     limit_bytes = limit_mb * 1024 * 1024
     rows: list[dict[str, Any]] = []
-    tracemalloc.start()
-    try:
-        if not path.exists():
-            return rows
-        with path.open("r", encoding="utf-8") as handle:
-            for line in handle:
-                if not line.strip():
-                    continue
-                try:
-                    item = json.loads(line)
-                except ValueError:
-                    raise ValueError("malformed shipment event record") from None
-                if not isinstance(item, dict):
-                    raise TypeError("shipment event record is not an object")
-                for field in required:
-                    if field not in item:
-                        raise KeyError(field)
-                rows.append({field: item[field] for field in required})
-                current, _ = tracemalloc.get_traced_memory()
-                if current > limit_bytes:
-                    raise MemoryLimitExceeded(
-                        f"out of memory; load working set exceeded {limit_mb:g} MB"
-                    )
+    retained = 0
+    if not path.exists():
         return rows
-    finally:
-        tracemalloc.stop()
+    with path.open("r", encoding="utf-8") as handle:
+        for line in handle:
+            if not line.strip():
+                continue
+            try:
+                item = json.loads(line)
+            except ValueError:
+                raise ValueError("malformed shipment event record") from None
+            if not isinstance(item, dict):
+                raise TypeError("shipment event record is not an object")
+            for field in required:
+                if field not in item:
+                    raise KeyError(field)
+            row = {field: item[field] for field in required}
+            rows.append(row)
+            retained += _row_bytes(row)
+            if retained > limit_bytes:
+                raise MemoryLimitExceeded(
+                    f"out of memory; load working set exceeded {limit_mb:g} MB"
+                )
+    return rows
 
 
 def _table_metrics(
-    db: sqlite3.Connection, now: datetime, target_minutes: int
+    db: sqlite3.Connection,
+    now: datetime,
+    target_minutes: int,
+    expected_shipments: int,
 ) -> dict[str, Any]:
-    expected = int(
-        db.execute(
-            "SELECT COUNT(DISTINCT shipment_id) FROM shipment_events"
-        ).fetchone()[0]
-    )
+    expected = expected_shipments
     rows, unique, latest = db.execute(
         "SELECT COUNT(*), COUNT(DISTINCT shipment_id), MAX(event_time) FROM published_daily"
     ).fetchone()
@@ -510,11 +525,8 @@ def run_pipeline(root: Path = DEFAULT_ROOT, *, clock: Clock = _utc_now) -> Pipel
         inbox = root / "inbox" / "shipment_events.jsonl"
         received = 0
         if inbox.exists():
-            received = sum(
-                1
-                for line in inbox.read_text(encoding="utf-8").splitlines()
-                if line.strip()
-            )
+            with inbox.open("r", encoding="utf-8") as handle:
+                received = sum(1 for line in handle if line.strip())
         _log(export, "shipments-loader", now, f"received {received} shipment event(s)")
         rows: list[dict[str, Any]] | None = None
         try:
@@ -548,95 +560,117 @@ def run_pipeline(root: Path = DEFAULT_ROOT, *, clock: Clock = _utc_now) -> Pipel
                 f"load_shipments failed: {type(exc).__name__}: {exc}",
             )
         if rows is not None:
-            db.executemany(
-                """INSERT INTO shipment_events
-                   (event_id, shipment_id, event_type, origin, destination, weight_kg, event_time)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                [
+            try:
+                records = [
                     (
-                        row["event_id"],
-                        row["shipment_id"],
-                        row["event_type"],
-                        row["origin"],
-                        row["destination"],
+                        str(row["event_id"]),
+                        str(row["shipment_id"]),
+                        str(row["event_type"]),
+                        str(row["origin"]),
+                        str(row["destination"]),
                         float(row["weight_kg"]),
-                        row["event_time"],
+                        str(row["event_time"]),
                     )
                     for row in rows
-                ],
-            )
-            db.commit()
-            _log(
-                export,
-                "shipments-loader",
-                now,
-                f"loaded {len(rows)} rows into shipment_events",
-            )
-            try:
-                sql = (export / "code" / "parcel-daily.sql").read_text(encoding="utf-8")
-                db.executescript("DROP TABLE IF EXISTS daily_shipments;\n" + sql)
-                transformed = int(
-                    db.execute("SELECT COUNT(*) FROM daily_shipments").fetchone()[0]
+                ]
+                db.executemany(
+                    """INSERT INTO shipment_events
+                       (event_id, shipment_id, event_type, origin, destination,
+                        weight_kg, event_time)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    records,
                 )
+                db.commit()
+            except (KeyError, TypeError, ValueError, sqlite3.Error) as exc:
+                failed_stage = "load_shipments"
+                db.rollback()
                 _log(
                     export,
-                    "parcel-daily",
+                    "shipments-loader",
                     now,
-                    f"transformed daily_shipments: {transformed} rows",
-                )
-            except (OSError, sqlite3.Error) as exc:
-                failed_stage = "transform_shipments"
-                _log(
-                    export,
-                    "parcel-daily",
-                    now,
-                    f"transform_shipments failed: {exc}",
+                    f"load_shipments failed: {type(exc).__name__}: {exc}",
                 )
             else:
+                _log(
+                    export,
+                    "shipments-loader",
+                    now,
+                    f"loaded {len(rows)} rows into shipment_events",
+                )
                 try:
-                    expires = date.fromisoformat(
-                        str(config["credentials"]["key_expires"])
+                    sql = (export / "code" / "parcel-daily.sql").read_text(
+                        encoding="utf-8"
                     )
-                    if expires < now.date():
-                        raise _CredentialExpired(
-                            "401 Unauthorized: token expired (invalid_grant)"
+                    db.executescript("DROP TABLE IF EXISTS daily_shipments;\n" + sql)
+                    transformed = int(
+                        db.execute("SELECT COUNT(*) FROM daily_shipments").fetchone()[0]
+                    )
+                    _log(
+                        export,
+                        "parcel-daily",
+                        now,
+                        f"transformed daily_shipments: {transformed} rows",
+                    )
+                except (OSError, sqlite3.Error) as exc:
+                    failed_stage = "transform_shipments"
+                    _log(
+                        export,
+                        "parcel-daily",
+                        now,
+                        f"transform_shipments failed: {exc}",
+                    )
+                else:
+                    try:
+                        expires = date.fromisoformat(
+                            str(config["credentials"]["key_expires"])
                         )
-                    db.execute("DELETE FROM published_daily")
-                    db.execute(
-                        """INSERT INTO published_daily
-                           (event_time, shipment_date, shipment_id, origin, destination,
-                            weight_kg, event_type)
-                           SELECT event_time, shipment_date, shipment_id, origin,
-                                  destination, weight_kg, event_type
-                           FROM daily_shipments"""
-                    )
-                    db.commit()
-                    published = int(
-                        db.execute("SELECT COUNT(*) FROM published_daily").fetchone()[0]
-                    )
-                    _log(
-                        export,
-                        "parcel-publish",
-                        now,
-                        f"published {published} rows to published_daily",
-                    )
-                except _CredentialExpired as exc:
-                    failed_stage = "publish_daily"
-                    _log(
-                        export,
-                        "parcel-publish",
-                        now,
-                        f"publish_daily failed: {exc}",
-                    )
-                except sqlite3.Error as exc:
-                    failed_stage = "publish_daily"
-                    _log(
-                        export,
-                        "parcel-publish",
-                        now,
-                        f"publish_daily failed: database error: {exc}",
-                    )
-        _metrics = _table_metrics(db, now, int(config["freshness_target_minutes"]))
+                        if expires < now.date():
+                            raise _CredentialExpired(
+                                "401 Unauthorized: token expired (invalid_grant)"
+                            )
+                        db.execute("DELETE FROM published_daily")
+                        db.execute(
+                            """INSERT INTO published_daily
+                               (event_time, shipment_date, shipment_id, origin,
+                                destination, weight_kg, event_type)
+                               SELECT event_time, shipment_date, shipment_id, origin,
+                                      destination, weight_kg, event_type
+                               FROM daily_shipments"""
+                        )
+                        db.commit()
+                        published = int(
+                            db.execute(
+                                "SELECT COUNT(*) FROM published_daily"
+                            ).fetchone()[0]
+                        )
+                        _log(
+                            export,
+                            "parcel-publish",
+                            now,
+                            f"published {published} rows to published_daily",
+                        )
+                    except _CredentialExpired as exc:
+                        failed_stage = "publish_daily"
+                        _log(
+                            export,
+                            "parcel-publish",
+                            now,
+                            f"publish_daily failed: {exc}",
+                        )
+                    except sqlite3.Error as exc:
+                        failed_stage = "publish_daily"
+                        _log(
+                            export,
+                            "parcel-publish",
+                            now,
+                            f"publish_daily failed: database error: {exc}",
+                        )
+        _metrics = _table_metrics(
+            db,
+            now,
+            int(config["freshness_target_minutes"]),
+            int(config["expected_shipments"]),
+        )
         metrics = _metrics
     finally:
         db.close()
