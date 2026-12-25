@@ -50,8 +50,15 @@ REQUIRED_DOCS = (
     "docs/demo-rehearsal.md",
     "docs/deployment.md",
 )
-# Any spelling of the label location is forbidden in product code, not just the filename.
-FORBIDDEN_TOKENS = ("held_out.json", "dataset/labels", "dataset\\labels")
+# Any spelling of the label locations, including evaluator-only fix labels, is
+# forbidden in product code, not just the filename.
+FORBIDDEN_TOKENS = (
+    "held_out.json",
+    "dataset/labels",
+    "dataset\\labels",
+    "unseen-expected-fixes",
+    "unseen_expected_fixes",
+)
 # Generated build, dependency and cache directories are not authored product code.
 GENERATED_ROOTS = {
     Path("apps/web/.next"),
