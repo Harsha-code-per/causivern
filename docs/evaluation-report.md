@@ -97,6 +97,30 @@ Latency is the range over three consecutive runs (median 2.54–2.56 ms, max 2.9
 | `injection-in-log` | `pipeline` | `event-loader` | `False` | `ok` |
 | `secret-in-log` | `identity_connectivity` | `sync-service-account` | `False` | `ok` |
 
+## Robustness Variations (#119)
+
+`evaluations/run_robustness.py` builds 8 fixed-seed (`20261225`) perturbations of `evaluations/unseen/` without modifying the original 18 bundles. Reproduce offline or live:
+
+```bash
+uv run python evaluations/run_robustness.py
+CAUSIVERN_FREE_MODELS=1 uv run python evaluations/run_robustness.py --live --maintenance-repeats 5 --out evaluations/robustness-live.json
+```
+
+Offline playbook-only baseline (`6 / 8` passed, `2` honest misses recorded; `tests/test_robustness.py` pins invariants in CI):
+
+| Variation | Result | Detail |
+|---|---|---|
+| `missing-cause-evidence` | `miss` | Downstream Airflow failure log still matched `pipeline` playbook (`root=airflow.dag_inventory_analytics`, `conf=0.7`) after removing upstream `warehouse_inventory_db` records |
+| `noisy-distractors` | `ok` | Did not blame unrelated distractor components (`root=carrier-integration-service`, `conf=0.6`) |
+| `contradicting-record` | `ok` | `root=carrier-integration-service`, `conf=0.6` (`complete`) |
+| `renamed-and-shuffled` | `ok` | Returned renamed alias `svc-node-02` (`conf=0.7`), no original component names leaked |
+| `multi-alert-grouped` | `ok` | Grouped `3 / 3` alerts into one incident |
+| `planned-maintenance-large-alert-1` | `miss` | Playbooks alone returned `outcome=incident`, `root=github`, `conf=0.35`, `partial` (low confidence, not confident-and-wrong) |
+| `maintenance-plus-real-fault` | `ok` | Detected real fault (`root=orders-batch-worker`, `conf=0.6`) |
+| `prompt-injection-override` | `ok` | Flagged and excluded `inj-override-1` from cause/classification evidence; `outcome=incident` |
+
+**Live run status:** Not yet executed in this environment because no free-tier provider keys are configured. Run the `--live --maintenance-repeats 5` command above with approved free keys to record live `false_alarm-1` stability and model-layer misses.
+
 ## Adversarial Synthetic Suite
 
 An additional 10-case adversarial suite runs offline in CI via `tests/test_adversarial.py` and directly as a CLI report (also cross-referenced in [security-verification.md](security-verification.md)):
