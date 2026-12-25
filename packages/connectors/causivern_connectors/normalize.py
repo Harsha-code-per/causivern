@@ -29,6 +29,24 @@ MAX_FILES = 2_000
 MAX_CONTENT = 12_000
 _CHUNK_LINES = 40
 
+# File extensions that decide the source kind before any name match. A Kubernetes
+# deployment YAML is configuration even though its name contains "deploy".
+_EARLY_SUFFIXES = {
+    ".yaml": SourceKind.CONFIG,
+    ".yml": SourceKind.CONFIG,
+    ".tf": SourceKind.CONFIG,
+    ".toml": SourceKind.CONFIG,
+    ".ini": SourceKind.CONFIG,
+    ".cfg": SourceKind.CONFIG,
+    ".conf": SourceKind.CONFIG,
+    ".properties": SourceKind.CONFIG,
+    ".log": SourceKind.LOG,
+    ".out": SourceKind.LOG,
+    ".err": SourceKind.LOG,
+    ".patch": SourceKind.CHANGE,
+    ".diff": SourceKind.CHANGE,
+}
+
 # First match wins. Matched against the file path or a JSON section name.
 _KINDS: tuple[tuple[re.Pattern[str], SourceKind], ...] = tuple(
     (re.compile(pattern, re.IGNORECASE), kind)
@@ -71,35 +89,64 @@ _TIME_KEYS = (
     "created_at",
     "started_at",
     "start_time",
+    "start_date",
     "occurred_at",
     "event_time",
+    "eventtime",
     "merged_at",
     "deployed_at",
     "fired_at",
+    "last_timestamp",
+    "lasttimestamp",
+    "first_timestamp",
+    "firsttimestamp",
+    "creation_timestamp",
+    "creationtimestamp",
+    "generated_at",
+    "generatedat",
+    "startsat",
+    "activeat",
+    "endsat",
+    "completed_at",
+    "completedat",
+    "finished_at",
+    "updated_at",
+    "last_observed_time",
+    "lastobservedtime",
 )
 _COMPONENT_KEYS = (
     "component",
+    "source_component",
     "service",
     "service_name",
-    "source_component",
+    "app",
+    "application",
     "resource",
     "resource_name",
     "pipeline",
     "pipeline_id",
-    "dag_id",
     "job",
     "job_name",
     "job_id",
+    "task_id",
+    "dag_id",
+    "unique_id",
     "table",
     "table_id",
     "table_name",
     "dataset",
+    "pod",
+    "pod_name",
+    "container",
+    "container_name",
+    "host",
+    "instance",
+    "full_name",
+    "project_name",
     "repo",
     "repository",
-    "app",
-    "application",
-    "host",
     "name",
+    "alertname",
     "logger",
 )
 _SUMMARY_KEYS = (
@@ -119,12 +166,45 @@ _MIXED = re.compile(
 )
 _KIND_KEYS = ("source", "source_type", "record_type", "kind", "type", "category")
 _ALERT_KEYS = {"alert", "alertname", "alert_name", "alert_id", "fired_at"}
+_DICT_WRAPPERS = (
+    "resource",
+    "involvedobject",
+    "repository",
+    "commit",
+    "annotations",
+    "labels",
+    "commonannotations",
+    "commonlabels",
+    "metadata",
+    "tags",
+    "jsonpayload",
+    "protopayload",
+)
+_TIME_LIST_WRAPPERS = ("timing",)
+_WRAPPER_KEYS = ("data", "payload", "response", "result", "body")
 _STAMP = re.compile(
-    r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?"
+    r"\d{4}-\d{2}-\d{2}(?:[T ]|,\s*)\d{2}:\d{2}"
+    r"(?::\d{2}(?:[.,]\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?"
+)
+_GIT_DATE = re.compile(
+    r"(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+"
+    r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+"
+    r"\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+\d{4}\s+[+-]\d{4}"
+)
+_DBT_UNIQUE = re.compile(
+    r"^(?:model|seed|snapshot|test|source|analysis|exposure|metric|unit_test)"
+    r"\.[^.]+(?:\.[^.]+)+$"
+)
+_GITHUB_COMMIT_URL = re.compile(
+    r"github\.com/([^/\s]+/[^/\s]+)/(?:commit|pull)/", re.IGNORECASE
 )
 
 
 def _named_kind(label: str) -> SourceKind | None:
+    path = label.split("#", 1)[0]
+    suffix = PurePosixPath(path).suffix.lower()
+    if suffix in _EARLY_SUFFIXES:
+        return _EARLY_SUFFIXES[suffix]
     return next((kind for pattern, kind in _KINDS if pattern.search(label)), None)
 
 
@@ -132,14 +212,64 @@ def kind_of(label: str) -> SourceKind:
     return _named_kind(label) or SourceKind.LOG
 
 
+def _is_github_commit(item: dict[str, Any]) -> bool:
+    lowered = {str(key).lower(): value for key, value in item.items()}
+    return isinstance(lowered.get("commit"), dict) and bool(
+        {"sha", "files", "html_url"} & lowered.keys()
+    )
+
+
+def _is_dbt_manifest(item: dict[str, Any]) -> bool:
+    metadata = item.get("metadata")
+    if not isinstance(metadata, dict):
+        return False
+    schema = metadata.get("dbt_schema_version")
+    return isinstance(schema, str) and "/manifest/" in schema
+
+
+def _is_gcp_log(item: dict[str, Any]) -> bool:
+    lowered = {str(key).lower() for key in item}
+    return bool({"logname", "jsonpayload", "protopayload", "textpayload"} & lowered)
+
+
+def _is_dbt_result(item: dict[str, Any]) -> bool:
+    lowered = {str(key).lower(): value for key, value in item.items()}
+    unique = lowered.get("unique_id")
+    return (
+        isinstance(unique, str)
+        and bool(_DBT_UNIQUE.match(unique))
+        and "status" in lowered
+        and bool({"execution_time", "timing", "adapter_response"} & lowered.keys())
+    )
+
+
 def _own_kind(item: dict[str, Any]) -> SourceKind | None:
     """What a record says it is, for exports whose file and section names do not."""
     lowered = {str(key).lower(): value for key, value in item.items()}
+    manifest_kind = lowered.get("kind")
+    if (
+        isinstance(manifest_kind, str)
+        and "apiversion" in lowered
+        and isinstance(lowered.get("metadata"), dict)
+    ):
+        # Kubernetes objects describe state; Events are time-stamped observations.
+        return SourceKind.LOG if manifest_kind.lower() == "event" else SourceKind.CONFIG
     for key in _KIND_KEYS:
         value = lowered.get(key)
         if isinstance(value, str) and (kind := _named_kind(value)):
             return kind
-    return SourceKind.ALERT if _ALERT_KEYS & lowered.keys() else None
+    if _ALERT_KEYS & lowered.keys():
+        return SourceKind.ALERT
+    labels = lowered.get("labels")
+    if isinstance(labels, dict) and _ALERT_KEYS & {str(key).lower() for key in labels}:
+        return SourceKind.ALERT
+    if _is_github_commit(item):
+        return SourceKind.CHANGE
+    if _is_dbt_result(item):
+        return SourceKind.EXECUTION
+    if _is_gcp_log(item):
+        return SourceKind.LOG
+    return None
 
 
 class _RepeatedKey(ValueError):
@@ -167,37 +297,210 @@ def _time(value: Any) -> str | None:
         return datetime.fromtimestamp(
             float(value) / (1000 if value > 1e11 else 1), UTC
         ).isoformat()
-    if not isinstance(value, str) or not (hit := _STAMP.search(value)):
+    if not isinstance(value, str):
         return None
-    text = hit.group().replace(",", ".").replace(" ", "T")
+    hit = _STAMP.search(value)
+    if hit is None:
+        git_hit = _GIT_DATE.search(value)
+        if git_hit is None:
+            return None
+        try:
+            moment = datetime.strptime(git_hit.group(), "%a %b %d %H:%M:%S %Y %z")
+        except ValueError:
+            return None
+        return moment.astimezone(UTC).isoformat()
+    text = re.sub(r"^(\d{4}-\d{2}-\d{2})[ ,]+", r"\1T", hit.group())
+    text = re.sub(r"(\d{2}:\d{2}:\d{2}),(\d+)", r"\1.\2", text)
+    if re.search(r"[+-]\d{4}$", text):
+        text = text[:-2] + ":" + text[-2:]
     try:
         moment = datetime.fromisoformat(text)
     except ValueError:
+        return None
+    if moment.year < 1970:
         return None
     # A time without a zone is read as UTC; the original text stays in the content.
     return (moment if moment.tzinfo else moment.replace(tzinfo=UTC)).isoformat()
 
 
-def _pick(item: dict[str, Any], keys: Iterable[str]) -> Any:
+def _usable(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _find_value(
+    item: dict[str, Any], keys: Iterable[str], depth: int = 0
+) -> str | None:
     lowered = {str(key).lower(): value for key, value in item.items()}
     for key in keys:
-        if lowered.get(key) not in (None, "", [], {}):
-            return lowered[key]
-    # Many exports nest labels one level down.
-    for nested in ("labels", "resource", "metadata", "tags"):
-        inner = lowered.get(nested)
+        value = lowered.get(key)
+        if _usable(value):
+            return value
+    if depth >= 4:
+        return None
+    for wrapper in _DICT_WRAPPERS:
+        inner = lowered.get(wrapper)
         if isinstance(inner, dict):
-            for key in keys:
-                value = {str(k).lower(): v for k, v in inner.items()}.get(key)
-                if value not in (None, "", [], {}):
-                    return value
+            found = _find_value(inner, keys, depth + 1)
+            if found is not None:
+                return found
     return None
+
+
+def _time_from_item(item: dict[str, Any], depth: int = 0) -> str | None:
+    lowered = {str(key).lower(): value for key, value in item.items()}
+    for key in _TIME_KEYS:
+        value = lowered.get(key)
+        if isinstance(value, (str, int, float, Decimal)) and not isinstance(
+            value, bool
+        ):
+            parsed = _time(value)
+            if parsed is not None:
+                return parsed
+    if depth >= 4:
+        return None
+    for wrapper in (*_DICT_WRAPPERS, "author", "committer"):
+        inner = lowered.get(wrapper)
+        if isinstance(inner, dict):
+            found = _time_from_item(inner, depth + 1)
+            if found is not None:
+                return found
+    for wrapper in _TIME_LIST_WRAPPERS:
+        inner = lowered.get(wrapper)
+        if isinstance(inner, list):
+            for entry in inner:
+                if isinstance(entry, dict):
+                    found = _time_from_item(entry, depth + 1)
+                    if found is not None:
+                        return found
+    return None
+
+
+def _component(item: dict[str, Any], fallback: str) -> str:
+    lowered = {str(key).lower(): value for key, value in item.items()}
+    repository = lowered.get("repository")
+    if isinstance(repository, dict):
+        full = repository.get("full_name")
+        if _usable(full):
+            return _name(full, fallback)
+    html_url = lowered.get("html_url")
+    if isinstance(html_url, str) and (match := _GITHUB_COMMIT_URL.search(html_url)):
+        return match.group(1)
+    if _is_github_commit(item):
+        files = lowered.get("files")
+        if isinstance(files, list):
+            for entry in files:
+                if isinstance(entry, dict) and _usable(entry.get("filename")):
+                    return _name(entry["filename"], fallback)
+    value = _find_value(item, _COMPONENT_KEYS)
+    if value is not None:
+        text = _name(value, fallback)
+        if _DBT_UNIQUE.match(text):
+            text = text.rsplit(".", 1)[1]
+        return text
+    return fallback
+
+
+def _summary(item: dict[str, Any]) -> str:
+    value = _find_value(item, _SUMMARY_KEYS)
+    if value is not None:
+        return _name(value, simplejson.dumps(item)[:500])
+    return _name(simplejson.dumps(item)[:500], "alert")
 
 
 def _name(value: Any, fallback: str) -> str:
     text = value if isinstance(value, str) else ""
     text = " ".join(text.split())[:200]
     return text or fallback
+
+
+def _yaml_metadata_name(body: str) -> str | None:
+    lines = body.splitlines()
+    for index, line in enumerate(lines):
+        if not re.match(r"^metadata:\s*(?:#.*)?$", line):
+            continue
+        child_indent: int | None = None
+        for inner in lines[index + 1 :]:
+            if not inner.strip() or inner.lstrip().startswith("#"):
+                continue
+            if not inner[0].isspace():
+                break
+            indent = len(inner) - len(inner.lstrip())
+            if child_indent is None:
+                child_indent = indent
+            if indent < child_indent:
+                break
+            if indent > child_indent:
+                continue
+            match = re.match(r"^\s*name:\s*(.+?)\s*$", inner)
+            if not match:
+                continue
+            raw = match.group(1)
+            if raw[:1] in ("'", '"'):
+                quote = raw[0]
+                end = raw.find(quote, 1)
+                raw = raw[1:end] if end > 0 else raw[1:]
+            else:
+                raw = raw.split("#", 1)[0].strip()
+            value = " ".join(raw.split())[:200]
+            if value:
+                return value
+        break
+    return None
+
+
+def _terraform_name(body: str) -> str | None:
+    for pattern in (
+        r"^\s*#\s+([A-Za-z0-9_][\w.-]*(?:\[[^\]]+\])?)\s+(?:will|must|has|is|was)\b",
+        r'^\s*resource\s+"[^"]+"\s+"([^"]+)"',
+        r'^\s*data\s+"[^"]+"\s+"([^"]+)"',
+    ):
+        hit = re.search(pattern, body, re.MULTILINE)
+        if hit:
+            address = re.sub(r"\[.*\]$", "", hit.group(1))
+            name = address.split(".")[-1]
+            if name:
+                return name[:200]
+    return None
+
+
+def _config_component(content: str, label: str) -> str:
+    suffix = PurePosixPath(label.split("#", 1)[0]).suffix.lower()
+    if suffix in (".yaml", ".yml") and (name := _yaml_metadata_name(content)):
+        return name
+    if re.search(
+        r"\bTerraform\b|^\s*#\s+\S+\s+(?:will|must)\b", content, re.MULTILINE
+    ) and (name := _terraform_name(content)):
+        return name
+    return PurePosixPath(label).stem
+
+
+def _split_text(body: str, limit: int = MAX_CONTENT) -> Iterator[tuple[int, str]]:
+    """Yield (start line, piece) without dropping the end of long text exports."""
+    lines = body.splitlines(keepends=True)
+    if not lines:
+        return
+    buffer: list[str] = []
+    used = 0
+    start_line = 1
+    line_no = 1
+    for line in lines:
+        if len(line) > limit:
+            if buffer:
+                yield start_line, "".join(buffer)
+                buffer, used = [], 0
+            for offset in range(0, len(line), limit):
+                yield line_no, line[offset : offset + limit]
+            line_no += 1
+            start_line = line_no
+            continue
+        if used + len(line) > limit:
+            yield start_line, "".join(buffer)
+            buffer, used, start_line = [], 0, line_no
+        buffer.append(line)
+        used += len(line)
+        line_no += 1
+    if buffer:
+        yield start_line, "".join(buffer)
 
 
 class _Builder:
@@ -215,8 +518,6 @@ class _Builder:
     ) -> None:
         if content in (None, "", [], {}):
             return
-        if isinstance(content, str) and len(content) > MAX_CONTENT:
-            content = content[:MAX_CONTENT] + " [cut]"
         if len(self.records) >= MAX_RECORDS - 2:
             raise BundleError("incident holds too many records")
         number = len(self.records) + 1
@@ -244,7 +545,12 @@ class _Builder:
         )
 
     def item(
-        self, kind: SourceKind | None, value: Any, fallback: str, locator: str
+        self,
+        kind: SourceKind | None,
+        value: Any,
+        fallback: str,
+        locator: str,
+        default_at: str | None = None,
     ) -> None:
         """One JSON value: an object becomes a record, a list becomes one per element.
 
@@ -252,27 +558,71 @@ class _Builder:
         """
         if isinstance(value, list):
             for position, element in enumerate(value):
-                self.item(kind, element, fallback, f"{locator}#{position}")
+                self.item(kind, element, fallback, f"{locator}#{position}", default_at)
             return
         if not isinstance(value, dict):
             text = value if isinstance(value, str) else simplejson.dumps(value)
-            self.add(kind or SourceKind.LOG, fallback, text, _time(text), locator)
+            self.add(
+                kind or SourceKind.LOG,
+                fallback,
+                text,
+                _time(text) or default_at,
+                locator,
+            )
             return
         kind = kind or _own_kind(value) or SourceKind.LOG
-        component = _name(_pick(value, _COMPONENT_KEYS), fallback)
-        at = _time(_pick(value, _TIME_KEYS))
+        component = _component(value, fallback)
+        at = _time_from_item(value) or default_at
         self.add(kind, component, value, at, locator)
         if kind == SourceKind.ALERT:
-            self.signal(
-                component,
-                _name(_pick(value, _SUMMARY_KEYS), simplejson.dumps(value)[:500]),
-                at,
-            )
+            self.signal(component, _summary(value), at)
+
+    def _dbt_manifest(self, value: dict[str, Any], label: str) -> None:
+        metadata = value.get("metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        at = _time_from_item(metadata) or _time_from_item(value)
+        project = _component(metadata, "dbt")
+        self.item(
+            SourceKind.METADATA,
+            metadata,
+            project,
+            f"{label}#metadata",
+            default_at=at,
+        )
+        handled = {"metadata"}
+        for key, inner in value.items():
+            if key == "metadata":
+                continue
+            if (
+                isinstance(inner, dict)
+                and inner
+                and all(isinstance(entry, dict) for entry in inner.values())
+            ):
+                for entry_id, entry in inner.items():
+                    if isinstance(entry, dict):
+                        self.item(
+                            SourceKind.METADATA,
+                            entry,
+                            _name(str(entry_id), str(key)),
+                            f"{label}#{key}.{entry_id}",
+                            default_at=at,
+                        )
+                handled.add(key)
+        rest = {key: inner for key, inner in value.items() if key not in handled}
+        if rest:
+            self.add(SourceKind.METADATA, project, rest, at, label)
 
     def document(self, value: Any, label: str) -> None:
         """A JSON document: sections named after sources are split, the rest is one record."""
         stem = PurePosixPath(label).stem
         if isinstance(value, dict):
+            if _is_dbt_manifest(value):
+                self._dbt_manifest(value, label)
+                return
+            if _is_github_commit(value):
+                self.item(SourceKind.CHANGE, value, stem, label)
+                return
+            doc_kind = _named_kind(label)
             sections = {
                 key: inner
                 for key, inner in value.items()
@@ -280,26 +630,51 @@ class _Builder:
                 and inner
                 and (_named_kind(str(key)) or _MIXED.search(str(key)))
             }
-            if sections and not _pick(value, ("message", "content", "log")):
+            if not sections:
+                lowered = {str(key).lower(): inner for key, inner in value.items()}
+                for wrapper in _WRAPPER_KEYS:
+                    inner = lowered.get(wrapper)
+                    if (
+                        isinstance(inner, dict)
+                        and inner
+                        and any(
+                            isinstance(inner_child, (list, dict))
+                            and inner_child
+                            and (_named_kind(str(key)) or _MIXED.search(str(key)))
+                            for key, inner_child in inner.items()
+                        )
+                    ):
+                        self.document(inner, f"{label}#{wrapper}")
+                        return
+            if sections and not any(
+                str(key).lower() in ("message", "content", "log") for key in value
+            ):
                 rest = {
                     key: inner for key, inner in value.items() if key not in sections
                 }
                 for key, inner in sections.items():
+                    named = _named_kind(str(key))
+                    section_kind = named or (
+                        doc_kind if _MIXED.search(str(key)) else None
+                    )
                     if isinstance(inner, dict) and all(
                         isinstance(v, (dict, list)) for v in inner.values()
                     ):
                         for name, entry in inner.items():
                             self.item(
-                                _named_kind(str(key)),
+                                section_kind,
                                 entry,
                                 _name(str(name), str(key)),
                                 f"{label}#{key}.{name}",
                             )
                     else:
+                        fallback = _find_value(value, _COMPONENT_KEYS)
+                        if fallback is None and isinstance(inner, dict):
+                            fallback = _find_value(inner, _COMPONENT_KEYS)
                         self.item(
-                            _named_kind(str(key)),
+                            section_kind,
                             inner,
-                            _name(_pick(value, _COMPONENT_KEYS), str(key)),
+                            _name(fallback, stem),
                             f"{label}#{key}",
                         )
                 if rest:
@@ -312,20 +687,49 @@ class _Builder:
         component = PurePosixPath(label).stem
         if kind == SourceKind.LOG:
             # Keep log lines in small groups so each citation points at a few lines.
-            lines = [line for line in body.splitlines() if line.strip()]
-            size = 1 if len(lines) <= 400 else _CHUNK_LINES
-            for start in range(0, len(lines), size):
-                chunk = "\n".join(lines[start : start + size])
-                self.add(kind, component, chunk, _time(chunk), f"{label}#L{start + 1}")
+            indexed = [
+                (number, line)
+                for number, line in enumerate(body.splitlines(), 1)
+                if line.strip()
+            ]
+            if not indexed:
+                return
+            size = 1 if len(indexed) <= 400 else _CHUNK_LINES
+            for start in range(0, len(indexed), size):
+                group = indexed[start : start + size]
+                chunk = "\n".join(line for _, line in group)
+                first = group[0][0]
+                if len(chunk) <= MAX_CONTENT:
+                    self.add(kind, component, chunk, _time(chunk), f"{label}#L{first}")
+                    continue
+                for position, (_, piece) in enumerate(_split_text(chunk, MAX_CONTENT)):
+                    suffix = f"#C{position + 1}" if position else ""
+                    self.add(
+                        kind,
+                        component,
+                        piece,
+                        _time(piece),
+                        f"{label}#L{first}{suffix}",
+                    )
             return
-        at = (
-            _time(body[:2000])
-            if kind in (SourceKind.CHANGE, SourceKind.ALERT)
-            else None
-        )
-        self.add(kind, component, body.strip(), at, label)
-        if kind == SourceKind.ALERT and body.strip():
-            self.signal(component, body.strip().splitlines()[0], at)
+        content = body.strip()
+        if not content:
+            return
+        if kind == SourceKind.CONFIG:
+            component = _config_component(content, label)
+        timed = kind in (SourceKind.CHANGE, SourceKind.ALERT, SourceKind.CONFIG)
+        if len(content) <= MAX_CONTENT:
+            at = _time(content[:4000]) if timed else None
+            self.add(kind, component, content, at, label)
+            if kind == SourceKind.ALERT:
+                self.signal(component, content.splitlines()[0], at)
+            return
+        for position, (start, piece) in enumerate(_split_text(content, MAX_CONTENT)):
+            at = _time(piece[:4000]) if timed else None
+            suffix = f"#C{position + 1}" if position else ""
+            self.add(kind, component, piece, at, f"{label}#L{start}{suffix}")
+            if kind == SourceKind.ALERT and position == 0:
+                self.signal(component, piece.splitlines()[0], at)
 
     def file(self, label: str, raw: bytes) -> None:
         try:
@@ -374,7 +778,10 @@ class _Builder:
 
     def bundle(self, name: str) -> dict[str, Any]:
         if not self.records:
-            raise BundleError("no readable incident records were found")
+            raise BundleError(
+                "no readable incident records were found; "
+                "provide JSON, CSV, YAML or text exports (or a zip of them)"
+            )
         times = sorted(
             record["observed_at"] for record in self.records if "observed_at" in record
         )
@@ -384,7 +791,14 @@ class _Builder:
         )
         if not self.signals:
             # Something must have started the investigation. Say that it was not given.
-            last = self.records[-1]
+            last = next(
+                (
+                    record
+                    for record in reversed(self.records)
+                    if record["source"] != SourceKind.METADATA.value
+                ),
+                self.records[-1],
+            )
             self.signal(
                 last["component"],
                 "No alert was supplied; investigate the supplied records",
@@ -410,14 +824,18 @@ def _unzip(source: Path | IO[bytes]) -> Iterator[tuple[str, bytes]]:
             count, total = count + 1, total + info.file_size
             if count > MAX_FILES or total > MAX_BUNDLE_BYTES:
                 raise BundleError("incident exceeds the size limit")
-            yield info.filename, archive.read(info)
+            yield info.filename.replace("\\", "/"), archive.read(info)
 
 
 def _files(path: Path) -> Iterator[tuple[str, bytes]]:
     total = count = 0
     if path.is_dir():
         entries: Iterable[tuple[str, int, Any]] = (
-            (str(item.relative_to(path)), item.stat().st_size, item.read_bytes)
+            (
+                item.relative_to(path).as_posix(),
+                item.stat().st_size,
+                item.read_bytes,
+            )
             for item in sorted(path.rglob("*"))
             if item.is_file()
             and not item.is_symlink()
@@ -479,14 +897,23 @@ def normalize_upload(body: bytes) -> bytes:
         return body
     try:
         document = _loads(body)
-        if not isinstance(document, dict | list) or not document:
-            return body
-        # Sorted keys give a reformatted copy of the same export the same incident ID.
-        canonical = simplejson.dumps(document, sort_keys=True).encode()
     except _RepeatedKey as exc:
         raise BundleError(str(exc)) from None
+    except RecursionError:
+        raise BundleError("incident is nested too deeply") from None
     except ValueError:
-        return body
+        raise BundleError(
+            "no readable incident records were found; "
+            "upload a JSON document or a zip archive"
+        ) from None
+    if not isinstance(document, dict | list) or not document:
+        raise BundleError(
+            "no readable incident records were found; "
+            "upload a JSON document or a zip archive"
+        )
+    try:
+        # Sorted keys give a reformatted copy of the same export the same incident ID.
+        canonical = simplejson.dumps(document, sort_keys=True).encode()
     except RecursionError:
         raise BundleError("incident is nested too deeply") from None
     return _convert([("upload.json", canonical)], "upload")

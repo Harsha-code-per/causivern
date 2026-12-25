@@ -1,0 +1,16 @@
+2026-12-01T05:00:00Z Terraform plan
+Terraform used the selected providers to generate the following execution plan.
+Resource actions are indicated with the following symbols:
+  ~ update in-place
+
+Terraform will perform the following actions:
+
+  # google_sql_database_instance.orders will be updated in-place
+  ~ resource "google_sql_database_instance" "orders" {
+      ~ settings {
+          ~ tier = "db-f1-micro" -> "db-g1-small"
+            max_connections = 100
+        }
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.

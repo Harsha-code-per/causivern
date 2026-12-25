@@ -3,10 +3,16 @@
 import json
 import zipfile
 from pathlib import Path
+from typing import Any
 
 import pytest
 from causivern_connectors.bundles import BundleAdapter, BundleError
-from causivern_connectors.normalize import load_incident, normalize_upload
+from causivern_connectors.normalize import (
+    MAX_CONTENT,
+    MAX_FILES,
+    load_incident,
+    normalize_upload,
+)
 
 SCENARIO = (
     Path(__file__).parents[1]
@@ -43,7 +49,7 @@ def _folder(root: Path) -> Path:
     return folder
 
 
-def _records(payload: bytes) -> list[dict[str, object]]:
+def _records(payload: bytes) -> list[dict[str, Any]]:
     BundleAdapter.from_json(payload)
     return json.loads(payload)["records"]
 
@@ -192,3 +198,290 @@ def test_broken_v1_file_is_reported_not_reinterpreted(tmp_path: Path) -> None:
     path.write_text(json.dumps(broken))
     with pytest.raises(BundleError):
         load_incident(path)
+
+
+EXPORTS = Path(__file__).parent / "fixtures" / "exports"
+
+
+def _export(name: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    payload = load_incident(EXPORTS / name)
+    return json.loads(payload), _records(payload)
+
+
+def _joined(records: list[dict]) -> str:
+    return "\n".join(
+        item["content"]
+        if isinstance(item["content"], str)
+        else json.dumps(item["content"])
+        for item in records
+    )
+
+
+def test_airflow_task_log_and_task_instance_exports() -> None:
+    _, log = _export("airflow/extract_orders.log")
+    assert {item["source"] for item in log} == {"log"}
+    assert {item["component"] for item in log} == {"extract_orders"}
+    by_time = {item.get("observed_at"): item for item in log}
+    assert "2026-12-01T05:00:09+00:00" in by_time
+    assert (
+        "Task failed with exception" in by_time["2026-12-01T05:00:09+00:00"]["content"]
+    )
+    text = _joined(log)
+    assert "RuntimeError: warehouse connection refused" in text
+    assert "Marking task as FAILED" in text
+    assert "[cut]" not in text
+
+    _, instance = _export("airflow/task_instance.json")
+    assert len(instance) == 1
+    task = instance[0]
+    assert task["source"] == "execution"
+    assert task["component"] == "extract_orders"
+    assert task["observed_at"].startswith("2026-12-01T05:00:00")
+    assert task["content"]["dag_id"] == "orders_daily"
+    assert task["content"]["state"] == "failed"
+
+
+def test_dbt_run_results_and_manifest_exports() -> None:
+    _, run_results = _export("dbt/run_results.json")
+    execution = [item for item in run_results if item["source"] == "execution"]
+    assert len(execution) == 1
+    model = execution[0]
+    assert model["component"] == "orders_daily"
+    assert model["observed_at"].startswith("2026-12-01T05:00:09")
+    assert (
+        model["content"]["message"]
+        == "Database Error: division by zero in orders_daily"
+    )
+    assert model["content"]["compiled_code"].startswith("select order_id")
+    assert any(item["source"] == "metadata" for item in run_results)
+    assert "[cut]" not in _joined(run_results)
+
+    _, manifest = _export("dbt/manifest.json")
+    assert {item["source"] for item in manifest} == {"metadata"}
+    nodes = [item for item in manifest if item["component"] == "orders_daily"]
+    assert len(nodes) == 1
+    assert nodes[0]["observed_at"].startswith("2026-12-01T04:59:00")
+    assert nodes[0]["content"]["depends_on"]["nodes"] == [
+        "model.jaffle_shop.orders_raw"
+    ]
+    assert "total / discount" in nodes[0]["content"]["raw_code"]
+
+
+def test_gcp_cloud_logging_nested_payloads() -> None:
+    payload, records = _export("gcp/cloud-logging.json")
+    assert [item["source"] for item in records] == ["log", "log"]
+    assert {item["component"] for item in records} == {"orders-api"}
+    assert records[0]["observed_at"].startswith("2026-12-01T05:00:07.123456")
+    assert records[1]["observed_at"].startswith("2026-12-01T05:00:09.500000")
+    assert records[0]["content"]["protoPayload"]["status"]["code"] == 7
+    assert (
+        "quota exceeded" in records[0]["content"]["protoPayload"]["status"]["message"]
+    )
+    assert records[1]["content"]["jsonPayload"]["nested"] == {
+        "retry": 0,
+        "status_code": 504,
+    }
+    assert payload["created_at"].startswith("2026-12-01T05:00:09.500000")
+
+
+def test_kubernetes_events_and_deployment_yaml() -> None:
+    _, events = _export("k8s/events.json")
+    logs = [item for item in events if item["source"] == "log"]
+    assert {item["component"] for item in logs} == {
+        "orders-worker-0",
+        "orders-db-0",
+    }
+    worker = next(item for item in logs if item["component"] == "orders-worker-0")
+    database = next(item for item in logs if item["component"] == "orders-db-0")
+    assert worker["observed_at"].startswith("2026-12-01T05:00:08")
+    assert worker["content"]["reason"] == "BackOff"
+    assert "failed container" in worker["content"]["message"]
+    assert database["observed_at"].startswith("2026-12-01T05:00:06")
+    assert database["content"]["reason"] == "OOMKilling"
+
+    _, deployment = _export("k8s/deployment.yaml")
+    assert len(deployment) == 1
+    config = deployment[0]
+    assert config["source"] == "configuration"
+    assert config["component"] == "orders-worker"
+    assert config["observed_at"].startswith("2026-12-01T04:00:00")
+    assert "image: ghcr.io/example/orders-worker:1.4.2" in config["content"]
+    assert "memory: 256Mi" in config["content"]
+
+
+def test_git_log_patch_and_github_commit_exports() -> None:
+    _, patch = _export("git/orders-api.patch")
+    assert len(patch) == 1
+    change = patch[0]
+    assert change["source"] == "change"
+    assert change["component"] == "orders-api"
+    assert change["observed_at"].startswith("2026-12-01T05:00:05")
+    assert "TIMEOUT_SECONDS = 1" in change["content"]
+    assert "Cap API retries to zero" in change["content"]
+
+    _, commit = _export("github/commit.json")
+    assert len(commit) == 1
+    record = commit[0]
+    assert record["source"] == "change"
+    assert record["component"] == "octo-org/orders"
+    assert record["observed_at"].startswith("2026-12-01T05:00:05")
+    assert record["content"]["commit"]["message"].startswith("Cap API retries")
+    assert "TIMEOUT_SECONDS = 1" in record["content"]["files"][0]["patch"]
+
+
+def test_terraform_plan_output() -> None:
+    _, records = _export("terraform/terraform-plan.txt")
+    assert len(records) == 1
+    record = records[0]
+    assert record["source"] == "configuration"
+    assert record["component"] == "orders"
+    assert record["observed_at"].startswith("2026-12-01T05:00:00")
+    assert "google_sql_database_instance.orders" in record["content"]
+    assert "max_connections = 100" in record["content"]
+    assert "Plan: 0 to add, 1 to change, 0 to destroy." in record["content"]
+
+
+def test_prometheus_and_alertmanager_alert_json() -> None:
+    prometheus, records = _export("alerts/prometheus.json")
+    alerts = [item for item in records if item["source"] == "alert"]
+    assert len(alerts) == 1
+    alert = alerts[0]
+    assert alert["component"] == "orders-worker"
+    assert alert["observed_at"].startswith("2026-12-01T06:00:02")
+    assert alert["content"]["labels"]["alertname"] == "OrdersWorkerCrashLoop"
+    assert prometheus["signals"][0]["component"] == "orders-worker"
+    assert "restarting repeatedly" in prometheus["signals"][0]["summary"]
+
+    alertmanager, records = _export("alerts/alertmanager.json")
+    alerts = [item for item in records if item["source"] == "alert"]
+    assert {(item["component"], item["observed_at"][:19]) for item in alerts} == {
+        ("orders-daily", "2026-12-01T06:00:00"),
+        ("orders-api", "2026-12-01T06:00:01"),
+    }
+    assert [signal["summary"] for signal in alertmanager["signals"]] == [
+        "orders_daily is stale",
+        "orders-api p99 latency is high",
+    ]
+    assert all(item["content"]["annotations"]["summary"] for item in alerts)
+
+
+def test_mixed_export_zip_matches_folder_and_upload(tmp_path: Path) -> None:
+    archive = tmp_path / "mixed-exports.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as out:
+        for path in sorted(EXPORTS.rglob("*")):
+            if path.is_file():
+                out.write(path, path.relative_to(EXPORTS).as_posix())
+
+    from_folder = _records(load_incident(EXPORTS))
+    from_zip = _records(load_incident(archive))
+    from_upload = _records(normalize_upload(archive.read_bytes()))
+    assert from_zip == from_folder
+    assert from_upload == from_folder
+
+    assert {item["source"] for item in from_zip} >= {
+        "alert",
+        "change",
+        "configuration",
+        "execution",
+        "log",
+        "metadata",
+    }
+    assert {
+        "extract_orders",
+        "orders_daily",
+        "orders-api",
+        "orders-worker",
+        "orders-worker-0",
+        "octo-org/orders",
+        "jaffle_shop",
+    } <= {item["component"] for item in from_zip}
+
+
+def test_exports_over_content_limit_are_chunked_without_loss(
+    tmp_path: Path,
+) -> None:
+    # Long log lines exercise grouped records that must split instead of cut.
+    lines = [
+        f"2026-12-01T05:00:{index % 60:02d}Z INFO marker-{index:03d} " + "x" * 300
+        for index in range(450)
+    ]
+    log_path = tmp_path / "long-worker.log"
+    log_path.write_text("\n".join(lines) + "\n")
+    log_records = _records(load_incident(log_path))
+    log_text = _joined(log_records)
+    assert "[cut]" not in log_text
+    assert all(len(item["content"]) <= MAX_CONTENT for item in log_records)
+    for index in range(450):
+        assert f"marker-{index:03d}" in log_text
+
+    # A single line longer than MAX_CONTENT is split, not truncated.
+    huge_line = (
+        "2026-12-01T05:00:00Z ERROR "
+        + "y" * (MAX_CONTENT + 2_000)
+        + " LAST-LINE-MARKER"
+    )
+    huge_path = tmp_path / "huge-line.log"
+    huge_path.write_text(huge_line + "\n")
+    huge_records = _records(load_incident(huge_path))
+    assert all(len(item["content"]) <= MAX_CONTENT for item in huge_records)
+    assert "".join(item["content"] for item in huge_records) == huge_line
+
+    # Configuration and change text keep their final lines instead of a cut.
+    plan = "\n".join(
+        [
+            "2026-12-01T05:00:00Z Terraform plan",
+            "  # google_sql_database_instance.orders will be updated in-place",
+            *[f"      setting_{index:03d} = {'z' * 60}" for index in range(300)],
+            "      max_connections = 100",
+            "Plan: 0 to add, 1 to change, 0 to destroy.",
+            "FINAL-PLAN-MARKER",
+        ]
+    )
+    plan_path = tmp_path / "terraform-plan.txt"
+    plan_path.write_bytes(plan.encode())
+    plan_records = _records(load_incident(plan_path))
+    assert len(plan_records) > 1
+    assert all(len(item["content"]) <= MAX_CONTENT for item in plan_records)
+    assert "".join(item["content"] for item in plan_records) == plan
+    assert "FINAL-PLAN-MARKER" in plan_records[-1]["content"]
+    assert "[cut]" not in _joined(plan_records)
+
+    # A single overlong line in a change export is also split with unique locators.
+    patch = (
+        "2026-12-01T05:00:00Z\n--- a/config\n+++ b/config\n"
+        + "w" * (MAX_CONTENT + 2_000)
+        + "\nTAIL-PATCH-MARKER\n"
+    )
+    patch_path = tmp_path / "huge.patch"
+    patch_path.write_bytes(patch.encode())
+    patch_records = _records(load_incident(patch_path))
+    assert len(patch_records) > 1
+    assert all(len(item["content"]) <= MAX_CONTENT for item in patch_records)
+    assert "".join(item["content"] for item in patch_records) == patch.strip()
+    assert len({item["source_locator"] for item in patch_records}) == len(patch_records)
+    assert "TAIL-PATCH-MARKER" in patch_records[-1]["content"]
+
+
+def test_unreadable_formats_report_clear_errors(tmp_path: Path) -> None:
+    for body in (b"", b"not JSON or a zip", b"\xff\xfe\x00\x81"):
+        with pytest.raises(BundleError, match="no readable incident records"):
+            normalize_upload(body)
+    with pytest.raises(BundleError, match="zip file could not be read"):
+        normalize_upload(b"PK\x03\x04broken zip")
+
+    binary_folder = tmp_path / "binary-only"
+    binary_folder.mkdir()
+    (binary_folder / "dump.bin").write_bytes(b"\xff\xfe\x00\x81")
+    with pytest.raises(BundleError, match="no readable incident records"):
+        load_incident(binary_folder)
+
+
+def test_archive_file_count_limit_is_still_refused(tmp_path: Path) -> None:
+    archive = tmp_path / "many.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as out:
+        for index in range(MAX_FILES + 1):
+            out.writestr(f"part-{index}.log", "2026-12-01 05:00:09 ERROR x\n")
+    with pytest.raises(BundleError, match="size limit"):
+        load_incident(archive)
+    with pytest.raises(BundleError, match="size limit"):
+        normalize_upload(archive.read_bytes())
