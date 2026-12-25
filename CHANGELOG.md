@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Level 2 demo platform, 25 December 2026
+
+- A small synthetic parcel pipeline in plain Python and SQLite can be reset, run, broken in four real ways or planned maintenance, and investigated from its packed export with one command each (#121).
+
 ### Level 1 submission, 24 December 2026
 
 - Reasoning loop over free models: competing explanations, searches that could prove or refute them, and code that checks every quote. The playbooks remain as the offline fallback (#99).
