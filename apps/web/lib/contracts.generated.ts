@@ -101,11 +101,14 @@ export type CausalChain = CausalLink[];
 export type Confidence = number;
 export type ConfidenceRationale = string;
 export type MissingEvidence1 = string[];
+export type Status1 = "supported" | "unsupported" | "not_checked";
+export type Notes = string[];
 export type Action = "code" | "configuration" | "infrastructure" | "permission" | "data" | "wait" | "escalate";
-export type Status1 = "proposed";
+export type Status2 = "proposed";
 export type Description1 = string;
 export type Location = string | null;
 export type ProposedPatch = string | null;
+export type Justification = string | null;
 /**
  * @minItems 1
  */
@@ -127,7 +130,7 @@ export type Id5 = string;
 export type Tool = string;
 export type StartedAt = string;
 export type FinishedAt = string;
-export type Status2 = "success" | "failure" | "denied" | "timeout";
+export type Status3 = "success" | "failure" | "denied" | "timeout";
 export type EvidenceIds7 = string[];
 export type ErrorCode = string | null;
 export type Provider = string;
@@ -195,6 +198,8 @@ export type ToolEvents1 = ToolEvent[];
 export type Usage2 = Usage[];
 export type MissingEvidence2 = string[];
 export type Completion = "complete" | "partial" | "false_alarm";
+export type ApprovalStatus = "pending" | "approved" | "rejected" | "superseded";
+export type Reviews = ReviewRecord[];
 
 /**
  * Catalog for code generation; each definition is an independent wire model.
@@ -210,6 +215,7 @@ export interface ContractCatalog {
   BlastRadius?: BlastRadius;
   CausalLink?: CausalLink;
   Diagnosis?: Diagnosis;
+  PatchCheck?: PatchCheck;
   Recommendation?: Recommendation;
   ToolEvent?: ToolEvent;
   Usage?: Usage;
@@ -342,14 +348,24 @@ export interface Diagnosis {
 }
 /**
  * This interface was referenced by `ContractCatalog`'s JSON-Schema
+ * via the `definition` "PatchCheck".
+ */
+export interface PatchCheck {
+  status: Status1;
+  notes?: Notes;
+}
+/**
+ * This interface was referenced by `ContractCatalog`'s JSON-Schema
  * via the `definition` "Recommendation".
  */
 export interface Recommendation {
   action: Action;
-  status?: Status1;
+  status?: Status2;
   description: Description1;
   location?: Location;
   proposed_patch?: ProposedPatch;
+  justification?: Justification;
+  patch_check?: PatchCheck | null;
   risks: Risks;
   impacted_components: ImpactedComponents;
   validation: Validation;
@@ -365,7 +381,7 @@ export interface ToolEvent {
   tool: Tool;
   started_at: StartedAt;
   finished_at: FinishedAt;
-  status: Status2;
+  status: Status3;
   evidence_ids?: EvidenceIds7;
   error_code?: ErrorCode;
 }
@@ -489,4 +505,6 @@ export interface ApprovalPackage {
   usage?: Usage2;
   missing_evidence?: MissingEvidence2;
   completion: Completion;
+  approval_status?: ApprovalStatus;
+  reviews?: Reviews;
 }

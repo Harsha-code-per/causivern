@@ -22,6 +22,7 @@ MODELS = (
     models.BlastRadius,
     models.CausalLink,
     models.Diagnosis,
+    models.PatchCheck,
     models.Recommendation,
     models.ToolEvent,
     models.Usage,

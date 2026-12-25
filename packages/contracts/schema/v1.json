@@ -34,6 +34,9 @@
     "Diagnosis": {
       "$ref": "#/$defs/Diagnosis"
     },
+    "PatchCheck": {
+      "$ref": "#/$defs/PatchCheck"
+    },
     "Recommendation": {
       "$ref": "#/$defs/Recommendation"
     },
@@ -199,6 +202,25 @@
           ],
           "title": "Completion",
           "type": "string"
+        },
+        "approval_status": {
+          "default": "pending",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "superseded"
+          ],
+          "title": "Approval Status",
+          "type": "string"
+        },
+        "reviews": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ReviewRecord"
+          },
+          "title": "Reviews",
+          "type": "array"
         }
       },
       "required": [
@@ -748,6 +770,35 @@
       "title": "Incident",
       "type": "object"
     },
+    "PatchCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "supported",
+            "unsupported",
+            "not_checked"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "notes": {
+          "default": [],
+          "items": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "PatchCheck",
+      "type": "object"
+    },
     "Recommendation": {
       "additionalProperties": false,
       "properties": {
@@ -803,6 +854,31 @@
           ],
           "default": null,
           "title": "Proposed Patch"
+        },
+        "justification": {
+          "anyOf": [
+            {
+              "maxLength": 16384,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Justification"
+        },
+        "patch_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PatchCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "risks": {
           "items": {
