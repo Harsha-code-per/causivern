@@ -1,0 +1,53 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "Event",
+      "metadata": {
+        "name": "orders-worker-0.17a1b2c3",
+        "namespace": "orders",
+        "creationTimestamp": "2026-12-01T05:00:08Z"
+      },
+      "involvedObject": {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "name": "orders-worker-0",
+        "namespace": "orders"
+      },
+      "reason": "BackOff",
+      "message": "Back-off restarting failed container orders-worker in pod orders-worker-0",
+      "firstTimestamp": "2026-12-01T05:00:01Z",
+      "lastTimestamp": "2026-12-01T05:00:08Z",
+      "count": 4,
+      "type": "Warning",
+      "source": {
+        "component": "kubelet",
+        "host": "node-1"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Event",
+      "metadata": {
+        "name": "orders-db.9f8e7d",
+        "namespace": "orders",
+        "creationTimestamp": "2026-12-01T05:00:06Z"
+      },
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "orders-db-0",
+        "namespace": "orders"
+      },
+      "reason": "OOMKilling",
+      "message": "Memory limit of container orders-db exceeded",
+      "eventTime": "2026-12-01T05:00:06.000000Z",
+      "type": "Warning",
+      "source": {
+        "component": "kubelet",
+        "host": "node-1"
+      }
+    }
+  ]
+}
