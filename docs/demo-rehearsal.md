@@ -20,7 +20,7 @@ Target runtime: **7 minutes** (+ 3 minutes Q&A). Always keep the offline synthet
 | `0:00–0:45` | Problem & guardrails | Show `README.md` / design diagram | Strictly read-only investigated systems, even after human approval; zero-cost local stack. |
 | `0:45–2:00` | Ingest & investigate | Upload an unfamiliar v1 bundle in the workspace (or via `POST /incidents` and `POST /incidents/{id}/runs`) | Deterministic `BundleAdapter` + bounded `ReadOnlyEvidenceTools`; returns `201` for the incident and `202` with a validated `Run` through the CSRF-checked server-side proxy. |
 | `2:00–3:30` | Evidence-grounded RCA | Open the workspace (`http://localhost:3000`) | One-screen summary (outcome, severity, class, confidence meter), visual + textual causal chain, clickable evidence jump links with SHA-256 provenance. |
-| `3:30–4:30` | Security & honesty | Ingest and start runs for `ambiguous-two-candidates`, `injection-in-log`, and `secret-in-log` | Ambiguous case abstains (`confidence <= 0.5`) with missing evidence; instruction-like log flagged & excluded from causes; secrets masked before persistence/export. |
+| `3:30–4:30` | Security & honesty | Ingest and start runs for `ambiguous-two-candidates`, `injection-in-log`, and `secret-in-log` | Ambiguous case abstains (`confidence <= 0.5`) with missing evidence. With live models it can name a cause at about 60% instead ([a recorded example](evidence/README.md)), so show the recorded offline run, or say so; instruction-like log flagged & excluded from causes; secrets masked before persistence/export. |
 | `4:30–5:45` | Human review gate | Use a verified partial run to show disabled approval, then approve/reject a `complete` run & export Markdown | The fix with its reason, patch check and rollback; `ReviewPanel` confirmation step; the decision, reviewer and reason in the export; replay-safe UUID `idempotency_key`, stale revision `409`, escaped Markdown download (`package.md`). |
 | `5:45–6:30` | Zero-cost resilience | Show `docs/model-pool.md` & fallback drill | Show standalone free-only model pool configuration and offline synthetic replay (`manifest.json`). |
 | `6:30–7:00` | Evaluation & limits | Summarize `docs/evaluation-report.md` and `docs/security-verification.md` | The measured figures in the evaluation report (`15/15` valid packages, `40/40` cited claims, `0` secret leaks, as counted by `verify_submission.py`), the adversarial synthetic suite (`10/10` passing cases), and explicit small-sample/independent-held-out limitations. |
@@ -44,6 +44,15 @@ uv run python -m demo.platform break wrong-join
 uv run python -m demo.platform investigate
 ```
 
+Then show the guard. This is the strongest minute of the demo:
+
+```bash
+uv run python -m demo.platform install-guard
+uv run python -m demo.platform break wrong-join   # stopped before anything is loaded
+```
+
+If the package has no guard, run `investigate` once more: free models vary. `wrong-join` and `memory-limit` get one, the other two faults do not.
+
 The four faults (`renamed-field`, `wrong-join`, `expired-credential`, `memory-limit`) fail the real check and write an alert; `planned-maintenance` is a false alarm. `investigate` packs only the exported files and starts the existing CLI. See [demo/platform/README.md](../demo/platform/README.md) for all choices and test instructions.
 
 ## Q&A Grounding Notes
@@ -54,7 +63,8 @@ Use these answers with the linked artifacts; avoid claims beyond the verified ev
 - **Is anything paid or billed?** No. Default operation is an offline CPU-only stack requiring no credentials. The optional model pool is free-only with conservative caps and no silent paid fallback; exhausted quota or repeated failures emit an honest `partial` package with missing evidence. See [zero-cost.md](zero-cost.md) and [model-pool.md](model-pool.md).
 - **How are diagnostic claims grounded?** Every claim cites retrieved evidence IDs validated by the v1 Pydantic contracts; unknown evidence IDs are rejected. The submission preflight (`scripts/verify_submission.py`) reports `40/40` cited claims across the synthetic scenarios. See [design-document.md](design-document.md) and [evaluation-report.md](evaluation-report.md).
 - **What happens with prompt injection, secrets, or ambiguity?** Instruction-like records are flagged and excluded from cause evidence; ambiguous or contradicted leading hypotheses abstain with missing evidence; recognized credentials are redacted across nested/padded JSON keys, duplicate-key input fails closed, and exports are secret-scanned. See [security-verification.md](security-verification.md) and `evaluations/adversarial.py`.
-- **Does it work on truly unseen incidents?** The 15-scenario offline suite is a same-author synthetic sanity check (`12` eligible root-cause cases), not generalization proof. Separately, 18 synthetic incidents were written by another model from the problem statement alone and run live with free models; the root component was right in `15/17` on the first run and `17/18` on the submitted code, and between 15 and 18 across all seven recorded runs. Organizer/third-party held-out bundles are still required before claiming real-world accuracy. See [evaluation-report.md](evaluation-report.md) and [evidence](evidence/README.md).
+- **Does it work on truly unseen incidents?** Other AI models wrote two sets from the problem statement alone. On the first try the root component was right in `15/17` and `17/19`, so `32/36`. The second set was written after we froze the code. The `15`-scenario offline suite is our own regression check, not proof of generalization. Organizer or third-party incidents are still required before claiming real-world accuracy. See [evaluation-report.md](evaluation-report.md) and [evidence](evidence/README.md).
+- **Why should the same failure not come back?** Causivern leaves a guard: a small check in plain code, proven on the incident's own records, that a person installs. It stops the same failure. On new forms of a failure it stopped `16/30`, so it does not replace tests. See [guards.md](guards.md).
 - **What if the network or a free provider fails during the demo?** Use the pre-generated offline replay fallback above, and state clearly that it is offline synthetic output rather than live inference. Live model calls are optional and never required for the deterministic investigation demo.
 - **How are new failure classes handled?** Nine generic playbooks cover the official classes and an `unknown` fallback handles new signatures, returning `partial` with missing evidence rather than looking up incident-specific answers. See [design-document.md](design-document.md).
 - **What about accessibility?** Automated keyboard, reflow, focus, reduced-motion and axe checks pass on synthetic workspaces; a manual screen-reader pass remains a known limitation. See [ACCESSIBILITY.md](../ACCESSIBILITY.md) and issues #20/#33.

@@ -14,22 +14,22 @@ Approval records a decision. It never applies the change.
 - Failure class: sql_transformation
 - Severity: high
 - First affected component: models\/marts\/finance\/fct\_shipment\_billing\.sql
-- Classification evidence: [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8), [1444e04f-a10e-5cf0-a368-4e3450801ad9](#evidence-1444e04f-a10e-5cf0-a368-4e3450801ad9)
-- Rationale: Financial reconciliation variance exceeded due to duplicated records in fct\_shipment\_billing caused by a faulty SQL refactor\. Severity high is estimated from the cited records because no business impact was declared
-- Business impact: Financial table fct\_shipment\_billing contains inflated billing amounts and duplicate records\, causing financial audit verification failures for downstream finance tasks \(read from the records\, not declared\)
+- Classification evidence: [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8), [9dbd7ab6-5180-56d0-8291-a80da26be194](#evidence-9dbd7ab6-5180-56d0-8291-a80da26be194), [1444e04f-a10e-5cf0-a368-4e3450801ad9](#evidence-1444e04f-a10e-5cf0-a368-4e3450801ad9)
+- Rationale: Financial reconciliation variance exceeded due to duplicated billing records caused by a refactored SQL join in fct\_shipment\_billing\.sql\. Severity high is estimated from the cited records because no business impact was declared
+- Business impact: Financial reconciliation failed due to inflated billing totals in fct\_shipment\_billing \(\$482\,190\.50 vs \$310\,040\.00 expected\)\, causing the nightly audit DAG to fail \(read from the records\, not declared\)
 - Root cause location: models\/marts\/finance\/fct\_shipment\_billing\.sql
 - Confidence: 0.75
 
 ## Diagnosis
 
 - Symptom: Alert\: FinancialReconciliationVarianceExceeded triggered in Airflow DAG dag\_finance\_nightly\_audit\. Variance ratio 0\.555 exceeds threshold 0\.005\. ([1444e04f-a10e-5cf0-a368-4e3450801ad9](#evidence-1444e04f-a10e-5cf0-a368-4e3450801ad9))
-- Root cause: A code refactor in fct\_shipment\_billing\.sql removed the join conditions against stg\_carrier\_surcharges\, resulting in a Cartesian product that duplicated shipment billing rows\.
-- Confidence rationale: Git diff explicitly shows the removal of the join condition in fct\_shipment\_billing\.sql\, leading directly to a table row explosion and audit failure\. Verified against 4 quoted record\(s\)\: signatures also matched pipeline\.
-- Root cause evidence: [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8)
-- Causal claim: Developer refactored fct\_shipment\_billing\.sql\, removing the join conditions\. ([f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8))
-- Causal claim: The model executed successfully but inflated the row count and total billed amount due to the unconstrained join\. ([4db46c42-99df-5263-8180-4212f2bce823](#evidence-4db46c42-99df-5263-8180-4212f2bce823), [a7157167-3b0a-522c-afb1-7d8608ce2560](#evidence-a7157167-3b0a-522c-afb1-7d8608ce2560))
-- Causal claim: The nightly audit DAG detected a significant financial reconciliation variance\. ([1444e04f-a10e-5cf0-a368-4e3450801ad9](#evidence-1444e04f-a10e-5cf0-a368-4e3450801ad9))
-- Causal link 3572e08d-9d97-525e-8eb7-80df9db31430 → fd691c9b-bb85-5327-bf42-b9e3d466bdb0: [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8)
+- Root cause: A refactor of the join logic in models\/marts\/finance\/fct\_shipment\_billing\.sql removed the effective date range filter\, causing a Cartesian product \/ duplication of rows when joining carrier surcharges\.
+- Confidence rationale: Git diff in E2 directly proves the removal of the join filter condition\, and execution logs in E5 and E10 prove the resulting duplication and audit failure\. Verified against 5 quoted record\(s\)\: signatures also matched pipeline\.
+- Root cause evidence: [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8), [9dbd7ab6-5180-56d0-8291-a80da26be194](#evidence-9dbd7ab6-5180-56d0-8291-a80da26be194)
+- Causal claim: A developer committed a refactor to fct\_shipment\_billing\.sql that removed the date range join conditions\. ([f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8))
+- Causal claim: The model executed and generated duplicate records\, inflating row counts and financial totals\. ([4db46c42-99df-5263-8180-4212f2bce823](#evidence-4db46c42-99df-5263-8180-4212f2bce823), [a7157167-3b0a-522c-afb1-7d8608ce2560](#evidence-a7157167-3b0a-522c-afb1-7d8608ce2560))
+- Causal claim: The nightly audit task detected the financial reconciliation variance exceeding the threshold\. ([1444e04f-a10e-5cf0-a368-4e3450801ad9](#evidence-1444e04f-a10e-5cf0-a368-4e3450801ad9))
+- Causal link 3572e08d-9d97-525e-8eb7-80df9db31430 → fd691c9b-bb85-5327-bf42-b9e3d466bdb0: [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8), [9dbd7ab6-5180-56d0-8291-a80da26be194](#evidence-9dbd7ab6-5180-56d0-8291-a80da26be194)
 - Causal link fd691c9b-bb85-5327-bf42-b9e3d466bdb0 → 8b9c53ca-80b0-5838-95fc-3460062b5fbd: [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8), [4db46c42-99df-5263-8180-4212f2bce823](#evidence-4db46c42-99df-5263-8180-4212f2bce823), [a7157167-3b0a-522c-afb1-7d8608ce2560](#evidence-a7157167-3b0a-522c-afb1-7d8608ce2560)
 - Causal link 8b9c53ca-80b0-5838-95fc-3460062b5fbd → 1f9adbd8-019d-5a9b-828b-1352cfc0dbf1: [4db46c42-99df-5263-8180-4212f2bce823](#evidence-4db46c42-99df-5263-8180-4212f2bce823), [a7157167-3b0a-522c-afb1-7d8608ce2560](#evidence-a7157167-3b0a-522c-afb1-7d8608ce2560), [1444e04f-a10e-5cf0-a368-4e3450801ad9](#evidence-1444e04f-a10e-5cf0-a368-4e3450801ad9)
 - Causal link 1f9adbd8-019d-5a9b-828b-1352cfc0dbf1 → c11695c9-2bdd-583b-a010-1a7e74886ab4: [1444e04f-a10e-5cf0-a368-4e3450801ad9](#evidence-1444e04f-a10e-5cf0-a368-4e3450801ad9)
@@ -37,62 +37,75 @@ Approval records a decision. It never applies the change.
 ## Dependency radius
 - Origin: models\/marts\/finance\/fct\_shipment\_billing\.sql
 - Upstream: stg\_carrier\_surcharges\, stg\_shipments
-- Downstream: dag\_finance\_nightly\_audit
-- Evidence: [1444e04f-a10e-5cf0-a368-4e3450801ad9](#evidence-1444e04f-a10e-5cf0-a368-4e3450801ad9), [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8)
-- 3 dependency links were read from the records\, not declared
+- Downstream: None recorded
+- Evidence: [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8)
+- 2 dependency links were read from the records\, not declared
 
 ## Hypotheses
 - The recent refactor of the join logic in fct\_shipment\_billing\.sql introduced a Cartesian product or incorrect join condition\, causing duplicate rows and inflated financial totals\. (supported)
   - Supporting: [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8), [9dbd7ab6-5180-56d0-8291-a80da26be194](#evidence-9dbd7ab6-5180-56d0-8291-a80da26be194)
   - Refuting: None recorded
-- The upstream source for carrier surcharges contains duplicate records or overlapping effective date ranges\.\.\. (rejected)
+- The upstream source for carrier surcharges contains duplicate records or overlapping effective date ranges\, which\, when joined\, causes the downstream model to multiply billing amounts\. (rejected)
   - Supporting: None recorded
   - Refuting: [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8)
-- The IAM label change applied to the compliance auditor role inadvertently restricted access\.\.\. (rejected)
+- The IAM label change applied to the compliance auditor role inadvertently restricted access to specific partitions or datasets\, causing the audit query to return incomplete or incorrect data\. (rejected)
   - Supporting: None recorded
-  - Refuting: [134dbd78-b399-5dea-a436-3b0124802490](#evidence-134dbd78-b399-5dea-a436-3b0124802490)
+  - Refuting: [134dbd78-b399-5dea-a436-3b0124802490](#evidence-134dbd78-b399-5dea-a436-3b0124802490), [1444e04f-a10e-5cf0-a368-4e3450801ad9](#evidence-1444e04f-a10e-5cf0-a368-4e3450801ad9)
 
 ## Recommendations
 
 ### code at models\/marts\/finance\/fct\_shipment\_billing\.sql
 
-Restore the join condition on carrier surcharge effective dates to prevent Cartesian product\.
+Restore the effective date range filter in the carrier surcharge join inside models\/marts\/finance\/fct\_shipment\_billing\.sql to eliminate the Cartesian product duplication\.
 
-**Why this change:** Re‑adding the BETWEEN clause re‑establishes the intended relationship between shipments and carrier surcharge periods\, eliminating the Cartesian product that inflated rows and billed totals\. This change is minimal\, touching only the join condition\, and avoids broader refactoring\.
+**Why this change:** Re\-introducing the date range join conditions prevents multiple overlapping surcharge records from incorrectly duplicating shipment rows and inflating financial totals\, directly resolving the reconciliation variance\.
 
 Proposed patch (not applied):
 
 ```diff
 --- a/models/marts/finance/fct_shipment_billing.sql
 +++ b/models/marts/finance/fct_shipment_billing.sql
-@@
--  ON s.carrier_id = sur.carrier_id
-+  ON s.carrier_id = sur.carrier_id
+@@ -24,4 +24,5 @@
+   s.billed_amount + COALESCE(sur.surcharge_amount, 0) AS total_billed
+ FROM {{ ref('stg_shipments') }} s
+ LEFT JOIN {{ ref('stg_carrier_surcharges') }} sur
+   ON s.carrier_id = sur.carrier_id
 + AND s.created_at BETWEEN sur.effective_start AND sur.effective_end
 ```
 
 Patch check: Matches the retrieved records
-- All 2 removed\/context line\(s\) matched retrieved records\.
+- All 4 removed\/context line\(s\) matched retrieved records\.
 
-- Evidence: [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8)
+- Evidence: [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8), [9dbd7ab6-5180-56d0-8291-a80da26be194](#evidence-9dbd7ab6-5180-56d0-8291-a80da26be194)
 - Impacted components: models\/marts\/finance\/fct\_shipment\_billing\.sql\, dag\_finance\_nightly\_audit
 
 Risks:
-- Rows without matching surcharge periods will now have NULL surcharge\_amount\, potentially reducing total billed values
-- The additional filter may increase query runtime slightly
-- If the effective date fields contain unexpected nulls\, the join could drop rows unintentionally
+- If source surcharge effective dates contain gaps or overlaps\, some shipments might still miss matching surcharges or match multiple unexpectedly\.
+- Restoring the filter could reduce row counts back to baseline\, causing downstream dashboards expecting the inflated numbers to temporarily show drops until refreshed\.
 
 Validation:
-- Row count for fct\_shipment\_billing returns to \~410200 \(within 5\% of baseline\)
-- dbt test unique\_fct\_shipment\_billing\_shipment\_id passes with zero failures
-- Audit DAG dag\_finance\_nightly\_audit completes without FinancialReconciliationVarianceExceeded alert
-- Total\_billed sum matches telemetry\_expected within \$500 tolerance
+- Run \`dbt test \-\-select fct\_shipment\_billing\` and expect 0 unique constraint failures on shipment\_id\.
+- Verify the table row count returns to approximately 410\,200 rows for the affected date\.
+- Run the financial audit DAG and expect the variance ratio to fall below the 0\.005 threshold\.
 
 Rollback:
-- Revert fct\_shipment\_billing\.sql to the version that only joins on carrier\_id \(remove the BETWEEN clause\)
-- Deploy the reverted model via dbt run
-- Verify row count returns to inflated value and tests fail as before
+- Revert the git commit on models\/marts\/finance\/fct\_shipment\_billing\.sql to remove the effective date range filter\.
+- Re\-run the dbt build for fct\_shipment\_billing\.
 
+
+## Guard against a repeat
+
+**Stops removal of the effective date range filter in the carrier surcharge join inside fct\_shipment\_billing\.sql.** Proposed only. Nothing was installed.
+
+- Watches: models\/marts\/finance\/fct\_shipment\_billing\.sql
+- Must keep: s\.carrier\_id \= sur\.carrier\_id\, s\.created\_at BETWEEN sur\.effective\_start AND sur\.effective\_end
+
+Proven on this incident's own records ([f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8)):
+- Version before the change: lets it through
+- Version that failed: stops it
+- Proposed fix: lets it through
+
+It would have stopped this incident 63 minutes before the first alert.
 
 ## Timeline
 - 2026-12-20T06:45:00+00:00 · infrastructure\-terraform · change record from infrastructure\-terraform ([134dbd78-b399-5dea-a436-3b0124802490](#evidence-134dbd78-b399-5dea-a436-3b0124802490))
@@ -109,7 +122,6 @@ Rollback:
 ## Dependencies
 - models\/marts\/finance\/fct\_shipment\_billing\.sql depends\_on stg\_carrier\_surcharges ([f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8))
 - models\/marts\/finance\/fct\_shipment\_billing\.sql depends\_on stg\_shipments ([f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8))
-- dag\_finance\_nightly\_audit depends\_on models\/marts\/finance\/fct\_shipment\_billing\.sql ([1444e04f-a10e-5cf0-a368-4e3450801ad9](#evidence-1444e04f-a10e-5cf0-a368-4e3450801ad9))
 
 ## Tool events
 - 2f9798b6-f8ef-5080-927f-e3bf64d07406 · list\_records · success · [134dbd78-b399-5dea-a436-3b0124802490](#evidence-134dbd78-b399-5dea-a436-3b0124802490), [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8), [1b257e99-0e0a-5f09-862b-f44a824e1cc3](#evidence-1b257e99-0e0a-5f09-862b-f44a824e1cc3), [4db46c42-99df-5263-8180-4212f2bce823](#evidence-4db46c42-99df-5263-8180-4212f2bce823), [9dbd7ab6-5180-56d0-8291-a80da26be194](#evidence-9dbd7ab6-5180-56d0-8291-a80da26be194), [a7157167-3b0a-522c-afb1-7d8608ce2560](#evidence-a7157167-3b0a-522c-afb1-7d8608ce2560), [6e0544be-8a1f-58e8-9998-4393b1acc9d6](#evidence-6e0544be-8a1f-58e8-9998-4393b1acc9d6), [442a4796-fb3e-5bda-94d2-567699609195](#evidence-442a4796-fb3e-5bda-94d2-567699609195), [e4da3868-7a98-5022-9f52-8702990d1350](#evidence-e4da3868-7a98-5022-9f52-8702990d1350), [1444e04f-a10e-5cf0-a368-4e3450801ad9](#evidence-1444e04f-a10e-5cf0-a368-4e3450801ad9)
@@ -178,29 +190,37 @@ None recorded.
 
 ## Usage
 
-- Total model calls: 5
+- Total model calls: 7
 - Total tool calls: 9
 - Provider: deterministic · model playbook\-v1
   - Prompt version: playbook\-1
   - Model calls: 0 · tool calls: 9
-  - Elapsed: 10 ms
+  - Elapsed: 9 ms
 - Provider: gemini · model gemini\-3\.1\-flash\-lite
-  - Prompt version: reason\-v5
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 7331 ms
-- Provider: groq · model openai\/gpt\-oss\-120b
-  - Prompt version: reason\-v5
-  - Model calls: 1 · tool calls: 0
-  - Elapsed: 6105 ms
+  - Elapsed: 1868 ms
 - Provider: gemini · model gemini\-3\.5\-flash\-lite
-  - Prompt version: reason\-v5
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 10690 ms
+  - Elapsed: 5026 ms
 - Provider: gemini · model gemini\-3\.5\-flash\-lite
-  - Prompt version: reason\-v5
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 14634 ms
-- Provider: groq · model openai\/gpt\-oss\-120b
-  - Prompt version: reason\-v5
+  - Elapsed: 6807 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 2148 ms
+  - Elapsed: 4016 ms
+- Provider: openrouter · model nvidia\/nemotron\-3\.5\-lightning\:free
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 609 ms
+- Provider: openrouter · model nvidia\/nemotron\-3\.5\-lightning\:free
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 295 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 1896 ms

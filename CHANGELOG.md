@@ -9,6 +9,10 @@
 - The demo platform checks installed guards before each run, so breaking it the same way twice stops the second time (#134).
 - A correct quote that spans two lines is no longer rejected (#134).
 - A service account keeps its short name after masking, so a report can say which one lost access (#134).
+- A second set of 19 incidents was written after the code was frozen, and run once. The right component was named in 17. The results page shows every guard and what it missed (#134).
+- A guard is no longer lost because the model used a record's own id instead of its label (#134).
+- When the free models stop before a guard is proven, the report says that, and does not say that none could be proven (#134).
+- The ten example investigations are recorded again. One names a cause where it should not, and its page says so (#134).
 
 ### Level 2 fixes and review, 26 December 2026
 

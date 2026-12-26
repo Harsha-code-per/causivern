@@ -79,6 +79,37 @@ What the baseline, run 5, got wrong:
 
 **Ratings by a person: pending, 0 of 16.** Someone who did not write the fix step fills [unseen-fix-ratings.json](../evaluations/unseen-fix-ratings.json) for the final run.
 
+## Guards
+
+A [guard](guards.md) is a small check that stops the same failure next time (#134). It is proven on its own incident. This section measures it on incidents and versions that nobody had seen while the code was written.
+
+**How.** We froze the guard code at commit `3ac29c4`. Then `gemini-3.8-flash` and `nemotron-3.5-super-vl-120b` wrote 19 new incidents (`evaluations/unseen-2/`), 17 with a real failure and 2 false alarms. A twentieth was never written, because the free allowance ran out. Neither model ever investigates. We ran the set once. After that, `nemotron-3.5-super-vl-120b` wrote five later versions of each place that failed: three that fail again in another form, and two harmless edits. It never saw a guard.
+
+| | Blind run |
+|---|---:|
+| Right component, first try | **17 of 19** |
+| Right failure class | 10 of 19 |
+| Confident and wrong | 1 |
+| Playbooks only, right component | 5 of 19 |
+| Median / longest time | 51 s / 108 s |
+| Incidents with a proven guard | 5 of 17 |
+| Incidents with a partly proven guard | 5 of 17 |
+| Incidents with no guard | 7 of 17 |
+| New forms of the failure stopped | 16 of 30 |
+| Harmless edits let through | 14 of 20 |
+
+"Cannot be judged" counts as a miss. Raw results: [run](../evaluations/unseen-runs/unseen-2-live.json), [guards with every miss](../evaluations/unseen-runs/unseen-2-guards.json).
+
+**What this means.** Every guard stops the exact failure it was written for, because code refuses any other guard. A new form of the same failure is stopped about half the time. So a guard prevents a repeat. It does not replace a test suite.
+
+**Why guards missed:**
+
+- `forbid` guards stop only the text that did the harm. Six of the ten guards are of this kind, and they cause 11 of the 14 failures that got through.
+- An `access` guard is satisfied by any one of its roles. In `identity_connectivity-1` the account needs two, so losing one was not noticed.
+- Some harmless edits are arguable. In `schema_contract-2` the edited code still cannot read the values that broke it, so the guard keeps blocking it.
+
+**A bug that cost guards.** After the blind run, a run on our demo platform got no guard, although the model had written a correct one. Our prompt called the records `r1` and `r2`, but they are labelled `E1` and `E2`, so a model sometimes used the record's own id and the guard was thrown away. The label is now right, and a record is also found by its own id. We found this on the demo, not in this set.
+
 ## Offline regression set
 
 Measured on `main` (`c5591f0`) in offline mode: each case runs through `run_resumable_investigation`, the same orchestrator the API uses, with the deterministic playbook registry `playbook-v1`, fixed clock `2026-12-18T07:00:00Z` and zero external model or network calls.

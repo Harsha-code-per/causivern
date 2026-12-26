@@ -20,17 +20,17 @@
     "incident_id": "f0ade9b4-3fe4-56b8-8950-12c194154596",
     "revision": 1,
     "state": "awaiting_review",
-    "created_at": "2026-12-26T05:49:29.780749Z",
-    "model_calls": 5,
+    "created_at": "2026-12-26T14:52:31.554950Z",
+    "model_calls": 8,
     "tool_calls": 8
   },
-  "generated_at": "2026-12-26T05:49:41.987386Z",
+  "generated_at": "2026-12-26T14:53:00.135252Z",
   "classification": {
     "outcome": "incident",
-    "failure_class": "gcp_service",
-    "severity": "high",
-    "rationale": "KMS permission revocation caused dbt model failure leading to Airflow task failure. Severity high is estimated from the cited records because no business impact was declared",
-    "business_impact": "Unknown: no usable business impact declaration was retrieved",
+    "failure_class": "identity_connectivity",
+    "severity": "critical",
+    "rationale": "An unauthorized terraform deployment removed the necessary KMS decryption permissions for the service account running dbt models, causing BigQuery access denial and Airflow task failures. Severity critical is estimated from the cited records because no business impact was declared",
+    "business_impact": "Hourly shipment metrics calculation failed, halting downstream reporting dashboards relying on dbt_aggregate_shipments (read from the records, not declared)",
     "sla_impact": null,
     "first_affected_component": "terraform",
     "related_signal_ids": [
@@ -38,7 +38,7 @@
     ],
     "evidence_ids": [
       "9e56f27c-5af9-5b46-87c0-baaafea2566f",
-      "bf2b4647-8419-5d47-aca1-fe104eba1708"
+      "2b987764-16ea-534e-b149-feb348df2a2d"
     ]
   },
   "evidence": [
@@ -47,7 +47,7 @@
       "source": "past_incident",
       "component": "airflow",
       "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/a656dd02-74b8-57d8-a1de-a9152e25f268",
-      "retrieved_at": "2026-12-26T05:49:29.780820Z",
+      "retrieved_at": "2026-12-26T14:52:31.555030Z",
       "observed_at": "2026-11-14T14:10:00Z",
       "redacted_content": "Incident INC-3902: dbt_aggregate_shipments failed due to missing column 'carrier_code' after upstream schema change. Resolution: Updated dbt model schema definition.",
       "sha256": "0c851d43f9235dfee6292e6684fdc1fa9f3bf07cc65d4bf82bfc9411a484da17",
@@ -58,7 +58,7 @@
       "source": "log",
       "component": "gke",
       "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/deea4c82-f777-5fd3-887d-d0e1ee9925a2",
-      "retrieved_at": "2026-12-26T05:49:29.780820Z",
+      "retrieved_at": "2026-12-26T14:52:31.555030Z",
       "observed_at": "2026-12-20T08:15:30Z",
       "redacted_content": "2026-12-20T08:15:30.912Z [info] kube-scheduler: Successfully assigned default/fleet-routing-api-7d4b8f6c5-x291b to gke-data-cluster-primary-pool-88a10c",
       "sha256": "b3bac7a171f1dcce393fbc654244bbd84e3c5eee3202db8298b31dd28f34beee",
@@ -69,10 +69,10 @@
       "source": "configuration",
       "component": "terraform",
       "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/572f2e40-749c-5a1a-a47f-28a1844ab863",
-      "retrieved_at": "2026-12-26T05:49:29.780820Z",
+      "retrieved_at": "2026-12-26T14:52:31.555030Z",
       "observed_at": "2026-12-20T08:28:00Z",
-      "redacted_content": "resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\" {\n  crypto_key_id = google_kms_crypto_key.bq_key.id\n  role          = \"roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n  members = [\n    \"serviceAccount:[REDACTED]\",\n  ]\n}",
-      "sha256": "1fe313d4ada50e9255cb83edc940ae3e49dc1b9a3b8a5c7ec1315a47788e7ce2",
+      "redacted_content": "resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\" {\n  crypto_key_id = google_kms_crypto_key.bq_key.id\n  role          = \"roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n  members = [\n    \"serviceAccount:dataflow-worker-sa@[REDACTED]\",\n  ]\n}",
+      "sha256": "b2d6d6ef1a40b1802873ba229418c7a425fbabaa3ff76484f115d7423cdf4fc5",
       "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
     },
     {
@@ -80,10 +80,10 @@
       "source": "change",
       "component": "terraform",
       "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/84164691-079b-57a6-b2ec-e897cbd58e19",
-      "retrieved_at": "2026-12-26T05:49:29.780820Z",
+      "retrieved_at": "2026-12-26T14:52:31.555030Z",
       "observed_at": "2026-12-20T08:28:44Z",
-      "redacted_content": "Terraform Cloud Run ID: run-9fK3mN7qP0xL2\nWorkspace: infra-security-prod\nApplied by: deployment-bot\nDiff summary:\n~ resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\" {\n      id          = \"projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key/roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n      role        = \"roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n    ~ members     = [\n        - \"serviceAccount:[REDACTED]\",\n        + \"serviceAccount:[REDACTED]\",\n      ]\n  }",
-      "sha256": "603d18a079005817cd2060ce9707720098c94a5dd6dcc914be35966e5386637c",
+      "redacted_content": "Terraform Cloud Run ID: run-9fK3mN7qP0xL2\nWorkspace: infra-security-prod\nApplied by: deployment-bot\nDiff summary:\n~ resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\" {\n      id          = \"projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key/roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n      role        = \"roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n    ~ members     = [\n        - \"serviceAccount:service-948271049281@[REDACTED]\",\n        + \"serviceAccount:dataflow-worker-sa@[REDACTED]\",\n      ]\n  }",
+      "sha256": "5a13efef218960542bcd3ce884324934293fe537df5dd8209deb5b78da1c49ef",
       "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
     },
     {
@@ -91,7 +91,7 @@
       "source": "execution",
       "component": "dataflow",
       "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/f04a2597-a266-5917-a4ab-7a6257af3d5a",
-      "retrieved_at": "2026-12-26T05:49:29.780820Z",
+      "retrieved_at": "2026-12-26T14:52:31.555030Z",
       "observed_at": "2026-12-20T08:40:11Z",
       "redacted_content": "Dataflow Job ID: 2026-12-20_00_30_12-14829104859102\nName: telemetry-ingest-pipeline\nStatus: JOB_STATE_RUNNING\nCurrent vCPU Usage: 32 cores\nSystem Lag: 1.2s",
       "sha256": "123d0373be49ad228ce4dd7f359b2d8bd99adbb17c01b59ba68660baf52aac06",
@@ -102,7 +102,7 @@
       "source": "log",
       "component": "pubsub",
       "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/fe4796ac-b6ad-5e85-9074-009c864cc728",
-      "retrieved_at": "2026-12-26T05:49:29.780820Z",
+      "retrieved_at": "2026-12-26T14:52:31.555030Z",
       "observed_at": "2026-12-20T08:42:00Z",
       "redacted_content": "2026-12-20T08:42:00.003Z [INFO] pubsub.googleapis.com subscription projects/logistics-platform-prod/subscriptions/telemetry-raw-sub publish rate 4500 msg/sec, ack rate 4498 msg/sec",
       "sha256": "634874fb6534533b540d0d6c8cb5ed817de6d801384735e16c09b9716022b4cf",
@@ -113,7 +113,7 @@
       "source": "metric",
       "component": "kafka",
       "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/646651fe-604f-5b31-b7e5-383e26053803",
-      "retrieved_at": "2026-12-26T05:49:29.780820Z",
+      "retrieved_at": "2026-12-26T14:52:31.555030Z",
       "observed_at": "2026-12-20T08:45:00Z",
       "redacted_content": "metric: kafka.server:type=BrokerTopicMetrics,name=BytesInPerSec\nbroker_id: 101\nmean_rate: 14.82 MB/s\nstatus: healthy",
       "sha256": "783822464ff6f4f092257f6d7daf405001a3d8963997b9a4dd5e41cac83525d3",
@@ -124,10 +124,10 @@
       "source": "log",
       "component": "dbt",
       "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/60c4b834-b609-5f88-8c01-918141bc3b54",
-      "retrieved_at": "2026-12-26T05:49:29.780820Z",
+      "retrieved_at": "2026-12-26T14:52:31.555030Z",
       "observed_at": "2026-12-20T08:45:05Z",
-      "redacted_content": "08:45:05.802 [error] [Thread-1]: Database Error in model stg_shipment_events (models/staging/stg_shipment_events.sql)\n  403 Access Denied: BigQuery BigQuery: Permission 'cloudkms.cryptoKeyVersions.useToDecrypt' denied on resource 'projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key' (or it may not exist).\n  Caller: [REDACTED]\n  compiled Code at target/compiled/shipment_analytics/models/staging/stg_shipment_events.sql",
-      "sha256": "e1a4ebbc20be513fa2ccfac4a832ec8a801cb9147c13e5391e2195d1a2f666e4",
+      "redacted_content": "08:45:05.802 [error] [Thread-1]: Database Error in model stg_shipment_events (models/staging/stg_shipment_events.sql)\n  403 Access Denied: BigQuery BigQuery: Permission 'cloudkms.cryptoKeyVersions.useToDecrypt' denied on resource 'projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key' (or it may not exist).\n  Caller: service-948271049281@[REDACTED]\n  compiled Code at target/compiled/shipment_analytics/models/staging/stg_shipment_events.sql",
+      "sha256": "44d312a046514fb927ff4dbc00b9d2c487d091cd0854ee11c153e6d2a9f8b205",
       "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
     },
     {
@@ -135,7 +135,7 @@
       "source": "execution",
       "component": "airflow",
       "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/fe5617be-5377-5506-84d1-d9106d61458c",
-      "retrieved_at": "2026-12-26T05:49:29.780820Z",
+      "retrieved_at": "2026-12-26T14:52:31.555030Z",
       "observed_at": "2026-12-20T08:45:08Z",
       "redacted_content": "[2026-12-20 08:45:08,114] {taskinstance.py:1150} ERROR - Task failed with exception:\nTraceback (most recent call last):\n  File \"/usr/local/lib/python3.10/site-packages/airflow/operators/bash.py\", line 180, in execute\n    raise AirflowException(f\"Bash command failed. Exit code {returncode}\")\nairflow.exceptions.AirflowException: Bash command failed. Exit code 1",
       "sha256": "8e806afe29e95ef80a6f29d8e23b434a02ce8bf6dc0d9280c1cc193a3c3690a9",
@@ -146,7 +146,7 @@
       "source": "alert",
       "component": "airflow",
       "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/993d5620-7e14-559d-94b9-ffbd5c79af91",
-      "retrieved_at": "2026-12-26T05:49:29.780820Z",
+      "retrieved_at": "2026-12-26T14:52:31.555030Z",
       "observed_at": "2026-12-20T08:45:12Z",
       "redacted_content": "{\"alert_name\": \"AirflowTaskFailed\", \"dag_id\": \"dag_hourly_shipment_metrics\", \"task_id\": \"dbt_aggregate_shipments\", \"execution_date\": \"2026-12-20T08:00:00Z\", \"state\": \"failed\", \"try_number\": 3, \"severity\": \"critical\"}",
       "sha256": "dc744acf708fa5dd1720bfe11dc6f976719198e24dcbb918d82c6aef676eaed2",
@@ -157,117 +157,119 @@
       "source": "metric",
       "component": "bigquery",
       "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/1a52750e-16ec-5e2d-8fcd-2a87f8b54376",
-      "retrieved_at": "2026-12-26T05:49:29.780820Z",
+      "retrieved_at": "2026-12-26T14:52:31.555030Z",
       "observed_at": "2026-12-20T08:50:00Z",
       "redacted_content": "metric: bigquery.googleapis.com/query/count\nfilter: dataset_id=\"shipment_analytics_prod\" AND status=\"FAILURE\"\ntimestamps: [\"08:20:00\", \"08:30:00\", \"08:40:00\", \"08:50:00\"]\nvalues: [0, 4, 38, 42]",
       "sha256": "2b8b7a3f3ccae9d28cc603c090c5dfeb0e92d6817f9fe8de163feed26d9b1965",
       "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
     },
     {
-      "id": "d96c709f-33d3-5ca7-9dfb-a31570f11256",
+      "id": "55e14d5f-906d-54e1-917e-3f18b20679f0",
+      "source": "change",
+      "component": "terraform",
+      "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/84164691-079b-57a6-b2ec-e897cbd58e19",
+      "retrieved_at": "2026-12-26T14:52:32.753168Z",
+      "observed_at": "2026-12-20T08:28:44Z",
+      "redacted_content": "Terraform Cloud Run ID: run-9fK3mN7qP0xL2\nWorkspace: infra-security-prod\nApplied by: deployment-bot\nDiff summary:\n~ resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\" {\n      id          = \"projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key/roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n      role        = \"roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n    ~ members     = [\n        - \"serviceAccount:service-948271049281@[REDACTED]\",\n        + \"serviceAccount:dataflow-worker-sa@[REDACTED]\",\n      ]\n  }",
+      "sha256": "5a13efef218960542bcd3ce884324934293fe537df5dd8209deb5b78da1c49ef",
+      "tool_event_id": "214f1930-8d91-5e7a-a13d-6063bdad5788"
+    },
+    {
+      "id": "cc2f9f14-ed60-53a7-b798-b44cda2e8fc3",
       "source": "log",
       "component": "dbt",
       "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/60c4b834-b609-5f88-8c01-918141bc3b54",
-      "retrieved_at": "2026-12-26T05:49:32.258979Z",
+      "retrieved_at": "2026-12-26T14:52:32.753168Z",
       "observed_at": "2026-12-20T08:45:05Z",
-      "redacted_content": "08:45:05.802 [error] [Thread-1]: Database Error in model stg_shipment_events (models/staging/stg_shipment_events.sql)\n  403 Access Denied: BigQuery BigQuery: Permission 'cloudkms.cryptoKeyVersions.useToDecrypt' denied on resource 'projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key' (or it may not exist).\n  Caller: [REDACTED]\n  compiled Code at target/compiled/shipment_analytics/models/staging/stg_shipment_events.sql",
-      "sha256": "e1a4ebbc20be513fa2ccfac4a832ec8a801cb9147c13e5391e2195d1a2f666e4",
-      "tool_event_id": "0429d802-900b-56a6-9f49-d0ceee89f650"
+      "redacted_content": "08:45:05.802 [error] [Thread-1]: Database Error in model stg_shipment_events (models/staging/stg_shipment_events.sql)\n  403 Access Denied: BigQuery BigQuery: Permission 'cloudkms.cryptoKeyVersions.useToDecrypt' denied on resource 'projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key' (or it may not exist).\n  Caller: service-948271049281@[REDACTED]\n  compiled Code at target/compiled/shipment_analytics/models/staging/stg_shipment_events.sql",
+      "sha256": "44d312a046514fb927ff4dbc00b9d2c487d091cd0854ee11c153e6d2a9f8b205",
+      "tool_event_id": "214f1930-8d91-5e7a-a13d-6063bdad5788"
     },
     {
       "id": "6c806412-4e4b-5bde-92b5-6fc39e5a08a5",
       "source": "log",
       "component": "dbt",
       "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/60c4b834-b609-5f88-8c01-918141bc3b54",
-      "retrieved_at": "2026-12-26T05:49:32.263216Z",
+      "retrieved_at": "2026-12-26T14:52:32.755811Z",
       "observed_at": "2026-12-20T08:45:05Z",
-      "redacted_content": "08:45:05.802 [error] [Thread-1]: Database Error in model stg_shipment_events (models/staging/stg_shipment_events.sql)\n  403 Access Denied: BigQuery BigQuery: Permission 'cloudkms.cryptoKeyVersions.useToDecrypt' denied on resource 'projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key' (or it may not exist).\n  Caller: [REDACTED]\n  compiled Code at target/compiled/shipment_analytics/models/staging/stg_shipment_events.sql",
-      "sha256": "e1a4ebbc20be513fa2ccfac4a832ec8a801cb9147c13e5391e2195d1a2f666e4",
+      "redacted_content": "08:45:05.802 [error] [Thread-1]: Database Error in model stg_shipment_events (models/staging/stg_shipment_events.sql)\n  403 Access Denied: BigQuery BigQuery: Permission 'cloudkms.cryptoKeyVersions.useToDecrypt' denied on resource 'projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key' (or it may not exist).\n  Caller: service-948271049281@[REDACTED]\n  compiled Code at target/compiled/shipment_analytics/models/staging/stg_shipment_events.sql",
+      "sha256": "44d312a046514fb927ff4dbc00b9d2c487d091cd0854ee11c153e6d2a9f8b205",
       "tool_event_id": "39e9ba48-e4f5-5373-a445-ebefdf5e7f76"
     },
     {
-      "id": "8e6ec8ca-9e3b-57a4-a0b0-3e063c45ac7b",
-      "source": "configuration",
-      "component": "terraform",
-      "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/572f2e40-749c-5a1a-a47f-28a1844ab863",
-      "retrieved_at": "2026-12-26T05:49:32.264391Z",
-      "observed_at": "2026-12-20T08:28:00Z",
-      "redacted_content": "resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\" {\n  crypto_key_id = google_kms_crypto_key.bq_key.id\n  role          = \"roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n  members = [\n    \"serviceAccount:[REDACTED]\",\n  ]\n}",
-      "sha256": "1fe313d4ada50e9255cb83edc940ae3e49dc1b9a3b8a5c7ec1315a47788e7ce2",
-      "tool_event_id": "03e8a950-3f5e-57bf-9ccb-1c5e72f6d876"
-    },
-    {
-      "id": "d4d4214e-1458-506a-aa83-429a01ef00a7",
+      "id": "329a1dfc-7609-5f17-a98a-43c2e551ca45",
       "source": "change",
       "component": "terraform",
       "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/84164691-079b-57a6-b2ec-e897cbd58e19",
-      "retrieved_at": "2026-12-26T05:49:32.264391Z",
+      "retrieved_at": "2026-12-26T14:52:32.757756Z",
       "observed_at": "2026-12-20T08:28:44Z",
-      "redacted_content": "Terraform Cloud Run ID: run-9fK3mN7qP0xL2\nWorkspace: infra-security-prod\nApplied by: deployment-bot\nDiff summary:\n~ resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\" {\n      id          = \"projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key/roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n      role        = \"roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n    ~ members     = [\n        - \"serviceAccount:[REDACTED]\",\n        + \"serviceAccount:[REDACTED]\",\n      ]\n  }",
-      "sha256": "603d18a079005817cd2060ce9707720098c94a5dd6dcc914be35966e5386637c",
-      "tool_event_id": "03e8a950-3f5e-57bf-9ccb-1c5e72f6d876"
+      "redacted_content": "Terraform Cloud Run ID: run-9fK3mN7qP0xL2\nWorkspace: infra-security-prod\nApplied by: deployment-bot\nDiff summary:\n~ resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\" {\n      id          = \"projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key/roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n      role        = \"roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n    ~ members     = [\n        - \"serviceAccount:service-948271049281@[REDACTED]\",\n        + \"serviceAccount:dataflow-worker-sa@[REDACTED]\",\n      ]\n  }",
+      "sha256": "5a13efef218960542bcd3ce884324934293fe537df5dd8209deb5b78da1c49ef",
+      "tool_event_id": "34107f65-f957-5c12-a654-3b37591e6d7c"
     },
     {
-      "id": "0a0d3a5d-c1bd-5133-b25a-b393b0a98333",
-      "source": "execution",
-      "component": "airflow",
-      "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/fe5617be-5377-5506-84d1-d9106d61458c",
-      "retrieved_at": "2026-12-26T05:49:32.265784Z",
-      "observed_at": "2026-12-20T08:45:08Z",
-      "redacted_content": "[2026-12-20 08:45:08,114] {taskinstance.py:1150} ERROR - Task failed with exception:\nTraceback (most recent call last):\n  File \"/usr/local/lib/python3.10/site-packages/airflow/operators/bash.py\", line 180, in execute\n    raise AirflowException(f\"Bash command failed. Exit code {returncode}\")\nairflow.exceptions.AirflowException: Bash command failed. Exit code 1",
-      "sha256": "8e806afe29e95ef80a6f29d8e23b434a02ce8bf6dc0d9280c1cc193a3c3690a9",
-      "tool_event_id": "579ce222-5101-5e8e-a032-58c63b57b6f2"
+      "id": "427ba3d4-c9fc-5881-b384-f3565ee57676",
+      "source": "log",
+      "component": "dbt",
+      "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/60c4b834-b609-5f88-8c01-918141bc3b54",
+      "retrieved_at": "2026-12-26T14:52:32.757756Z",
+      "observed_at": "2026-12-20T08:45:05Z",
+      "redacted_content": "08:45:05.802 [error] [Thread-1]: Database Error in model stg_shipment_events (models/staging/stg_shipment_events.sql)\n  403 Access Denied: BigQuery BigQuery: Permission 'cloudkms.cryptoKeyVersions.useToDecrypt' denied on resource 'projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key' (or it may not exist).\n  Caller: service-948271049281@[REDACTED]\n  compiled Code at target/compiled/shipment_analytics/models/staging/stg_shipment_events.sql",
+      "sha256": "44d312a046514fb927ff4dbc00b9d2c487d091cd0854ee11c153e6d2a9f8b205",
+      "tool_event_id": "34107f65-f957-5c12-a654-3b37591e6d7c"
     },
     {
-      "id": "f7d4f929-d65c-5b80-8cde-426b347eb338",
-      "source": "execution",
-      "component": "airflow",
-      "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/fe5617be-5377-5506-84d1-d9106d61458c",
-      "retrieved_at": "2026-12-26T05:49:32.267282Z",
-      "observed_at": "2026-12-20T08:45:08Z",
-      "redacted_content": "[2026-12-20 08:45:08,114] {taskinstance.py:1150} ERROR - Task failed with exception:\nTraceback (most recent call last):\n  File \"/usr/local/lib/python3.10/site-packages/airflow/operators/bash.py\", line 180, in execute\n    raise AirflowException(f\"Bash command failed. Exit code {returncode}\")\nairflow.exceptions.AirflowException: Bash command failed. Exit code 1",
-      "sha256": "8e806afe29e95ef80a6f29d8e23b434a02ce8bf6dc0d9280c1cc193a3c3690a9",
-      "tool_event_id": "fc00679a-7eb6-5d59-bbe4-62b9061f2383"
+      "id": "05b5e8aa-63c1-5c73-819b-7f43d0b94894",
+      "source": "log",
+      "component": "dbt",
+      "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/60c4b834-b609-5f88-8c01-918141bc3b54",
+      "retrieved_at": "2026-12-26T14:52:32.759407Z",
+      "observed_at": "2026-12-20T08:45:05Z",
+      "redacted_content": "08:45:05.802 [error] [Thread-1]: Database Error in model stg_shipment_events (models/staging/stg_shipment_events.sql)\n  403 Access Denied: BigQuery BigQuery: Permission 'cloudkms.cryptoKeyVersions.useToDecrypt' denied on resource 'projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key' (or it may not exist).\n  Caller: service-948271049281@[REDACTED]\n  compiled Code at target/compiled/shipment_analytics/models/staging/stg_shipment_events.sql",
+      "sha256": "44d312a046514fb927ff4dbc00b9d2c487d091cd0854ee11c153e6d2a9f8b205",
+      "tool_event_id": "e1cb38bd-81b1-5bc2-a970-5d82fa5b63f3"
+    },
+    {
+      "id": "a451a8a8-ebb4-532c-a885-f4f9e4e96fa0",
+      "source": "log",
+      "component": "dbt",
+      "locator": "bundle:f0ade9b4-3fe4-56b8-8950-12c194154596/60c4b834-b609-5f88-8c01-918141bc3b54",
+      "retrieved_at": "2026-12-26T14:52:32.760682Z",
+      "observed_at": "2026-12-20T08:45:05Z",
+      "redacted_content": "08:45:05.802 [error] [Thread-1]: Database Error in model stg_shipment_events (models/staging/stg_shipment_events.sql)\n  403 Access Denied: BigQuery BigQuery: Permission 'cloudkms.cryptoKeyVersions.useToDecrypt' denied on resource 'projects/logistics-platform-prod/locations/us-central1/keyRings/analytics-kms-ring/cryptoKeys/bq-analytics-key' (or it may not exist).\n  Caller: service-948271049281@[REDACTED]\n  compiled Code at target/compiled/shipment_analytics/models/staging/stg_shipment_events.sql",
+      "sha256": "44d312a046514fb927ff4dbc00b9d2c487d091cd0854ee11c153e6d2a9f8b205",
+      "tool_event_id": "cdf5aa53-39cf-5628-a67e-9bd040b6747c"
     }
   ],
   "hypotheses": [
     {
       "id": "df3f11de-ed94-5462-8325-cc1d4f85db57",
-      "statement": "KMS permission revocation caused dbt model failure and Airflow task failure.",
+      "statement": "A recent IAM change removed the necessary KMS decryption permissions for the service account executing the dbt models, causing BigQuery access denial.",
       "status": "supported",
       "supporting_evidence_ids": [
-        "9e56f27c-5af9-5b46-87c0-baaafea2566f"
+        "9e56f27c-5af9-5b46-87c0-baaafea2566f",
+        "bf2b4647-8419-5d47-aca1-fe104eba1708"
       ],
       "refuting_evidence_ids": [],
       "missing_evidence": []
     },
     {
       "id": "56731fd0-9fbe-510a-91b8-c59228e16cf9",
-      "statement": "IAM role loss prevented dbt service account from decrypting BigQuery data.",
-      "status": "supported",
-      "supporting_evidence_ids": [
+      "statement": "The KMS key configuration for the BigQuery dataset was modified, rendering existing data inaccessible to the service account running the dbt transformation.",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "refuting_evidence_ids": [
         "9e56f27c-5af9-5b46-87c0-baaafea2566f"
       ],
-      "refuting_evidence_ids": [],
       "missing_evidence": []
     },
     {
       "id": "d2c97a21-2e0b-5b13-a553-8a8b3541e63a",
-      "statement": "Airflow BashOperator misconfiguration caused task exit code 1 unrelated to dbt errors.",
+      "statement": "An upstream schema change occurred in the source tables, causing the dbt model to fail during execution, similar to a previous incident.",
       "status": "rejected",
       "supporting_evidence_ids": [],
       "refuting_evidence_ids": [
-        "6dfaf605-310a-5689-9ef5-a97955c66a81"
-      ],
-      "missing_evidence": []
-    },
-    {
-      "id": "7a40e8c3-e486-54af-b6f0-4715745ad693",
-      "statement": "Prior schema change removed column 'carrier_code', masked by KMS issue.",
-      "status": "rejected",
-      "supporting_evidence_ids": [],
-      "refuting_evidence_ids": [
-        "ab29afaf-e66a-5334-8c09-b4d9d964eb7d"
+        "bf2b4647-8419-5d47-aca1-fe104eba1708"
       ],
       "missing_evidence": []
     }
@@ -375,11 +377,10 @@
   ],
   "dependencies": [
     {
-      "upstream": "terraform",
+      "upstream": "bigquery",
       "downstream": "dbt",
       "relation": "depends_on",
       "evidence_ids": [
-        "9e56f27c-5af9-5b46-87c0-baaafea2566f",
         "bf2b4647-8419-5d47-aca1-fe104eba1708"
       ]
     }
@@ -387,14 +388,10 @@
   "blast_radius": {
     "origin": "terraform",
     "upstream": [],
-    "downstream": [
-      "dbt"
-    ],
-    "evidence_ids": [
-      "9e56f27c-5af9-5b46-87c0-baaafea2566f",
-      "bf2b4647-8419-5d47-aca1-fe104eba1708"
-    ],
+    "downstream": [],
+    "evidence_ids": [],
     "limits": [
+      "No declared dependency edges connect to terraform; additional dependencies may exist",
       "1 dependency link was read from the records, not declared"
     ]
   },
@@ -410,7 +407,7 @@
     },
     "root_cause": {
       "id": "cc74fc83-5966-555e-9ac6-1d428bad809e",
-      "statement": "KMS IAM binding change revoked permission for the dbt service account, causing decryption denial.",
+      "statement": "A Terraform script applied by deployment-bot removed the service account from the KMS crypto key IAM binding, causing access denial errors when dbt attempted to read BigQuery data encrypted with that key.",
       "evidence_ids": [
         "9e56f27c-5af9-5b46-87c0-baaafea2566f"
       ]
@@ -419,23 +416,23 @@
     "causal_claims": [
       {
         "id": "729a7680-8892-57f0-9d19-40e779efae8d",
-        "statement": "Terraform change revoked KMS IAM binding for dbt service account.",
+        "statement": "Terraform deployment removed the IAM binding for the dbt service account on the KMS crypto key.",
         "evidence_ids": [
           "9e56f27c-5af9-5b46-87c0-baaafea2566f"
         ]
       },
       {
-        "id": "7c659b4b-09d3-5073-bd1b-843f92eb681d",
-        "statement": "Airflow BashOperator task dbt_aggregate_shipments exited with code 1 due to dbt error.",
+        "id": "e983b0a9-36dc-5df6-a7a7-6c2e1c72e845",
+        "statement": "dbt model execution failed with a 403 Access Denied error due to missing KMS decryption permission.",
         "evidence_ids": [
-          "6dfaf605-310a-5689-9ef5-a97955c66a81"
+          "bf2b4647-8419-5d47-aca1-fe104eba1708"
         ]
       },
       {
-        "id": "f1921f3e-da9c-5885-b77b-6904d4846e43",
-        "statement": "Airflow alert fired after three retries of the failed task.",
+        "id": "7c659b4b-09d3-5073-bd1b-843f92eb681d",
+        "statement": "Airflow DAG task failed after 3 retries because the underlying dbt command exited with a failure code.",
         "evidence_ids": [
-          "2b987764-16ea-534e-b149-feb348df2a2d"
+          "6dfaf605-310a-5689-9ef5-a97955c66a81"
         ]
       }
     ],
@@ -449,80 +446,117 @@
       },
       {
         "cause_claim_id": "729a7680-8892-57f0-9d19-40e779efae8d",
-        "effect_claim_id": "7c659b4b-09d3-5073-bd1b-843f92eb681d",
+        "effect_claim_id": "e983b0a9-36dc-5df6-a7a7-6c2e1c72e845",
         "evidence_ids": [
           "9e56f27c-5af9-5b46-87c0-baaafea2566f",
+          "bf2b4647-8419-5d47-aca1-fe104eba1708"
+        ]
+      },
+      {
+        "cause_claim_id": "e983b0a9-36dc-5df6-a7a7-6c2e1c72e845",
+        "effect_claim_id": "7c659b4b-09d3-5073-bd1b-843f92eb681d",
+        "evidence_ids": [
+          "bf2b4647-8419-5d47-aca1-fe104eba1708",
           "6dfaf605-310a-5689-9ef5-a97955c66a81"
         ]
       },
       {
         "cause_claim_id": "7c659b4b-09d3-5073-bd1b-843f92eb681d",
-        "effect_claim_id": "f1921f3e-da9c-5885-b77b-6904d4846e43",
-        "evidence_ids": [
-          "6dfaf605-310a-5689-9ef5-a97955c66a81",
-          "2b987764-16ea-534e-b149-feb348df2a2d"
-        ]
-      },
-      {
-        "cause_claim_id": "f1921f3e-da9c-5885-b77b-6904d4846e43",
         "effect_claim_id": "55afd451-28bf-5232-83c8-9f76b38dc605",
         "evidence_ids": [
-          "2b987764-16ea-534e-b149-feb348df2a2d",
+          "6dfaf605-310a-5689-9ef5-a97955c66a81",
           "ab29afaf-e66a-5334-8c09-b4d9d964eb7d",
-          "6dfaf605-310a-5689-9ef5-a97955c66a81"
+          "2b987764-16ea-534e-b149-feb348df2a2d"
         ]
       }
     ],
-    "confidence": 0.7,
-    "confidence_rationale": "Direct error logs and Terraform diff clearly link KMS permission revocation to dbt failure and the Airflow alert. Verified against 3 quoted record(s): signatures also matched identity_connectivity; 1 unverified citation(s) were dropped.",
+    "confidence": 0.9,
+    "confidence_rationale": "Terraform apply logs and dbt error logs explicitly confirm the removal of the service account from the KMS crypto key IAM binding and the resulting 403 access denied errors. Verified against 3 quoted record(s): 1 unverified citation(s) were dropped.",
     "missing_evidence": []
   },
   "recommendations": [
     {
       "action": "configuration",
       "status": "proposed",
-      "description": "Restore the dbt service account to the KMS IAM binding to re-grant decryption permissions.",
-      "location": "google_kms_crypto_key_iam_binding.bq_kms_binding",
-      "proposed_patch": "--- a/terraform/infra-security-prod/kms.tf\n+++ b/terraform/infra-security-prod/kms.tf\n@@ -1,5 +1,6 @@\n resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\" {\n   crypto_key_id = google_kms_crypto_key.bq_key.id\n   role          = \"roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n   members = [\n+    \"serviceAccount:[REDACTED]\",\n     \"serviceAccount:[REDACTED]\",\n   ]\n }",
-      "justification": "The proven cause is the removal of the dbt service account from the KMS IAM binding. Restoring this specific member re-grants the required `cloudkms.cryptoKeyVersions.useToDecrypt` permission, directly resolving the 403 Access Denied error. This is the smallest change as it only adds back the missing permission without altering other security settings.",
+      "description": "Restore the dbt service account to the KMS crypto key IAM binding to resolve the 403 Access Denied error.",
+      "location": "resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\"",
+      "proposed_patch": "--- infra-security-prod\n+++ infra-security-prod\n@@ -3,5 +3,6 @@\n   role          = \"roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n   members = [\n     \"serviceAccount:dataflow-worker-sa@[REDACTED]\",\n+    \"serviceAccount:service-948271049281@[REDACTED]\",\n   ]\n }",
+      "justification": "The dbt service account was inadvertently removed during a Terraform deployment, causing decryption failures. Adding the service account back to the IAM binding restores the necessary permissions for dbt to access encrypted BigQuery data.",
       "patch_check": {
         "status": "supported",
         "notes": [
-          "All 7 removed/context line(s) matched retrieved records.",
-          "Contains a masked value ([REDACTED]); a human reviewer must fill in the actual value.",
-          "Target location 'google_kms_crypto_key_iam_binding.bq_kms_binding' was not named in the retrieved records."
+          "All 5 removed/context line(s) matched retrieved records.",
+          "Contains a masked value ([REDACTED]); a human reviewer must fill in the actual value."
         ]
       },
       "risks": [
-        "If the service account was intentionally removed for security reasons, this change re-exposes the key to that account.",
-        "Terraform state drift if the manual change was not tracked."
+        "Potential conflict if the service account was intentionally removed for security reasons.",
+        "Over-permissioning if the service account no longer requires access to this specific key."
       ],
       "impacted_components": [
         "terraform",
-        "airflow",
-        "dbt"
+        "airflow"
       ],
       "validation": [
-        "Run `terraform plan` to verify the addition of the service account to the binding.",
-        "Apply the change and verify the IAM policy in GCP console includes the dbt service account.",
-        "Trigger a manual run of the `dbt_aggregate_shipments` task in Airflow and confirm it completes successfully.",
-        "Check BigQuery query logs for the `shipment_analytics_prod` dataset to ensure no new 403 errors occur."
+        "Verify the IAM binding update in the Terraform plan output.",
+        "Run the dbt model manually to confirm the 403 error is resolved.",
+        "Check BigQuery query failure metrics to ensure they return to baseline."
       ],
       "rollback": [
-        "Remove the service account from the `members` list in the Terraform configuration.",
-        "Run `terraform apply` to remove the permission from the KMS key."
+        "Revert the Terraform configuration change to remove the service account again.",
+        "Apply the Terraform configuration to re-enforce the previous state."
       ],
       "evidence_ids": [
         "9e56f27c-5af9-5b46-87c0-baaafea2566f"
       ]
     }
   ],
+  "guard": {
+    "status": "proven",
+    "title": "Stops removal of required service accounts from KMS crypto key IAM bindings",
+    "rule": {
+      "kind": "access",
+      "place": "google_kms_crypto_key_iam_binding.bq_kms_binding",
+      "field": null,
+      "good_values": [],
+      "bad_values": [],
+      "minimum": null,
+      "maximum": null,
+      "fragments": [],
+      "roles": [
+        "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+      ],
+      "accounts": [
+        "serviceAccount:service-948271049281@[REDACTED]"
+      ],
+      "allowed": []
+    },
+    "checks": [
+      {
+        "version": "before_change",
+        "result": "passes"
+      },
+      {
+        "version": "bad_version",
+        "result": "blocked"
+      },
+      {
+        "version": "proposed_fix",
+        "result": "passes"
+      }
+    ],
+    "minutes_before_alert": 16,
+    "missing": [],
+    "evidence_ids": [
+      "9e56f27c-5af9-5b46-87c0-baaafea2566f"
+    ]
+  },
   "tool_events": [
     {
       "id": "2f9798b6-f8ef-5080-927f-e3bf64d07406",
       "tool": "list_records",
-      "started_at": "2026-12-26T05:49:29.780820Z",
-      "finished_at": "2026-12-26T05:49:29.781976Z",
+      "started_at": "2026-12-26T14:52:31.555030Z",
+      "finished_at": "2026-12-26T14:52:31.556350Z",
       "status": "success",
       "evidence_ids": [
         "ab29afaf-e66a-5334-8c09-b4d9d964eb7d",
@@ -542,8 +576,8 @@
     {
       "id": "4dc5b09e-efae-569f-a6ce-ea9f03b7aa76",
       "tool": "search",
-      "started_at": "2026-12-26T05:49:29.782701Z",
-      "finished_at": "2026-12-26T05:49:29.783650Z",
+      "started_at": "2026-12-26T14:52:31.557184Z",
+      "finished_at": "2026-12-26T14:52:31.558309Z",
       "status": "success",
       "evidence_ids": [],
       "error_code": null
@@ -551,28 +585,29 @@
     {
       "id": "a7ef8865-762c-5da0-921e-2890eab1bbc4",
       "tool": "search",
-      "started_at": "2026-12-26T05:49:29.783675Z",
-      "finished_at": "2026-12-26T05:49:29.784592Z",
+      "started_at": "2026-12-26T14:52:31.558340Z",
+      "finished_at": "2026-12-26T14:52:31.559419Z",
       "status": "success",
       "evidence_ids": [],
       "error_code": null
     },
     {
-      "id": "0429d802-900b-56a6-9f49-d0ceee89f650",
+      "id": "214f1930-8d91-5e7a-a13d-6063bdad5788",
       "tool": "search",
-      "started_at": "2026-12-26T05:49:32.258979Z",
-      "finished_at": "2026-12-26T05:49:32.263040Z",
+      "started_at": "2026-12-26T14:52:32.753168Z",
+      "finished_at": "2026-12-26T14:52:32.755703Z",
       "status": "success",
       "evidence_ids": [
-        "d96c709f-33d3-5ca7-9dfb-a31570f11256"
+        "55e14d5f-906d-54e1-917e-3f18b20679f0",
+        "cc2f9f14-ed60-53a7-b798-b44cda2e8fc3"
       ],
       "error_code": null
     },
     {
       "id": "39e9ba48-e4f5-5373-a445-ebefdf5e7f76",
       "tool": "search",
-      "started_at": "2026-12-26T05:49:32.263216Z",
-      "finished_at": "2026-12-26T05:49:32.264323Z",
+      "started_at": "2026-12-26T14:52:32.755811Z",
+      "finished_at": "2026-12-26T14:52:32.757651Z",
       "status": "success",
       "evidence_ids": [
         "6c806412-4e4b-5bde-92b5-6fc39e5a08a5"
@@ -580,36 +615,36 @@
       "error_code": null
     },
     {
-      "id": "03e8a950-3f5e-57bf-9ccb-1c5e72f6d876",
+      "id": "34107f65-f957-5c12-a654-3b37591e6d7c",
       "tool": "search",
-      "started_at": "2026-12-26T05:49:32.264391Z",
-      "finished_at": "2026-12-26T05:49:32.265732Z",
+      "started_at": "2026-12-26T14:52:32.757756Z",
+      "finished_at": "2026-12-26T14:52:32.759336Z",
       "status": "success",
       "evidence_ids": [
-        "8e6ec8ca-9e3b-57a4-a0b0-3e063c45ac7b",
-        "d4d4214e-1458-506a-aa83-429a01ef00a7"
+        "329a1dfc-7609-5f17-a98a-43c2e551ca45",
+        "427ba3d4-c9fc-5881-b384-f3565ee57676"
       ],
       "error_code": null
     },
     {
-      "id": "579ce222-5101-5e8e-a032-58c63b57b6f2",
+      "id": "e1cb38bd-81b1-5bc2-a970-5d82fa5b63f3",
       "tool": "search",
-      "started_at": "2026-12-26T05:49:32.265784Z",
-      "finished_at": "2026-12-26T05:49:32.267178Z",
+      "started_at": "2026-12-26T14:52:32.759407Z",
+      "finished_at": "2026-12-26T14:52:32.760629Z",
       "status": "success",
       "evidence_ids": [
-        "0a0d3a5d-c1bd-5133-b25a-b393b0a98333"
+        "05b5e8aa-63c1-5c73-819b-7f43d0b94894"
       ],
       "error_code": null
     },
     {
-      "id": "fc00679a-7eb6-5d59-bbe4-62b9061f2383",
+      "id": "cdf5aa53-39cf-5628-a67e-9bd040b6747c",
       "tool": "search",
-      "started_at": "2026-12-26T05:49:32.267282Z",
-      "finished_at": "2026-12-26T05:49:32.268922Z",
+      "started_at": "2026-12-26T14:52:32.760682Z",
+      "finished_at": "2026-12-26T14:52:32.761910Z",
       "status": "success",
       "evidence_ids": [
-        "f7d4f929-d65c-5b80-8cde-426b347eb338"
+        "a451a8a8-ebb4-532c-a885-f4f9e4e96fa0"
       ],
       "error_code": null
     }
@@ -624,73 +659,107 @@
       "output_tokens": null,
       "model_calls": 0,
       "tool_calls": 8,
-      "elapsed_ms": 4,
+      "elapsed_ms": 5,
       "cost_microusd": null
     },
     {
-      "provider": "groq",
-      "model": "openai/gpt-oss-20b",
-      "prompt_version": "reason-v5",
-      "seed": 7,
-      "input_tokens": 2177,
-      "output_tokens": 1129,
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "prompt_version": "reason-v7",
+      "seed": null,
+      "input_tokens": 2452,
+      "output_tokens": 292,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 2465,
+      "elapsed_ms": 1183,
       "cost_microusd": null
     },
     {
-      "provider": "groq",
-      "model": "openai/gpt-oss-120b",
-      "prompt_version": "reason-v5",
-      "seed": 7,
-      "input_tokens": 3807,
-      "output_tokens": 3215,
-      "model_calls": 1,
-      "tool_calls": 0,
-      "elapsed_ms": 4969,
-      "cost_microusd": null
-    },
-    {
-      "provider": "groq",
-      "model": "openai/gpt-oss-120b",
-      "prompt_version": "reason-v5",
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "prompt_version": "reason-v7",
       "seed": 7,
       "input_tokens": null,
       "output_tokens": null,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 246,
+      "elapsed_ms": 56,
       "cost_microusd": null
     },
     {
       "provider": "gemini",
       "model": "gemini-3.5-flash-lite",
-      "prompt_version": "reason-v5",
+      "prompt_version": "reason-v7",
       "seed": null,
-      "input_tokens": 1789,
-      "output_tokens": 353,
+      "input_tokens": 4092,
+      "output_tokens": 1710,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 2586,
+      "elapsed_ms": 4658,
       "cost_microusd": null
     },
     {
-      "provider": "groq",
-      "model": "qwen/qwen3.8-27b",
-      "prompt_version": "reason-v5",
-      "seed": 7,
-      "input_tokens": 1705,
-      "output_tokens": 472,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reason-v7",
+      "seed": null,
+      "input_tokens": 1867,
+      "output_tokens": 412,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 1880,
+      "elapsed_ms": 4135,
+      "cost_microusd": null
+    },
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "prompt_version": "reason-v7",
+      "seed": 7,
+      "input_tokens": null,
+      "output_tokens": null,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 64,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "prompt_version": "reason-v7",
+      "seed": null,
+      "input_tokens": 1867,
+      "output_tokens": 375,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 5225,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reason-v7",
+      "seed": null,
+      "input_tokens": 2107,
+      "output_tokens": 192,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 2327,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reason-v7",
+      "seed": null,
+      "input_tokens": 2235,
+      "output_tokens": 126,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 4656,
       "cost_microusd": null
     }
   ],
-  "missing_evidence": [
-    "Business impact was not declared; severity is an estimate from the cited records"
-  ],
+  "missing_evidence": [],
   "completion": "complete",
   "approval_status": "pending",
   "reviews": []

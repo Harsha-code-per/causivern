@@ -27,7 +27,16 @@ It is built for the data engineer on call. [Who it is for and how it sustains it
 
 ## Results
 
-Another model wrote 18 incidents from the problem statement alone. It never saw our code. Causivern had to name the exact component where each one began, or recognise a false alarm.
+**On incidents it had never seen, Causivern named the right component in 32 of 36 first tries.** Other AI models wrote two sets from the problem statement alone. They never saw our code. Causivern had to name the exact component where each incident began, or recognise a false alarm.
+
+| First try | Right component | Right failure class | Playbooks only, right component |
+|---|---:|---:|---:|
+| First set | 15 of 17 | 8 of 17 | 5 of 18 |
+| Second set, written after the code was frozen | **17 of 19** | 10 of 19 | 5 of 19 |
+
+**Do the guards work?** On the second set, 10 of 17 real incidents got a guard, 5 of them proven on every version. Every guard stops the failure it was written for. Then another model wrote new versions the guards had never seen: they stopped 16 of 30 new forms of the failure, and let 14 of 20 harmless edits through. [Every miss, and why](docs/evaluation-report.md#guards).
+
+**All runs of the first set.** We used it to find and fix bugs, so only run 1 is blind:
 
 | Run | Right component | Right failure class | Confident and wrong | Median time |
 |---|---:|---:|---:|---:|
@@ -38,13 +47,13 @@ Another model wrote 18 incidents from the problem statement alone. It never saw 
 | Live run 4, also states impact and links | 16 of 18 | 10 of 18 | 1 | 24 s |
 | Live run 5, before the fix step | 17 of 18 | 8 of 18 | 1 | 14 s |
 | Live run 6, with the fix step | 16 of 18 | 11 of 18 | 1 | 67 s |
-| **Live run 7, submitted code** | **17 of 18** | **11 of 18** | 1 | 31 s |
+| **Live run 7, before guards were added** | **17 of 18** | **11 of 18** | 1 | 31 s |
 
-Runs 1 and 2 exposed bugs that we fixed before run 3, so no later run is blind. Run 1 is the fair figure for a first encounter. A difference of one or two cases between runs is normal variation. Run 1 has 17 cases because one had not been written yet. All seven cost nothing. [How this was measured](docs/evaluation-report.md).
+A difference of one or two cases between runs is normal variation. Run 1 has 17 cases because one had not been written yet. All seven cost nothing. [How this was measured](docs/evaluation-report.md).
 
 **The proposed fixes** were scored on the 16 incidents that need one, by code, against expected fixes the product never sees:
 
-| Check | Before the fix step | Submitted code |
+| Check | Run 5, before the fix step | Run 7 |
 |---|---:|---:|
 | Right place | 13 of 16 | 16 of 16 |
 | Contains the needed change | 12 of 16 | 12 of 16 |
