@@ -39,6 +39,7 @@ from .model_pool import ModelPool, PoolUnavailable, TaskTier
 
 MAX_TRIES = 3
 NO_GUARD = "No guard could be proven for this incident, so none is proposed"
+UNFINISHED = "The models stopped before a guard was proven, so none is proposed"
 _NOT_SHOWN = {
     "before_change": "No record shows the watched place in a version that worked",
     "proposed_fix": "The proposed fix does not show the watched place in a form code can check",
@@ -333,6 +334,7 @@ async def write_guard(
     best: Guard | None = None
     replace = True
     retry = ""
+    note = NO_GUARD
     for attempt in range(MAX_TRIES):
         prompt = _PROMPT.format(
             component=component,
@@ -360,6 +362,7 @@ async def write_guard(
                 )
             ).value
         except (PoolUnavailable, BudgetExceeded, GatewayError):
+            note = UNFINISHED
             break
         draft = DraftGuard.model_validate(
             {
@@ -387,4 +390,4 @@ async def write_guard(
             f"{draft.model_dump_json(exclude_defaults=True)}. Code tested it: {problem}. "
             "Write a better one.\n"
         )
-    return WrittenGuard(best, () if best else (NO_GUARD,))
+    return WrittenGuard(best, () if best else (note,))

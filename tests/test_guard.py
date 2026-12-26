@@ -298,6 +298,8 @@ def test_a_failed_guard_step_keeps_the_diagnosis_and_the_fix() -> None:
         raise PoolUnavailable("every free model is busy")
 
     package, _, _ = _with(fail)
+    assert any("models stopped before a guard" in n for n in package.missing_evidence)
+    assert not any("could be proven" in n for n in package.missing_evidence)
     assert package.guard is None
     assert package.completion == "complete"
     assert package.recommendations[0].proposed_patch == FIX
