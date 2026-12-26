@@ -69,7 +69,7 @@ async def author(
                     json={
                         "model": model,
                         "messages": [{"role": "user", "content": prompt}],
-                        "max_tokens": 9000,
+                        "max_tokens": 24_000,
                         "temperature": 0.4,
                     },
                 )
@@ -171,7 +171,7 @@ async def main() -> None:
             if not path.name.startswith("false_alarm")
             and not (args.versions / path.name).exists()
         ]
-        async with httpx.AsyncClient(timeout=120) as client:
+        async with httpx.AsyncClient(timeout=300) as client:
             for line in await asyncio.gather(
                 *(author(client, gate, *pair) for pair in todo)
             ):

@@ -28,6 +28,11 @@ AUTHORS = (
         for version in ("3.6", "3.8", "3.7", "3.5")
     ),
     (
+        "https://integrate.api.nvidia.com/v1/chat/completions",
+        "NVIDIA_API_KEY",
+        "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    ),
+    (
         "https://openrouter.ai/api/v1/chat/completions",
         "OPENROUTER_API_KEY",
         "nvidia/nemotron-3.5-super-vl:free",
@@ -108,7 +113,7 @@ async def author(
                     json={
                         "model": model,
                         "messages": [{"role": "user", "content": prompt}],
-                        "max_tokens": 9000,
+                        "max_tokens": 24_000,
                         "temperature": 0.8,
                     },
                 )
@@ -153,8 +158,8 @@ async def main() -> None:
     out = Path(sys.argv[1])
     earlier = Path(sys.argv[2]) if len(sys.argv) == 3 else None
     out.mkdir(parents=True, exist_ok=True)
-    gate = asyncio.Semaphore(8)
-    async with httpx.AsyncClient(timeout=120) as client:
+    gate = asyncio.Semaphore(6)
+    async with httpx.AsyncClient(timeout=300) as client:
         tasks = [
             author(client, gate, out, kind, variant, earlier) for kind, variant in CASES
         ]

@@ -5,15 +5,15 @@
     "incident_id": "5e5c8c09-09d7-52a9-8ed1-890f711241da",
     "revision": 1,
     "state": "awaiting_review",
-    "created_at": "2026-12-26T05:48:12.753542Z",
-    "model_calls": 3,
+    "created_at": "2026-12-26T08:45:12.759434Z",
+    "model_calls": 5,
     "tool_calls": 8
   },
   "events": [
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 1,
-      "occurred_at": "2026-12-26T05:48:12.753491Z",
+      "occurred_at": "2026-12-26T08:45:12.759395Z",
       "kind": "state",
       "summary": "Observed incident bundle and validated read-only scope",
       "evidence_ids": [],
@@ -22,7 +22,7 @@
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 2,
-      "occurred_at": "2026-12-26T05:48:12.753643Z",
+      "occurred_at": "2026-12-26T08:45:12.759546Z",
       "kind": "state",
       "summary": "investigating",
       "evidence_ids": [],
@@ -31,7 +31,7 @@
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 3,
-      "occurred_at": "2026-12-26T05:48:12.754644Z",
+      "occurred_at": "2026-12-26T08:45:12.760543Z",
       "kind": "tool",
       "summary": "read 10 records at offset 0",
       "evidence_ids": [
@@ -51,7 +51,7 @@
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 4,
-      "occurred_at": "2026-12-26T05:48:12.755981Z",
+      "occurred_at": "2026-12-26T08:45:12.761804Z",
       "kind": "tool",
       "summary": "searched for evidence contradicting the api_dependency hypothesis",
       "evidence_ids": [],
@@ -60,7 +60,7 @@
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 5,
-      "occurred_at": "2026-12-26T05:48:12.756614Z",
+      "occurred_at": "2026-12-26T08:45:12.762476Z",
       "kind": "tool",
       "summary": "searched for evidence contradicting the api_dependency hypothesis",
       "evidence_ids": [],
@@ -69,7 +69,7 @@
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 6,
-      "occurred_at": "2026-12-26T05:48:12.757536Z",
+      "occurred_at": "2026-12-26T08:45:12.763358Z",
       "kind": "diagnosis",
       "summary": "complete",
       "evidence_ids": [],
@@ -78,7 +78,7 @@
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 7,
-      "occurred_at": "2026-12-26T05:48:12.757542Z",
+      "occurred_at": "2026-12-26T08:45:12.763364Z",
       "kind": "recommendation",
       "summary": "Add backoff for calls to carrier-integration-service and request a higher quota if needed",
       "evidence_ids": [],
@@ -87,7 +87,7 @@
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 8,
-      "occurred_at": "2026-12-26T05:48:12.757545Z",
+      "occurred_at": "2026-12-26T08:45:12.763368Z",
       "kind": "state",
       "summary": "awaiting_review",
       "evidence_ids": [],
@@ -96,65 +96,65 @@
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 9,
-      "occurred_at": "2026-12-26T05:48:15.286546Z",
+      "occurred_at": "2026-12-26T08:45:15.560879Z",
       "kind": "hypothesis",
-      "summary": "opened api_dependency in carrier-integration-service: The carrier integration service hit the partner API rate limit due to a config change, preventing any carrier rates from being published to Pub/Sub and causing stale data in fct_shipment_quotes.",
+      "summary": "opened api_dependency in carrier-integration-service: The carrier integration service exceeded the partner API rate limit after the config change, preventing data from being fetched and published to Pub/Sub.",
       "evidence_ids": [],
       "tool_event_id": null
     },
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 10,
-      "occurred_at": "2026-12-26T05:48:15.286708Z",
+      "occurred_at": "2026-12-26T08:45:15.561132Z",
       "kind": "hypothesis",
-      "summary": "opened infrastructure_configuration in Dataflow:stream-carrier-rates-to-bq: The Dataflow job failed to read messages from the Pub/Sub subscription due to subscription misconfiguration or resource limits, resulting in no data being loaded into BigQuery.",
+      "summary": "opened pipeline in Dataflow:stream-carrier-rates-to-bq: The Dataflow job did not read any messages from the Pub/Sub subscription due to upstream data loss, causing the staging table to be empty.",
       "evidence_ids": [],
       "tool_event_id": null
     },
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 11,
-      "occurred_at": "2026-12-26T05:48:15.286826Z",
+      "occurred_at": "2026-12-26T08:45:15.561312Z",
       "kind": "hypothesis",
-      "summary": "opened application_framework in dbt-runner: The Helm upgrade of dbt-runner introduced a bug that caused dbt to skip loading data into staging tables, leaving them empty and triggering the freshness test failure.",
+      "summary": "opened gcp_service in Pub/Sub:carrier-rates-raw: The Pub/Sub topic had zero message throughput, indicating a possible misconfiguration or quota issue that stopped data ingestion.",
       "evidence_ids": [],
       "tool_event_id": null
     },
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 12,
-      "occurred_at": "2026-12-26T05:48:15.286920Z",
+      "occurred_at": "2026-12-26T08:45:15.561461Z",
       "kind": "hypothesis",
-      "summary": "opened unknown in Airflow:dag_carrier_rate_ingest: The dbt test threshold or logic is incorrect, causing a false alarm even though data ingestion succeeded.",
+      "summary": "opened unknown in Airflow:dag_carrier_rate_ingest: The freshness test failed due to a misconfigured threshold or scheduling delay, not an actual data issue.",
       "evidence_ids": [],
       "tool_event_id": null
     },
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 13,
-      "occurred_at": "2026-12-26T05:48:15.289857Z",
+      "occurred_at": "2026-12-26T08:45:15.562440Z",
       "kind": "tool",
-      "summary": "searched records for \"RATE_LIMIT_REQUESTS_PER_MIN\": 1 found",
+      "summary": "searched records for \"REQUEST_LIMIT_EXCEEDED\": 1 found",
       "evidence_ids": [
-        "09440c4d-899d-5e68-8f3f-a651eeb44fb3"
+        "db034173-c6d7-517c-b7b5-a36c60be276b"
       ],
-      "tool_event_id": "d8e4f4c9-9ae1-52fa-a28d-0dfa92e66cdf"
+      "tool_event_id": "cde062e2-fa81-52c1-bb24-60965bcf9900"
     },
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 14,
-      "occurred_at": "2026-12-26T05:48:15.291357Z",
+      "occurred_at": "2026-12-26T08:45:15.563323Z",
       "kind": "tool",
-      "summary": "searched records for \"REQUEST_LIMIT_EXCEEDED\": 1 found",
+      "summary": "searched records for \"RATE_LIMIT_REQUESTS_PER_MIN\": 1 found",
       "evidence_ids": [
-        "1411f477-b60f-558d-a428-e884fc537eac"
+        "8ed21301-8db1-522f-bbf7-202aa9b96ab6"
       ],
-      "tool_event_id": "106c703f-09b7-5415-9824-4c592dac292f"
+      "tool_event_id": "6dd27fdb-5967-5a64-b6b2-7664c91c888c"
     },
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 15,
-      "occurred_at": "2026-12-26T05:48:15.292984Z",
+      "occurred_at": "2026-12-26T08:45:15.564102Z",
       "kind": "tool",
       "summary": "searched records for \"No messages read\": 1 found",
       "evidence_ids": [
@@ -165,31 +165,31 @@
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 16,
-      "occurred_at": "2026-12-26T05:48:15.294784Z",
+      "occurred_at": "2026-12-26T08:45:15.564895Z",
       "kind": "tool",
-      "summary": "searched records for \"subscription\": 1 found",
+      "summary": "searched records for \"pubsub.googleapis.com/topic/send_message_count\": 1 found",
       "evidence_ids": [
-        "64e3b4ef-b2c2-5df4-96b3-821062711fee"
+        "4e35a224-cbf4-5c90-8b95-701df57f4185"
       ],
-      "tool_event_id": "76e15b38-4e86-51db-9250-6e6de3060b9d"
+      "tool_event_id": "fefe82bd-e367-5dd6-9edb-e5127070168a"
     },
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 17,
-      "occurred_at": "2026-12-26T05:48:15.296374Z",
+      "occurred_at": "2026-12-26T08:45:15.565691Z",
       "kind": "tool",
-      "summary": "searched records for \"Helm release upgrade\": 1 found",
+      "summary": "searched records for \"topic_id: \"carrier-rates-raw\"\": 1 found",
       "evidence_ids": [
-        "fe843072-7407-5001-aad2-52b4c36120a7"
+        "f0accf30-2db1-5893-8660-798d5ab9860a"
       ],
-      "tool_event_id": "f15390cb-9309-5ce4-bc82-32244ff9c9cc"
+      "tool_event_id": "6662c0a2-ab36-5f1e-96df-64f8d9c9842e"
     },
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 18,
-      "occurred_at": "2026-12-26T05:48:20.960520Z",
+      "occurred_at": "2026-12-26T08:45:21.545789Z",
       "kind": "hypothesis",
-      "summary": "closed as supported: The carrier integration service hit the partner API rate limit due to a config change, preventing carrier rates from being published.",
+      "summary": "closed as supported: The carrier integration service exceeded the partner API rate limit after the config change, preventing data from being fetched and published to Pub/Sub.",
       "evidence_ids": [
         "40c831ee-9d9e-5c73-b933-724f4cad7b01",
         "b529fff7-53a3-5ac2-8b69-62fa6b32bf57"
@@ -199,9 +199,9 @@
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 19,
-      "occurred_at": "2026-12-26T05:48:20.960577Z",
+      "occurred_at": "2026-12-26T08:45:21.545891Z",
       "kind": "hypothesis",
-      "summary": "closed as rejected: The Dataflow job failed to read messages from the Pub/Sub subscription because of misconfiguration or resource limits.",
+      "summary": "closed as supported: The Dataflow job did not read any messages from the Pub/Sub subscription due to upstream data loss, causing the staging table to be empty.",
       "evidence_ids": [
         "0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40"
       ],
@@ -210,21 +210,23 @@
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 20,
-      "occurred_at": "2026-12-26T05:48:20.960611Z",
+      "occurred_at": "2026-12-26T08:45:21.545957Z",
       "kind": "hypothesis",
-      "summary": "closed as rejected: The Helm upgrade of dbt‑runner introduced a bug that caused dbt to skip loading data into staging tables.",
+      "summary": "closed as rejected: The Pub/Sub topic had zero message throughput, indicating a possible misconfiguration or quota issue that stopped data ingestion.",
       "evidence_ids": [
-        "fed20089-f7bf-5b79-9ee5-46b73d6d99d2"
+        "9b54299d-e54f-5cf8-a2bb-0a7080c49232",
+        "b529fff7-53a3-5ac2-8b69-62fa6b32bf57"
       ],
       "tool_event_id": null
     },
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 21,
-      "occurred_at": "2026-12-26T05:48:20.960647Z",
+      "occurred_at": "2026-12-26T08:45:21.546015Z",
       "kind": "hypothesis",
-      "summary": "closed as rejected: The dbt freshness test threshold or logic is incorrect, causing a false alarm.",
+      "summary": "closed as rejected: The freshness test failed due to a misconfigured threshold or scheduling delay, not an actual data issue.",
       "evidence_ids": [
+        "9b54299d-e54f-5cf8-a2bb-0a7080c49232",
         "b086b945-1805-58e3-ba21-3c7f75062b42"
       ],
       "tool_event_id": null
@@ -232,31 +234,40 @@
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 22,
-      "occurred_at": "2026-12-26T05:48:20.964329Z",
+      "occurred_at": "2026-12-26T08:45:21.549888Z",
       "kind": "diagnosis",
-      "summary": "root cause in carrier-integration-service: Rate limit configuration was reduced, causing the carrier‑integration‑service to hit the partner API limit and stop publishing carrier rates. (confidence 0.81)",
+      "summary": "root cause in carrier-integration-service: The RATE_LIMIT_REQUESTS_PER_MIN and API_TIER_KEY configurations for carrier-integration-service were lowered, causing requests to be rejected with a 429 status code and stopping Pub/Sub message ingestion. (confidence 0.75)",
       "evidence_ids": [
-        "40c831ee-9d9e-5c73-b933-724f4cad7b01",
-        "b529fff7-53a3-5ac2-8b69-62fa6b32bf57"
+        "40c831ee-9d9e-5c73-b933-724f4cad7b01"
       ],
       "tool_event_id": null
     },
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 23,
-      "occurred_at": "2026-12-26T05:48:28.610879Z",
+      "occurred_at": "2026-12-26T08:45:23.552686Z",
       "kind": "recommendation",
       "summary": "proposed a configuration change in ConfigMap/carrier-integration-config, patch check: supported. Nothing was applied",
       "evidence_ids": [
-        "40c831ee-9d9e-5c73-b933-724f4cad7b01",
-        "b529fff7-53a3-5ac2-8b69-62fa6b32bf57"
+        "40c831ee-9d9e-5c73-b933-724f4cad7b01"
       ],
       "tool_event_id": null
     },
     {
       "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
       "sequence": 24,
-      "occurred_at": "2026-12-26T05:48:28.611712Z",
+      "occurred_at": "2026-12-26T08:45:24.779982Z",
+      "kind": "recommendation",
+      "summary": "wrote a guard against a repeat, proven: Prevent setting RATE_LIMIT_REQUESTS_PER_MIN below the minimum operational limit of 5000. Nothing was installed",
+      "evidence_ids": [
+        "40c831ee-9d9e-5c73-b933-724f4cad7b01"
+      ],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba",
+      "sequence": 25,
+      "occurred_at": "2026-12-26T08:45:24.780329Z",
       "kind": "state",
       "summary": "Finalized validated package and trace",
       "evidence_ids": [],
@@ -267,8 +278,8 @@
     {
       "id": "2f9798b6-f8ef-5080-927f-e3bf64d07406",
       "tool": "list_records",
-      "started_at": "2026-12-26T05:48:12.753667Z",
-      "finished_at": "2026-12-26T05:48:12.754594Z",
+      "started_at": "2026-12-26T08:45:12.759564Z",
+      "finished_at": "2026-12-26T08:45:12.760506Z",
       "status": "success",
       "evidence_ids": [
         "fed20089-f7bf-5b79-9ee5-46b73d6d99d2",
@@ -287,8 +298,8 @@
     {
       "id": "aa85f6f7-c789-5c7d-b56c-509413ae13f8",
       "tool": "search",
-      "started_at": "2026-12-26T05:48:12.755286Z",
-      "finished_at": "2026-12-26T05:48:12.755965Z",
+      "started_at": "2026-12-26T08:45:12.761097Z",
+      "finished_at": "2026-12-26T08:45:12.761791Z",
       "status": "success",
       "evidence_ids": [],
       "error_code": null
@@ -296,39 +307,39 @@
     {
       "id": "295a8ac1-6001-51ab-874f-3b49e9e79e8a",
       "tool": "search",
-      "started_at": "2026-12-26T05:48:12.756000Z",
-      "finished_at": "2026-12-26T05:48:12.756603Z",
+      "started_at": "2026-12-26T08:45:12.761820Z",
+      "finished_at": "2026-12-26T08:45:12.762466Z",
       "status": "success",
       "evidence_ids": [],
       "error_code": null
     },
     {
-      "id": "d8e4f4c9-9ae1-52fa-a28d-0dfa92e66cdf",
+      "id": "cde062e2-fa81-52c1-bb24-60965bcf9900",
       "tool": "search",
-      "started_at": "2026-12-26T05:48:15.287046Z",
-      "finished_at": "2026-12-26T05:48:15.289808Z",
+      "started_at": "2026-12-26T08:45:15.561549Z",
+      "finished_at": "2026-12-26T08:45:15.562413Z",
       "status": "success",
       "evidence_ids": [
-        "09440c4d-899d-5e68-8f3f-a651eeb44fb3"
+        "db034173-c6d7-517c-b7b5-a36c60be276b"
       ],
       "error_code": null
     },
     {
-      "id": "106c703f-09b7-5415-9824-4c592dac292f",
+      "id": "6dd27fdb-5967-5a64-b6b2-7664c91c888c",
       "tool": "search",
-      "started_at": "2026-12-26T05:48:15.289933Z",
-      "finished_at": "2026-12-26T05:48:15.291316Z",
+      "started_at": "2026-12-26T08:45:15.562480Z",
+      "finished_at": "2026-12-26T08:45:15.563300Z",
       "status": "success",
       "evidence_ids": [
-        "1411f477-b60f-558d-a428-e884fc537eac"
+        "8ed21301-8db1-522f-bbf7-202aa9b96ab6"
       ],
       "error_code": null
     },
     {
       "id": "30e5b301-409e-5043-b93e-8c3405f5598b",
       "tool": "search",
-      "started_at": "2026-12-26T05:48:15.291424Z",
-      "finished_at": "2026-12-26T05:48:15.292951Z",
+      "started_at": "2026-12-26T08:45:15.563362Z",
+      "finished_at": "2026-12-26T08:45:15.564086Z",
       "status": "success",
       "evidence_ids": [
         "4952a833-a5ad-5c24-a107-18ae931591b1"
@@ -336,24 +347,24 @@
       "error_code": null
     },
     {
-      "id": "76e15b38-4e86-51db-9250-6e6de3060b9d",
+      "id": "fefe82bd-e367-5dd6-9edb-e5127070168a",
       "tool": "search",
-      "started_at": "2026-12-26T05:48:15.293049Z",
-      "finished_at": "2026-12-26T05:48:15.294748Z",
+      "started_at": "2026-12-26T08:45:15.564146Z",
+      "finished_at": "2026-12-26T08:45:15.564873Z",
       "status": "success",
       "evidence_ids": [
-        "64e3b4ef-b2c2-5df4-96b3-821062711fee"
+        "4e35a224-cbf4-5c90-8b95-701df57f4185"
       ],
       "error_code": null
     },
     {
-      "id": "f15390cb-9309-5ce4-bc82-32244ff9c9cc",
+      "id": "6662c0a2-ab36-5f1e-96df-64f8d9c9842e",
       "tool": "search",
-      "started_at": "2026-12-26T05:48:15.294855Z",
-      "finished_at": "2026-12-26T05:48:15.296341Z",
+      "started_at": "2026-12-26T08:45:15.564941Z",
+      "finished_at": "2026-12-26T08:45:15.565668Z",
       "status": "success",
       "evidence_ids": [
-        "fe843072-7407-5001-aad2-52b4c36120a7"
+        "f0accf30-2db1-5893-8660-798d5ab9860a"
       ],
       "error_code": null
     }
@@ -364,7 +375,7 @@
       "source": "change",
       "component": "dbt-runner",
       "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/f3580bba-340d-53fc-a424-0b6a6cd5c84f",
-      "retrieved_at": "2026-12-26T05:48:12.753667Z",
+      "retrieved_at": "2026-12-26T08:45:12.759564Z",
       "observed_at": "2026-12-20T06:40:00Z",
       "redacted_content": "Helm release upgrade: chart 'dbt-runner-service' updated from version 1.8.0 to 1.8.1 by deployer-bot in namespace 'data-platform'.",
       "sha256": "f0349979ca8ccf7eea00d22bb7533c49ff5f2d2151901678309b37eef41c7cb9",
@@ -375,7 +386,7 @@
       "source": "configuration",
       "component": "carrier-integration-service",
       "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/7e708f59-4b9b-5c8a-9b64-299f56b7b57e",
-      "retrieved_at": "2026-12-26T05:48:12.753667Z",
+      "retrieved_at": "2026-12-26T08:45:12.759564Z",
       "observed_at": "2026-12-20T07:12:00Z",
       "redacted_content": "--- ConfigMap/carrier-integration-config (active)\n+++ ConfigMap/carrier-integration-config (applied 2026-12-20T07:12:00Z)\n@@ -8,4 +8,4 @@\n   TARGET_ENDPOINT: \"https://api.apex-logistics-partner.net/v2/rates\"\n- RATE_LIMIT_REQUESTS_PER_MIN: \"5000\"\n+ RATE_LIMIT_REQUESTS_PER_MIN: \"60\"\n- API_TIER_KEY: \"prod_tier_enterprise\"\n+ API_TIER_KEY: \"prod_tier_standard\"",
       "sha256": "4f574546f62d2141084f733a54a5bebad677b55b293c4b9208b1983a0133548e",
@@ -386,7 +397,7 @@
       "source": "log",
       "component": "kafka-prod-core",
       "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/785a7bf4-0211-5769-bef1-ffaaf1967dd7",
-      "retrieved_at": "2026-12-26T05:48:12.753667Z",
+      "retrieved_at": "2026-12-26T08:45:12.759564Z",
       "observed_at": "2026-12-20T07:50:11Z",
       "redacted_content": "[2026-12-20 07:50:11,102] INFO [KafkaServer id=2] Partition [shipment-events, 4] leader changed to broker 2. Sync state verified complete.",
       "sha256": "75147c0156e83d81c77f2af167fa22f6ef65d59850fd285a5c6db74c395ce030",
@@ -397,7 +408,7 @@
       "source": "log",
       "component": "carrier-integration-service",
       "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/c232dcfe-a50c-510a-a892-bd69364e45a6",
-      "retrieved_at": "2026-12-26T05:48:12.753667Z",
+      "retrieved_at": "2026-12-26T08:45:12.759564Z",
       "observed_at": "2026-12-20T08:04:12Z",
       "redacted_content": "2026-12-20T08:04:12.891Z [ERROR] com.apex.partner.ClientAdapter: Batch payload dispatch failed to https://api.apex-logistics-partner.net/v2/rates. Response code: 429, Body: {\"code\": \"REQUEST_LIMIT_EXCEEDED\", \"message\": \"API key prod_tier_standard exceeded max rate of 60 requests per minute.\"}",
       "sha256": "1a2593602b1f1adeeaabc0387711e51fac93c93ae6486365fb6b456b5f4c4b2f",
@@ -408,7 +419,7 @@
       "source": "metric",
       "component": "Pub/Sub:carrier-rates-raw",
       "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/88cd6152-f320-5173-88d2-0604c1387712",
-      "retrieved_at": "2026-12-26T05:48:12.753667Z",
+      "retrieved_at": "2026-12-26T08:45:12.759564Z",
       "observed_at": "2026-12-20T08:15:00Z",
       "redacted_content": "pubsub.googleapis.com/topic/send_message_count {topic_id: \"carrier-rates-raw\"}: 0.0 msg/s (previous 1h average: 74.2 msg/s).",
       "sha256": "7e8d604c716fd95564990d229e59f5d34ac24608c94ddddcd4266d846f1958ef",
@@ -419,7 +430,7 @@
       "source": "execution",
       "component": "Airflow:dag_inventory_snapshot",
       "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/22742c38-f8b0-5387-8625-5b5d8ba3ebf5",
-      "retrieved_at": "2026-12-26T05:48:12.753667Z",
+      "retrieved_at": "2026-12-26T08:45:12.759564Z",
       "observed_at": "2026-12-20T08:30:15Z",
       "redacted_content": "DagRun id='manual__2026-12-20T08:30:00Z', task_id='sync_warehouse_stock' execution state changed to SUCCESS. Duration: 14.2s.",
       "sha256": "02a44ef74d175ccdab0fbdfa568785582a6db1ccb46ac6ad211ea10e3c828b29",
@@ -430,7 +441,7 @@
       "source": "log",
       "component": "Dataflow:stream-carrier-rates-to-bq",
       "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/d4d7ba7c-26c0-5f2b-b9c7-371e79ab2b17",
-      "retrieved_at": "2026-12-26T05:48:12.753667Z",
+      "retrieved_at": "2026-12-26T08:45:12.759564Z",
       "observed_at": "2026-12-20T08:35:00Z",
       "redacted_content": "2026-12-20T08:35:00.004Z [WARN] org.apache.beam.sdk.io.gcp.pubsub.PubsubIO: No messages read from subscription projects/logistics-prod/subscriptions/carrier-rates-raw-sub during 30-minute processing window.",
       "sha256": "a8562d348ce1eeab5fa997726533d9a50f557f42a3fb084174b3a69013276004",
@@ -441,7 +452,7 @@
       "source": "metric",
       "component": "BigQuery:logistics_analytics",
       "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/53f3830b-c031-58b5-a6f6-04812843ac82",
-      "retrieved_at": "2026-12-26T05:48:12.753667Z",
+      "retrieved_at": "2026-12-26T08:45:12.759564Z",
       "observed_at": "2026-12-20T08:40:00Z",
       "redacted_content": "bigquery.googleapis.com/query/scanned_bytes {dataset_id: \"logistics_analytics\", table_id: \"dim_warehouses\"}: total_bytes_scanned_count=4521000, avg_query_duration_ms=118.",
       "sha256": "b28282d5a5f3686846bb60bef84793160ce578545d2bba12ef95545b0a75f047",
@@ -452,7 +463,7 @@
       "source": "execution",
       "component": "Airflow:dag_carrier_rate_ingest",
       "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/e8821afc-1484-5e6d-bfd5-fc5143f32688",
-      "retrieved_at": "2026-12-26T05:48:12.753667Z",
+      "retrieved_at": "2026-12-26T08:45:12.759564Z",
       "observed_at": "2026-12-20T08:42:10Z",
       "redacted_content": "Executing task 'run_dbt_staging' in DAG 'dag_carrier_rate_ingest'. Command: 'dbt run --select stg_carrier_rates'. Output: OK created sql table model staging.stg_carrier_rates ... [CREATE TABLE (0.0 rows affected) in 2.1s].",
       "sha256": "3dcf9b7a8ec34d8f682795172c0185e7372345da5fc1f664de1bbfa4a26e6acd",
@@ -463,66 +474,66 @@
       "source": "execution",
       "component": "Airflow:dag_carrier_rate_ingest",
       "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/8d4961f6-69b8-52bb-99e3-9137f9e50414",
-      "retrieved_at": "2026-12-26T05:48:12.753667Z",
+      "retrieved_at": "2026-12-26T08:45:12.759564Z",
       "observed_at": "2026-12-20T08:45:00Z",
       "redacted_content": "Executing task 'test_fct_shipment_quotes_freshness' in DAG 'dag_carrier_rate_ingest'. Output: FAIL 1 - dbt test dbt_utils_source_freshness_fct_shipment_quotes. Query result: max(loaded_at) = 2026-12-20 06:14:22 UTC. Threshold: 120 minutes.",
       "sha256": "9a2485282cebe09d27fb08d6136001edf736ac90f5f601ca98274cc8b7f568bb",
       "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
     },
     {
-      "id": "09440c4d-899d-5e68-8f3f-a651eeb44fb3",
-      "source": "configuration",
-      "component": "carrier-integration-service",
-      "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/7e708f59-4b9b-5c8a-9b64-299f56b7b57e",
-      "retrieved_at": "2026-12-26T05:48:15.287046Z",
-      "observed_at": "2026-12-20T07:12:00Z",
-      "redacted_content": "--- ConfigMap/carrier-integration-config (active)\n+++ ConfigMap/carrier-integration-config (applied 2026-12-20T07:12:00Z)\n@@ -8,4 +8,4 @@\n   TARGET_ENDPOINT: \"https://api.apex-logistics-partner.net/v2/rates\"\n- RATE_LIMIT_REQUESTS_PER_MIN: \"5000\"\n+ RATE_LIMIT_REQUESTS_PER_MIN: \"60\"\n- API_TIER_KEY: \"prod_tier_enterprise\"\n+ API_TIER_KEY: \"prod_tier_standard\"",
-      "sha256": "4f574546f62d2141084f733a54a5bebad677b55b293c4b9208b1983a0133548e",
-      "tool_event_id": "d8e4f4c9-9ae1-52fa-a28d-0dfa92e66cdf"
-    },
-    {
-      "id": "1411f477-b60f-558d-a428-e884fc537eac",
+      "id": "db034173-c6d7-517c-b7b5-a36c60be276b",
       "source": "log",
       "component": "carrier-integration-service",
       "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/c232dcfe-a50c-510a-a892-bd69364e45a6",
-      "retrieved_at": "2026-12-26T05:48:15.289933Z",
+      "retrieved_at": "2026-12-26T08:45:15.561549Z",
       "observed_at": "2026-12-20T08:04:12Z",
       "redacted_content": "2026-12-20T08:04:12.891Z [ERROR] com.apex.partner.ClientAdapter: Batch payload dispatch failed to https://api.apex-logistics-partner.net/v2/rates. Response code: 429, Body: {\"code\": \"REQUEST_LIMIT_EXCEEDED\", \"message\": \"API key prod_tier_standard exceeded max rate of 60 requests per minute.\"}",
       "sha256": "1a2593602b1f1adeeaabc0387711e51fac93c93ae6486365fb6b456b5f4c4b2f",
-      "tool_event_id": "106c703f-09b7-5415-9824-4c592dac292f"
+      "tool_event_id": "cde062e2-fa81-52c1-bb24-60965bcf9900"
+    },
+    {
+      "id": "8ed21301-8db1-522f-bbf7-202aa9b96ab6",
+      "source": "configuration",
+      "component": "carrier-integration-service",
+      "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/7e708f59-4b9b-5c8a-9b64-299f56b7b57e",
+      "retrieved_at": "2026-12-26T08:45:15.562480Z",
+      "observed_at": "2026-12-20T07:12:00Z",
+      "redacted_content": "--- ConfigMap/carrier-integration-config (active)\n+++ ConfigMap/carrier-integration-config (applied 2026-12-20T07:12:00Z)\n@@ -8,4 +8,4 @@\n   TARGET_ENDPOINT: \"https://api.apex-logistics-partner.net/v2/rates\"\n- RATE_LIMIT_REQUESTS_PER_MIN: \"5000\"\n+ RATE_LIMIT_REQUESTS_PER_MIN: \"60\"\n- API_TIER_KEY: \"prod_tier_enterprise\"\n+ API_TIER_KEY: \"prod_tier_standard\"",
+      "sha256": "4f574546f62d2141084f733a54a5bebad677b55b293c4b9208b1983a0133548e",
+      "tool_event_id": "6dd27fdb-5967-5a64-b6b2-7664c91c888c"
     },
     {
       "id": "4952a833-a5ad-5c24-a107-18ae931591b1",
       "source": "log",
       "component": "Dataflow:stream-carrier-rates-to-bq",
       "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/d4d7ba7c-26c0-5f2b-b9c7-371e79ab2b17",
-      "retrieved_at": "2026-12-26T05:48:15.291424Z",
+      "retrieved_at": "2026-12-26T08:45:15.563362Z",
       "observed_at": "2026-12-20T08:35:00Z",
       "redacted_content": "2026-12-20T08:35:00.004Z [WARN] org.apache.beam.sdk.io.gcp.pubsub.PubsubIO: No messages read from subscription projects/logistics-prod/subscriptions/carrier-rates-raw-sub during 30-minute processing window.",
       "sha256": "a8562d348ce1eeab5fa997726533d9a50f557f42a3fb084174b3a69013276004",
       "tool_event_id": "30e5b301-409e-5043-b93e-8c3405f5598b"
     },
     {
-      "id": "64e3b4ef-b2c2-5df4-96b3-821062711fee",
-      "source": "log",
-      "component": "Dataflow:stream-carrier-rates-to-bq",
-      "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/d4d7ba7c-26c0-5f2b-b9c7-371e79ab2b17",
-      "retrieved_at": "2026-12-26T05:48:15.293049Z",
-      "observed_at": "2026-12-20T08:35:00Z",
-      "redacted_content": "2026-12-20T08:35:00.004Z [WARN] org.apache.beam.sdk.io.gcp.pubsub.PubsubIO: No messages read from subscription projects/logistics-prod/subscriptions/carrier-rates-raw-sub during 30-minute processing window.",
-      "sha256": "a8562d348ce1eeab5fa997726533d9a50f557f42a3fb084174b3a69013276004",
-      "tool_event_id": "76e15b38-4e86-51db-9250-6e6de3060b9d"
+      "id": "4e35a224-cbf4-5c90-8b95-701df57f4185",
+      "source": "metric",
+      "component": "Pub/Sub:carrier-rates-raw",
+      "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/88cd6152-f320-5173-88d2-0604c1387712",
+      "retrieved_at": "2026-12-26T08:45:15.564146Z",
+      "observed_at": "2026-12-20T08:15:00Z",
+      "redacted_content": "pubsub.googleapis.com/topic/send_message_count {topic_id: \"carrier-rates-raw\"}: 0.0 msg/s (previous 1h average: 74.2 msg/s).",
+      "sha256": "7e8d604c716fd95564990d229e59f5d34ac24608c94ddddcd4266d846f1958ef",
+      "tool_event_id": "fefe82bd-e367-5dd6-9edb-e5127070168a"
     },
     {
-      "id": "fe843072-7407-5001-aad2-52b4c36120a7",
-      "source": "change",
-      "component": "dbt-runner",
-      "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/f3580bba-340d-53fc-a424-0b6a6cd5c84f",
-      "retrieved_at": "2026-12-26T05:48:15.294855Z",
-      "observed_at": "2026-12-20T06:40:00Z",
-      "redacted_content": "Helm release upgrade: chart 'dbt-runner-service' updated from version 1.8.0 to 1.8.1 by deployer-bot in namespace 'data-platform'.",
-      "sha256": "f0349979ca8ccf7eea00d22bb7533c49ff5f2d2151901678309b37eef41c7cb9",
-      "tool_event_id": "f15390cb-9309-5ce4-bc82-32244ff9c9cc"
+      "id": "f0accf30-2db1-5893-8660-798d5ab9860a",
+      "source": "metric",
+      "component": "Pub/Sub:carrier-rates-raw",
+      "locator": "bundle:5e5c8c09-09d7-52a9-8ed1-890f711241da/88cd6152-f320-5173-88d2-0604c1387712",
+      "retrieved_at": "2026-12-26T08:45:15.564941Z",
+      "observed_at": "2026-12-20T08:15:00Z",
+      "redacted_content": "pubsub.googleapis.com/topic/send_message_count {topic_id: \"carrier-rates-raw\"}: 0.0 msg/s (previous 1h average: 74.2 msg/s).",
+      "sha256": "7e8d604c716fd95564990d229e59f5d34ac24608c94ddddcd4266d846f1958ef",
+      "tool_event_id": "6662c0a2-ab36-5f1e-96df-64f8d9c9842e"
     }
   ],
   "usage": [
@@ -535,43 +546,67 @@
       "output_tokens": null,
       "model_calls": 0,
       "tool_calls": 8,
-      "elapsed_ms": 4,
+      "elapsed_ms": 3,
       "cost_microusd": null
     },
     {
       "provider": "groq",
       "model": "openai/gpt-oss-20b",
-      "prompt_version": "reason-v5",
+      "prompt_version": "reason-v6",
       "seed": 7,
       "input_tokens": 1950,
-      "output_tokens": 1714,
+      "output_tokens": 1604,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 2508,
+      "elapsed_ms": 2777,
       "cost_microusd": null
     },
     {
       "provider": "groq",
       "model": "openai/gpt-oss-120b",
-      "prompt_version": "reason-v5",
+      "prompt_version": "reason-v6",
       "seed": 7,
-      "input_tokens": 3631,
-      "output_tokens": 3549,
+      "input_tokens": null,
+      "output_tokens": null,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 5652,
+      "elapsed_ms": 276,
       "cost_microusd": null
     },
     {
       "provider": "gemini",
       "model": "gemini-3.5-flash-lite",
-      "prompt_version": "reason-v5",
+      "prompt_version": "reason-v6",
       "seed": null,
-      "input_tokens": 1725,
-      "output_tokens": 472,
+      "input_tokens": 3852,
+      "output_tokens": 2532,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 7638,
+      "elapsed_ms": 5680,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reason-v6",
+      "seed": null,
+      "input_tokens": 1776,
+      "output_tokens": 484,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 1995,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reason-v6",
+      "seed": null,
+      "input_tokens": 2034,
+      "output_tokens": 95,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 1213,
       "cost_microusd": null
     }
   ]
