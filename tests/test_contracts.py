@@ -351,3 +351,98 @@ def test_timestamp_normalization_overflow(package, timestamp):
     data["observed_at"] = timestamp
     with pytest.raises(ValidationError, match="outside the UTC datetime range"):
         Signal.model_validate(data)
+
+
+def test_legacy_recorded_evidence_package_still_validates():
+    from pathlib import Path
+
+    raw = (
+        Path(__file__).resolve().parents[1]
+        / "docs/evidence/sql-join-fanout/package.json"
+    ).read_bytes()
+    loaded = ApprovalPackage.model_validate_json(raw)
+    assert loaded.schema_version == "1.0"
+    assert loaded.approval_status == "pending"
+    assert loaded.reviews == ()
+    assert loaded.recommendations[0].justification is None
+    assert loaded.recommendations[0].patch_check is None
+
+
+def test_recommendation_justification_and_patch_check(package):
+    from causivern_contracts.models import PatchCheck
+
+    data = package.model_dump(mode="json")
+    data["recommendations"] = [
+        {
+            "action": "configuration",
+            "description": "Restore expected timeout setting.",
+            "location": "config/pipeline.yaml",
+            "proposed_patch": "- timeout: 5\n+ timeout: 30",
+            "justification": "Smallest fix restoring filter.",
+            "patch_check": {
+                "status": "supported",
+                "notes": ["All context lines matched retrieved evidence."],
+            },
+            "risks": ["Slightly longer wait on failing upstream."],
+            "impacted_components": ["orders-extract"],
+            "validation": ["Re-run synthetic probe."],
+            "rollback": ["Revert timeout to 5."],
+            "evidence_ids": [data["evidence"][0]["id"]],
+        }
+    ]
+    validated = ApprovalPackage.model_validate(data)
+    assert (
+        validated.recommendations[0].justification == "Smallest fix restoring filter."
+    )
+    assert validated.recommendations[0].patch_check == PatchCheck(
+        status="supported",
+        notes=("All context lines matched retrieved evidence.",),
+    )
+
+
+def test_approval_status_requires_matching_review_for_same_run(package):
+    data = package.model_dump(mode="json")
+    data["approval_status"] = "approved"
+    with pytest.raises(ValidationError, match="matching review record"):
+        ApprovalPackage.model_validate(data)
+
+    data["approval_status"] = "rejected"
+    with pytest.raises(ValidationError, match="matching review record"):
+        ApprovalPackage.model_validate(data)
+
+    # Review referencing another run is refused even when status is pending.
+    other_run_review = {
+        "run_id": str(uuid4()),
+        "actor_id": "alice",
+        "decided_at": NOW.isoformat(),
+        "request": {
+            "revision": data["run"]["revision"],
+            "idempotency_key": str(uuid4()),
+            "decision": "approve",
+        },
+    }
+    data["approval_status"] = "pending"
+    data["reviews"] = [other_run_review]
+    with pytest.raises(ValidationError, match="another run"):
+        ApprovalPackage.model_validate(data)
+
+    # Matching review for the same run and revision validates, keeping run.state intact.
+    matching = {
+        **other_run_review,
+        "run_id": data["run"]["id"],
+    }
+    data["approval_status"] = "approved"
+    data["reviews"] = [matching]
+    validated = ApprovalPackage.model_validate(data)
+    assert validated.approval_status == "approved"
+    assert validated.run.state == package.run.state
+
+    # Mismatched revision on review record cannot satisfy approved status.
+    data["reviews"] = [
+        {
+            **matching,
+            "request": {**matching["request"], "revision": data["run"]["revision"] + 1},
+        }
+    ]
+    with pytest.raises(ValidationError, match="matching review record"):
+        ApprovalPackage.model_validate(data)
