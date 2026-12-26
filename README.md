@@ -15,7 +15,7 @@ Built for the Shaastra 2027 FedEx Hackathon at IIT Madras.
 
 When a data pipeline breaks, the alert usually fires far from the cause. In one incident in this repository, Airflow reports stale shipment quotes at 08:45. Airflow is fine. The cause is a config change 93 minutes earlier, in another service, that cut an API limit from 5000 requests a minute to 60.
 
-Causivern read the ten records, tested three explanations and [named that change in 16 seconds](docs/evidence/api-rate-limit/package.md), using free models.
+Causivern read the ten records, tested four explanations and [named that change in 16 seconds](docs/evidence/api-rate-limit/package.md), using free models.
 
 ## Try it in a minute
 
