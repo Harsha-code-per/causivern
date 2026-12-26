@@ -278,6 +278,11 @@ class Diagnosis(Contract):
         return self
 
 
+class PatchCheck(Contract):
+    status: Literal["supported", "unsupported", "not_checked"]
+    notes: tuple[Text, ...] = ()
+
+
 class Recommendation(Contract):
     action: Literal[
         "code",
@@ -292,6 +297,8 @@ class Recommendation(Contract):
     description: Text
     location: Identifier | None = None
     proposed_patch: Text | None = None
+    justification: Text | None = None
+    patch_check: PatchCheck | None = None
     risks: Annotated[tuple[Text, ...], Field(min_length=1)]
     impacted_components: tuple[Identifier, ...]
     validation: Annotated[tuple[Text, ...], Field(min_length=1)]
@@ -466,11 +473,29 @@ class ApprovalPackage(Contract):
     usage: tuple[Usage, ...] = ()
     missing_evidence: tuple[Text, ...] = ()
     completion: Literal["complete", "partial", "false_alarm"]
+    approval_status: Literal["pending", "approved", "rejected", "superseded"] = (
+        "pending"
+    )
+    reviews: tuple[ReviewRecord, ...] = ()
 
     @model_validator(mode="after")
     def validate_integrity(self) -> Self:
         if self.run.state not in (RunState.AWAITING_REVIEW, RunState.FAILED):
             raise ValueError("package requires a finished investigation snapshot")
+        if any(review.run_id != self.run.id for review in self.reviews):
+            raise ValueError("review record references another run")
+        if self.approval_status in ("approved", "rejected"):
+            expected_decision = (
+                "approve" if self.approval_status == "approved" else "reject"
+            )
+            if not any(
+                review.request.decision == expected_decision
+                and review.request.revision == self.run.revision
+                for review in self.reviews
+            ):
+                raise ValueError(
+                    f"{self.approval_status} package requires a matching review record"
+                )
         if self.incident.id != self.run.incident_id:
             raise ValueError("run references a different incident")
         if self.generated_at < self.run.created_at:
