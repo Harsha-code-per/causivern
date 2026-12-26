@@ -118,7 +118,10 @@ async def main() -> None:
     if set(expected_fixes) != {path.stem for path in paths}:
         raise SystemExit("expected fixes must match the unseen cases")
     out = args.out or args.rescore
-    ratings = load_ratings(args.ratings, expected_fixes, out.name if out else None)
+    # A person rates a saved run. A new run has new fixes, so it starts without ratings.
+    ratings = load_ratings(
+        args.ratings, expected_fixes, args.rescore.name if args.rescore else None
+    )
     saved = json.loads(args.rescore.read_text()) if args.rescore else None
     pool = None
     if args.live and saved is None:
@@ -136,7 +139,7 @@ async def main() -> None:
     )
     fix_report = evaluate_fix_predictions(
         expected_fixes,
-        {row["id"]: {"recommendations": row["recommendations"]} for row in rows},
+        {row["id"]: {"recommendations": row.get("recommendations")} for row in rows},
         ratings,
     )
     fix_cases = {case["id"]: case for case in fix_report["cases"]}
