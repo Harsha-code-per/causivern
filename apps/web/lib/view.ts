@@ -5,6 +5,7 @@ import type {
   Completion,
   Decision,
   Evidence,
+  PatchCheck,
   RunState,
 } from "./contracts.generated";
 
@@ -172,6 +173,53 @@ export const REVIEW_DECISION_COPY: Record<
   },
 };
 
+export const PATCH_CHECK_COPY: Record<PatchCheck["status"], { icon: string; label: string }> = {
+  supported: { icon: "✓", label: "Matches the retrieved file" },
+  unsupported: { icon: "✕", label: "Does not match" },
+  not_checked: { icon: "?", label: "Not checked" },
+};
+
+const DECIDED: Record<Decision, string> = {
+  approve: "Approved",
+  reject: "Rejected",
+  request_investigation: "Asked for more investigation",
+};
+
+/** Stored times are UTC, so they are shown as UTC and never shift with the browser. */
+export function utcTime(value: string): string {
+  return value.replace("T", " ").replace(/:\d\d(\.\d+)?Z$/, " UTC");
+}
+
+export type DecisionEntry = {
+  what: string;
+  who: string;
+  when: string;
+  at: string;
+  revision: number;
+  note: string | null;
+};
+
+/** Every human decision in the package, newest first. Older recordings have none. */
+export function decisionRecord(pkg: ApprovalPackage): DecisionEntry[] {
+  return [...(pkg.reviews ?? [])]
+    .sort((a, b) => b.decided_at.localeCompare(a.decided_at))
+    .map((review) => ({
+      what: DECIDED[review.request.decision],
+      who: review.actor_id,
+      when: utcTime(review.decided_at),
+      at: review.decided_at,
+      revision: review.request.revision,
+      note: review.request.feedback ?? null,
+    }));
+}
+
+/** Why the change tab is empty. */
+export function noChangeReason(pkg: ApprovalPackage): string {
+  return pkg.completion === "false_alarm"
+    ? "No change is needed. The records show a false alarm."
+    : "No change is proposed. Without a confirmed root cause, Causivern does not suggest one.";
+}
+
 export type ReviewFormState = {
   feedback: string;
   pendingDecision: Decision | null;
@@ -225,6 +273,9 @@ export function reviewFormReducer(
           ...state,
           error: "Add feedback describing what evidence or check is needed next.",
         };
+      }
+      if (action.decision === "reject" && state.feedback.trim().length === 0) {
+        return { ...state, error: "Add a short reason for the rejection." };
       }
       return {
         ...state,

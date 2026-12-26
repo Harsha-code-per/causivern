@@ -40,9 +40,21 @@ test("a visitor signs up, runs a sample, uploads an incident, decides and signs 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, `Horizontal overflow at 320px: ${overflow}px`);
 
+    // A rejection needs a reason. Sending it back opens revision 2 and keeps the feedback.
+    await page.getByText("No decision is recorded in this package.").waitFor();
+    await page.getByRole("button", { name: "Reject", exact: true }).click();
+    await page.getByText("Add a short reason for the rejection.").waitFor();
+    await page.getByLabel(/Reviewer notes/).fill("Check the OOMKilled logs");
+    await page.getByRole("button", { name: "Request more investigation" }).click();
+    await page.getByRole("button", { name: "Start new revision" }).click();
+    const record = page.getByRole("region", { name: "Decision record" });
+    await record.getByText("Check the OOMKilled logs").waitFor({ timeout: 90000 });
+
     await page.getByRole("button", { name: "Approve", exact: true }).click();
     await page.getByRole("button", { name: "Confirm approval" }).click();
     await page.getByText(/Decision recorded: Approve diagnosis/).waitFor();
+    await record.getByText("Approved").waitFor();
+    assert.equal(await record.getByRole("listitem").count(), 2);
 
     // Reachable on a phone too, and it really ends the session.
     const [cookie] = await page.context().cookies();

@@ -18,6 +18,9 @@ import {
   evidencePositions,
   failureClassLabel,
   firstParam,
+  decisionRecord,
+  noChangeReason,
+  PATCH_CHECK_COPY,
   reviewEligibility,
   reviewFormReducer,
 } from "./view.ts";
@@ -161,6 +164,41 @@ test("review form requires feedback before requesting another revision", () => {
   assert.equal(withFeedback.error, null);
 });
 
+test("a rejection needs a reason and an approval does not", () => {
+  const begin = (decision: "approve" | "reject", feedback: string) =>
+    reviewFormReducer({ ...EMPTY_REVIEW_FORM, feedback }, { type: "begin", decision, attemptKey: "k" });
+  assert.equal(begin("reject", "  ").pendingDecision, null);
+  assert.match(begin("reject", "  ").error ?? "", /reason/);
+  assert.equal(begin("reject", "Wrong table").pendingDecision, "reject");
+  assert.equal(begin("approve", "").pendingDecision, "approve");
+});
+
+test("the decision record lists every decision, newest first, and copes with old recordings", () => {
+  const review = (revision: number, decision: "approve" | "request_investigation", feedback: string | null) => ({
+    run_id: ready.run.id,
+    actor_id: "reviewer-1",
+    decided_at: `2026-12-2${revision}T09:30:15Z`,
+    request: { revision, idempotency_key: ready.run.id, decision, feedback },
+  });
+  const entries = decisionRecord({
+    ...ready,
+    reviews: [review(1, "request_investigation", "Check the extract"), review(2, "approve", null)],
+  });
+  assert.deepEqual(entries.map((e) => [e.what, e.revision, e.when, e.who, e.note]), [
+    ["Approved", 2, "2026-12-22 09:30 UTC", "reviewer-1", null],
+    ["Asked for more investigation", 1, "2026-12-21 09:30 UTC", "reviewer-1", "Check the extract"],
+  ]);
+  assert.deepEqual(decisionRecord({ ...ready, reviews: undefined }), []);
+});
+
+test("patch check and empty change texts stay factual", () => {
+  const labels = Object.values(PATCH_CHECK_COPY).map((c) => c.label);
+  assert.deepEqual(labels, ["Matches the retrieved file", "Does not match", "Not checked"]);
+  assert.ok(Object.values(PATCH_CHECK_COPY).every((c) => c.icon));
+  assert.match(noChangeReason({ ...ready, completion: "false_alarm" }), /false alarm/);
+  assert.match(noChangeReason({ ...ready, completion: "partial" }), /confirmed root cause/);
+});
+
 test("review form cancel and feedback edits clear pending confirmation", () => {
   const pending = reviewFormReducer(EMPTY_REVIEW_FORM, {
     type: "begin",
@@ -182,7 +220,7 @@ test("review form cancel and feedback edits clear pending confirmation", () => {
 });
 
 test("review form keeps the idempotency key for retry and blocks repeats after recording", () => {
-  const pending = reviewFormReducer(EMPTY_REVIEW_FORM, {
+  const pending = reviewFormReducer({ ...EMPTY_REVIEW_FORM, feedback: "Wrong table" }, {
     type: "begin",
     decision: "reject",
     attemptKey: "key-1",

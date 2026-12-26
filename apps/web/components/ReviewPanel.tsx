@@ -158,7 +158,7 @@ export function ReviewPanel({
       {anyAction && (
         <div className="review-form">
           <label htmlFor="review-feedback" className="field-label">
-            Reviewer notes (required to request more investigation; never paste secrets)
+            Reviewer notes (optional when approving, required otherwise; never paste secrets)
           </label>
           <textarea
             id="review-feedback"
