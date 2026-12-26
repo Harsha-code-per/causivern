@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sys
 import zipfile
@@ -155,6 +156,16 @@ def test_every_fault_fails_check_and_healthy_run_passes(tmp_path: Path) -> None:
             assert "scheduled maintenance" in files["changes/changes.json"].decode(
                 "utf-8"
             )
+
+
+def test_maintenance_window_covers_the_alert(tmp_path: Path) -> None:
+    break_platform("planned-maintenance", tmp_path, clock=fixed_clock)
+    run_pipeline(tmp_path, clock=fixed_clock)
+    files = exported_files(tmp_path)
+    window = json.loads(files["changes/changes.json"])["changes"][-1]["summary"]
+    start, end = re.findall(r"\d{4}-\d\d-\d\dT[\d:]+Z", window)
+    fired = json.loads(files["alerts/parcel-daily-alert.json"])["fired_at"]
+    assert start < fired < end
 
 
 def test_export_never_names_the_injected_choice(tmp_path: Path) -> None:

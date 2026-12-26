@@ -82,7 +82,6 @@ JOIN first_seen AS f
 """
 
 WRONG_JOIN_SQL = """-- Publish one row per shipment using its earliest event.
--- The JOIN currently matches on shipment_id only; previously it also matched event_time.
 CREATE TABLE daily_shipments AS
 WITH first_seen AS (
     SELECT shipment_id, MIN(event_time) AS event_time
@@ -347,7 +346,7 @@ def break_platform(
             changes_path,
             now,
             "parcel-daily",
-            "transform SQL changed JOIN to match shipment_id instead of event_time",
+            "changed the first_seen JOIN in parcel-daily.sql from shipment_id and event_time to shipment_id",
         )
     elif choice == "expired-credential":
         config = _read_json(config_path)
@@ -379,7 +378,9 @@ def break_platform(
             changes_path,
             now,
             "parcel-daily",
-            "scheduled maintenance window 02:00-04:00 announced for warehouse upgrade",
+            "scheduled maintenance window "
+            f"{_iso(now - timedelta(hours=1))} to {_iso(now + timedelta(hours=1))}: "
+            "shipment feed paused for warehouse upgrade, an empty daily table is expected",
         )
     _write_json(root / "control.json", {"choice": choice})
     return root
