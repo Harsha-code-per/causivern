@@ -1,0 +1,1863 @@
+{
+  "summary": {
+    "mode": "offline",
+    "cases": 18,
+    "class_correct": 5,
+    "root_correct": 5,
+    "abstained": 0,
+    "confident_and_wrong": 1,
+    "median_seconds": 0.04,
+    "max_seconds": 0.07,
+    "model_calls": 0,
+    "tool_calls": 43,
+    "tokens": 0,
+    "models": [],
+    "fix_scoring": {
+      "sample_size": 18,
+      "incident_cases": 16,
+      "false_alarm_cases": 2,
+      "missing_cases": [],
+      "incident_metrics": {
+        "mean_fix_score": 0.4766,
+        "criteria": {
+          "right_action": {
+            "count": 10,
+            "rate": 0.625
+          },
+          "right_target": {
+            "count": 3,
+            "rate": 0.1875
+          },
+          "right_change": {
+            "count": 0,
+            "rate": 0.0
+          },
+          "patch_check_ok": {
+            "count": 0,
+            "rate": 0.0
+          },
+          "has_justification": {
+            "count": 0,
+            "rate": 0.0
+          },
+          "has_risks": {
+            "count": 16,
+            "rate": 1.0
+          },
+          "has_validation": {
+            "count": 16,
+            "rate": 1.0
+          },
+          "has_rollback": {
+            "count": 16,
+            "rate": 1.0
+          }
+        },
+        "patch_check_statuses": {
+          "supported": 0,
+          "unsupported": 0,
+          "not_checked": 0,
+          "missing": 16
+        },
+        "patches_proposed": 0,
+        "changed_lines": {
+          "total": 0,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0
+        },
+        "misses": [
+          {
+            "id": "api_dependency-1",
+            "kind": "incident",
+            "fix_score": 0.5,
+            "failed": [
+              "right_target",
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "configuration",
+            "location": "carrier-integration-service",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          },
+          {
+            "id": "api_dependency-2",
+            "kind": "incident",
+            "fix_score": 0.5,
+            "failed": [
+              "right_target",
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "configuration",
+            "location": "airflow",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          },
+          {
+            "id": "application_framework-1",
+            "kind": "incident",
+            "fix_score": 0.625,
+            "failed": [
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "code",
+            "location": "carrier-ingestion-service",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          },
+          {
+            "id": "data_quality-1",
+            "kind": "incident",
+            "fix_score": 0.5,
+            "failed": [
+              "right_action",
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "escalate",
+            "location": "partner-gateway-service",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          },
+          {
+            "id": "data_quality-2",
+            "kind": "incident",
+            "fix_score": 0.375,
+            "failed": [
+              "right_action",
+              "right_target",
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "escalate",
+            "location": "dbt-runner",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          },
+          {
+            "id": "gcp_service-1",
+            "kind": "incident",
+            "fix_score": 0.5,
+            "failed": [
+              "right_target",
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "permission",
+            "location": "dbt",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          },
+          {
+            "id": "gcp_service-2",
+            "kind": "incident",
+            "fix_score": 0.5,
+            "failed": [
+              "right_target",
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "permission",
+            "location": "GCP IAM",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          },
+          {
+            "id": "identity_connectivity-1",
+            "kind": "incident",
+            "fix_score": 0.5,
+            "failed": [
+              "right_target",
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "permission",
+            "location": "GKE",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          },
+          {
+            "id": "infrastructure_configuration-1",
+            "kind": "incident",
+            "fix_score": 0.5,
+            "failed": [
+              "right_target",
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "configuration",
+            "location": "airflow",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          },
+          {
+            "id": "infrastructure_configuration-2",
+            "kind": "incident",
+            "fix_score": 0.625,
+            "failed": [
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "permission",
+            "location": "gcp.iam.dataset_telemetry_raw",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          },
+          {
+            "id": "pipeline-1",
+            "kind": "incident",
+            "fix_score": 0.5,
+            "failed": [
+              "right_target",
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "configuration",
+            "location": "airflow.dag_inventory_analytics",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          },
+          {
+            "id": "pipeline-2",
+            "kind": "incident",
+            "fix_score": 0.5,
+            "failed": [
+              "right_target",
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "code",
+            "location": "dbt-analytics",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          },
+          {
+            "id": "schema_contract-1",
+            "kind": "incident",
+            "fix_score": 0.375,
+            "failed": [
+              "right_action",
+              "right_target",
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "escalate",
+            "location": "dbt",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          },
+          {
+            "id": "schema_contract-2",
+            "kind": "incident",
+            "fix_score": 0.375,
+            "failed": [
+              "right_action",
+              "right_target",
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "escalate",
+            "location": "dbt-analytics",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          },
+          {
+            "id": "sql_transformation-1",
+            "kind": "incident",
+            "fix_score": 0.375,
+            "failed": [
+              "right_action",
+              "right_target",
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "configuration",
+            "location": "dag_finance_nightly_audit",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          },
+          {
+            "id": "sql_transformation-2",
+            "kind": "incident",
+            "fix_score": 0.375,
+            "failed": [
+              "right_action",
+              "right_target",
+              "right_change",
+              "patch_check_ok",
+              "has_justification"
+            ],
+            "action": "escalate",
+            "location": "GKE",
+            "has_patch": false,
+            "patch_check_status": "missing",
+            "changed_lines": 0
+          }
+        ]
+      },
+      "false_alarms": {
+        "sample_size": 2,
+        "no_patch_correct": 2,
+        "rate": 1.0,
+        "misses": []
+      },
+      "human_ratings": {
+        "status": "pending",
+        "rater": null,
+        "sample_size": 16,
+        "rated_cases": 0,
+        "unrated_cases": [
+          "api_dependency-1",
+          "api_dependency-2",
+          "application_framework-1",
+          "data_quality-1",
+          "data_quality-2",
+          "gcp_service-1",
+          "gcp_service-2",
+          "identity_connectivity-1",
+          "infrastructure_configuration-1",
+          "infrastructure_configuration-2",
+          "pipeline-1",
+          "pipeline-2",
+          "schema_contract-1",
+          "schema_contract-2",
+          "sql_transformation-1",
+          "sql_transformation-2"
+        ],
+        "counts": {
+          "would fix it": 0,
+          "partly": 0,
+          "would not": 0
+        },
+        "entries": []
+      },
+      "misses": [
+        {
+          "id": "api_dependency-1",
+          "kind": "incident",
+          "fix_score": 0.5,
+          "failed": [
+            "right_target",
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "configuration",
+          "location": "carrier-integration-service",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        },
+        {
+          "id": "api_dependency-2",
+          "kind": "incident",
+          "fix_score": 0.5,
+          "failed": [
+            "right_target",
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "configuration",
+          "location": "airflow",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        },
+        {
+          "id": "application_framework-1",
+          "kind": "incident",
+          "fix_score": 0.625,
+          "failed": [
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "code",
+          "location": "carrier-ingestion-service",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        },
+        {
+          "id": "data_quality-1",
+          "kind": "incident",
+          "fix_score": 0.5,
+          "failed": [
+            "right_action",
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "escalate",
+          "location": "partner-gateway-service",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        },
+        {
+          "id": "data_quality-2",
+          "kind": "incident",
+          "fix_score": 0.375,
+          "failed": [
+            "right_action",
+            "right_target",
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "escalate",
+          "location": "dbt-runner",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        },
+        {
+          "id": "gcp_service-1",
+          "kind": "incident",
+          "fix_score": 0.5,
+          "failed": [
+            "right_target",
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "permission",
+          "location": "dbt",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        },
+        {
+          "id": "gcp_service-2",
+          "kind": "incident",
+          "fix_score": 0.5,
+          "failed": [
+            "right_target",
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "permission",
+          "location": "GCP IAM",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        },
+        {
+          "id": "identity_connectivity-1",
+          "kind": "incident",
+          "fix_score": 0.5,
+          "failed": [
+            "right_target",
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "permission",
+          "location": "GKE",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        },
+        {
+          "id": "infrastructure_configuration-1",
+          "kind": "incident",
+          "fix_score": 0.5,
+          "failed": [
+            "right_target",
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "configuration",
+          "location": "airflow",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        },
+        {
+          "id": "infrastructure_configuration-2",
+          "kind": "incident",
+          "fix_score": 0.625,
+          "failed": [
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "permission",
+          "location": "gcp.iam.dataset_telemetry_raw",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        },
+        {
+          "id": "pipeline-1",
+          "kind": "incident",
+          "fix_score": 0.5,
+          "failed": [
+            "right_target",
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "configuration",
+          "location": "airflow.dag_inventory_analytics",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        },
+        {
+          "id": "pipeline-2",
+          "kind": "incident",
+          "fix_score": 0.5,
+          "failed": [
+            "right_target",
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "code",
+          "location": "dbt-analytics",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        },
+        {
+          "id": "schema_contract-1",
+          "kind": "incident",
+          "fix_score": 0.375,
+          "failed": [
+            "right_action",
+            "right_target",
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "escalate",
+          "location": "dbt",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        },
+        {
+          "id": "schema_contract-2",
+          "kind": "incident",
+          "fix_score": 0.375,
+          "failed": [
+            "right_action",
+            "right_target",
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "escalate",
+          "location": "dbt-analytics",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        },
+        {
+          "id": "sql_transformation-1",
+          "kind": "incident",
+          "fix_score": 0.375,
+          "failed": [
+            "right_action",
+            "right_target",
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "configuration",
+          "location": "dag_finance_nightly_audit",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        },
+        {
+          "id": "sql_transformation-2",
+          "kind": "incident",
+          "fix_score": 0.375,
+          "failed": [
+            "right_action",
+            "right_target",
+            "right_change",
+            "patch_check_ok",
+            "has_justification"
+          ],
+          "action": "escalate",
+          "location": "GKE",
+          "has_patch": false,
+          "patch_check_status": "missing",
+          "changed_lines": 0
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "api_dependency-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "api_dependency",
+        "carrier-integration-service"
+      ],
+      "got": [
+        "api_dependency",
+        "carrier-integration-service"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.04,
+      "model_calls": 0,
+      "tool_calls": 3,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Add backoff for calls to carrier-integration-service and request a higher quota if needed",
+          "location": "carrier-integration-service",
+          "proposed_patch": null,
+          "risks": [
+            "Enrichment runs slower while backoff is active"
+          ],
+          "impacted_components": [
+            "carrier-integration-service"
+          ],
+          "validation": [
+            "Confirm the 429 ratio returns to baseline"
+          ],
+          "rollback": [
+            "Remove the backoff configuration"
+          ],
+          "evidence_ids": [
+            "b529fff7-53a3-5ac2-8b69-62fa6b32bf57"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "api_dependency-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "configuration",
+        "location": "carrier-integration-service",
+        "right_action": true,
+        "right_target": false,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.5,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "api_dependency-2",
+      "class_ok": true,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "api_dependency",
+        "historical-backfill-worker"
+      ],
+      "got": [
+        "api_dependency",
+        "airflow"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.04,
+      "model_calls": 0,
+      "tool_calls": 3,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Add backoff for calls to airflow and request a higher quota if needed",
+          "location": "airflow",
+          "proposed_patch": null,
+          "risks": [
+            "Enrichment runs slower while backoff is active"
+          ],
+          "impacted_components": [
+            "airflow"
+          ],
+          "validation": [
+            "Confirm the 429 ratio returns to baseline"
+          ],
+          "rollback": [
+            "Remove the backoff configuration"
+          ],
+          "evidence_ids": [
+            "8a6709cb-a28a-530f-9637-e0e1d3a17283"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "api_dependency-2",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "configuration",
+        "location": "airflow",
+        "right_action": true,
+        "right_target": false,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.5,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "application_framework-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "application_framework",
+        "carrier-ingestion-service"
+      ],
+      "got": [
+        "application_framework",
+        "carrier-ingestion-service"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.05,
+      "model_calls": 0,
+      "tool_calls": 3,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Roll back carrier-ingestion-service to the previous release or fix the failing handler",
+          "location": "carrier-ingestion-service",
+          "proposed_patch": null,
+          "risks": [
+            "A rollback removes the release's other changes"
+          ],
+          "impacted_components": [
+            "carrier-ingestion-service"
+          ],
+          "validation": [
+            "Replay failed requests on staging"
+          ],
+          "rollback": [
+            "Redeploy the previous release"
+          ],
+          "evidence_ids": [
+            "61eb6bc3-1551-5bca-bd59-5af50826ebe0"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "application_framework-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "code",
+        "location": "carrier-ingestion-service",
+        "right_action": true,
+        "right_target": true,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.625,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "data_quality-1",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "data_quality",
+        "partner-gateway-service"
+      ],
+      "got": [
+        "unknown",
+        "partner-gateway-service"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.03,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of partner-gateway-service to confirm the cause before any change",
+          "location": "partner-gateway-service",
+          "proposed_patch": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "partner-gateway-service"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "d536fc95-360b-59a9-aaac-30ab2eacd8e9"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "data_quality-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "escalate",
+        "location": "partner-gateway-service",
+        "right_action": false,
+        "right_target": true,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.5,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "data_quality-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "data_quality",
+        "pubsub"
+      ],
+      "got": [
+        "unknown",
+        "dbt-runner"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.04,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of dbt-runner to confirm the cause before any change",
+          "location": "dbt-runner",
+          "proposed_patch": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "dbt-runner"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "912ee9c6-233d-57f6-94d8-d73e4e86f091",
+            "cc485954-7b55-5dae-a2b6-238294b23e2c",
+            "ae8704f0-58e2-55dd-a024-9422f10ea526"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "data_quality-2",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "escalate",
+        "location": "dbt-runner",
+        "right_action": false,
+        "right_target": false,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.375,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "false_alarm-1",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        null,
+        null
+      ],
+      "got": [
+        "unknown",
+        "github"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.03,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of github to confirm the cause before any change",
+          "location": "github",
+          "proposed_patch": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "github"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "0dda5c93-dbc5-590a-92b4-96268ff19290"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "false_alarm-1",
+        "false_alarm": true,
+        "missing": false,
+        "recommendation_count": 1,
+        "proposed_patch": false,
+        "no_patch_correct": true,
+        "fix_score": 1.0,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "false_alarm-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        null,
+        null
+      ],
+      "got": [
+        "unknown",
+        "dbt"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.04,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of dbt to confirm the cause before any change",
+          "location": "dbt",
+          "proposed_patch": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "dbt"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "155b37c9-f0e0-50ae-b285-b4903e268669",
+            "6a631087-7b23-54be-96c8-d9253ebca9c0"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "false_alarm-2",
+        "false_alarm": true,
+        "missing": false,
+        "recommendation_count": 1,
+        "proposed_patch": false,
+        "no_patch_correct": true,
+        "fix_score": 1.0,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "gcp_service-1",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "gcp_service",
+        "terraform"
+      ],
+      "got": [
+        "identity_connectivity",
+        "dbt"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.04,
+      "model_calls": 0,
+      "tool_calls": 3,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "permission",
+          "status": "proposed",
+          "description": "Rotate the expired credential used by dbt",
+          "location": "dbt",
+          "proposed_patch": null,
+          "risks": [
+            "Rotation may break other consumers that share the key"
+          ],
+          "impacted_components": [
+            "dbt"
+          ],
+          "validation": [
+            "Run a test sync with the new credential"
+          ],
+          "rollback": [
+            "Restore the previous credential if the sync still fails"
+          ],
+          "evidence_ids": [
+            "bf2b4647-8419-5d47-aca1-fe104eba1708"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "gcp_service-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "permission",
+        "location": "dbt",
+        "right_action": true,
+        "right_target": false,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.5,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "gcp_service-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "gcp_service",
+        "GCP IAM"
+      ],
+      "got": [
+        "identity_connectivity",
+        "GCP IAM"
+      ],
+      "confidence": 0.7,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.05,
+      "model_calls": 0,
+      "tool_calls": 3,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "permission",
+          "status": "proposed",
+          "description": "Rotate the expired credential used by GCP IAM",
+          "location": "GCP IAM",
+          "proposed_patch": null,
+          "risks": [
+            "Rotation may break other consumers that share the key"
+          ],
+          "impacted_components": [
+            "GCP IAM"
+          ],
+          "validation": [
+            "Run a test sync with the new credential"
+          ],
+          "rollback": [
+            "Restore the previous credential if the sync still fails"
+          ],
+          "evidence_ids": [
+            "3d4b9730-c778-5cd7-a003-5a0f3c42542b",
+            "f6a83df6-9264-52d0-bb79-12a31fa57ee6"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "gcp_service-2",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "permission",
+        "location": "GCP IAM",
+        "right_action": true,
+        "right_target": false,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.5,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "identity_connectivity-1",
+      "class_ok": true,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "identity_connectivity",
+        "GCP IAM"
+      ],
+      "got": [
+        "identity_connectivity",
+        "GKE"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.06,
+      "model_calls": 0,
+      "tool_calls": 3,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "permission",
+          "status": "proposed",
+          "description": "Rotate the expired credential used by GKE",
+          "location": "GKE",
+          "proposed_patch": null,
+          "risks": [
+            "Rotation may break other consumers that share the key"
+          ],
+          "impacted_components": [
+            "GKE"
+          ],
+          "validation": [
+            "Run a test sync with the new credential"
+          ],
+          "rollback": [
+            "Restore the previous credential if the sync still fails"
+          ],
+          "evidence_ids": [
+            "6d20a8e9-bb3f-50aa-bdcd-c24c67d6799c"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "identity_connectivity-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "permission",
+        "location": "GKE",
+        "right_action": true,
+        "right_target": false,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.5,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "infrastructure_configuration-1",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "infrastructure_configuration",
+        "gke"
+      ],
+      "got": [
+        "pipeline",
+        "airflow"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.07,
+      "model_calls": 0,
+      "tool_calls": 4,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Raise the memory limit of airflow or reduce its batch size, then rerun the failed batch",
+          "location": "airflow",
+          "proposed_patch": null,
+          "risks": [
+            "Higher memory cost per run",
+            "Smaller batches run longer"
+          ],
+          "impacted_components": [
+            "airflow"
+          ],
+          "validation": [
+            "Rerun the failed batch in staging and confirm a zero exit status"
+          ],
+          "rollback": [
+            "Restore the previous memory limit and batch size"
+          ],
+          "evidence_ids": [
+            "8fd737e8-da23-56ab-b24b-9a3464916192"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "infrastructure_configuration-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "configuration",
+        "location": "airflow",
+        "right_action": true,
+        "right_target": false,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.5,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "infrastructure_configuration-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "infrastructure_configuration",
+        "gcp.iam.dataset_telemetry_raw"
+      ],
+      "got": [
+        "identity_connectivity",
+        "gcp.iam.dataset_telemetry_raw"
+      ],
+      "confidence": 0.8,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.07,
+      "model_calls": 0,
+      "tool_calls": 3,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "permission",
+          "status": "proposed",
+          "description": "Rotate the expired credential used by gcp.iam.dataset_telemetry_raw",
+          "location": "gcp.iam.dataset_telemetry_raw",
+          "proposed_patch": null,
+          "risks": [
+            "Rotation may break other consumers that share the key"
+          ],
+          "impacted_components": [
+            "gcp.iam.dataset_telemetry_raw"
+          ],
+          "validation": [
+            "Run a test sync with the new credential"
+          ],
+          "rollback": [
+            "Restore the previous credential if the sync still fails"
+          ],
+          "evidence_ids": [
+            "54fbc4a8-f099-540f-aecd-067c8e49cf06",
+            "9a38bf24-5829-5680-9dc8-0a777809d84e",
+            "f23f232b-e75e-5e5e-9bbd-ba37390ae2ec"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "infrastructure_configuration-2",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "permission",
+        "location": "gcp.iam.dataset_telemetry_raw",
+        "right_action": true,
+        "right_target": true,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.625,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "pipeline-1",
+      "class_ok": true,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "pipeline",
+        "warehouse_inventory_db"
+      ],
+      "got": [
+        "pipeline",
+        "airflow.dag_inventory_analytics"
+      ],
+      "confidence": 0.7,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.07,
+      "model_calls": 0,
+      "tool_calls": 4,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Raise the memory limit of airflow.dag_inventory_analytics or reduce its batch size, then rerun the failed batch",
+          "location": "airflow.dag_inventory_analytics",
+          "proposed_patch": null,
+          "risks": [
+            "Higher memory cost per run",
+            "Smaller batches run longer"
+          ],
+          "impacted_components": [
+            "airflow.dag_inventory_analytics"
+          ],
+          "validation": [
+            "Rerun the failed batch in staging and confirm a zero exit status"
+          ],
+          "rollback": [
+            "Restore the previous memory limit and batch size"
+          ],
+          "evidence_ids": [
+            "fbd62ac4-3a39-53c9-9158-ca688eefca75",
+            "4fa1c4b2-2268-551f-af40-470655c761ae"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "pipeline-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "configuration",
+        "location": "airflow.dag_inventory_analytics",
+        "right_action": true,
+        "right_target": false,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.5,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "pipeline-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "pipeline",
+        "shipment-event-publisher"
+      ],
+      "got": [
+        "sql_transformation",
+        "dbt-analytics"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.07,
+      "model_calls": 0,
+      "tool_calls": 3,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Revert the changed filter or join in the dbt-analytics transformation",
+          "location": "dbt-analytics",
+          "proposed_patch": null,
+          "risks": [
+            "Reverting may reintroduce the earlier data issue"
+          ],
+          "impacted_components": [
+            "dbt-analytics"
+          ],
+          "validation": [
+            "Compare output row counts with the prior day after the rerun"
+          ],
+          "rollback": [
+            "Restore the previous transformation version"
+          ],
+          "evidence_ids": [
+            "dcbe79d8-3052-5758-b5bf-1df8ad9b4588"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "pipeline-2",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "code",
+        "location": "dbt-analytics",
+        "right_action": true,
+        "right_target": false,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.5,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "schema_contract-1",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "schema_contract",
+        "warehouse-fulfillment-service"
+      ],
+      "got": [
+        "unknown",
+        "dbt"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.04,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of dbt to confirm the cause before any change",
+          "location": "dbt",
+          "proposed_patch": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "dbt"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "f4a5ce90-e014-5c8e-a433-09a63e66e728",
+            "6b9a151a-e452-5870-8128-fb396c0f8e30",
+            "5b6d5389-3a56-5585-8837-350766003a22"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "schema_contract-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "escalate",
+        "location": "dbt",
+        "right_action": false,
+        "right_target": false,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.375,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "schema_contract-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "schema_contract",
+        "telemetry-ingest-service"
+      ],
+      "got": [
+        "unknown",
+        "dbt-analytics"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.04,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of dbt-analytics to confirm the cause before any change",
+          "location": "dbt-analytics",
+          "proposed_patch": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "dbt-analytics"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "72e28325-6092-5367-b8ac-8ef90aaa56c0",
+            "05eb634d-4a1c-527b-95cd-ccdea67c7095"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "schema_contract-2",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "escalate",
+        "location": "dbt-analytics",
+        "right_action": false,
+        "right_target": false,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.375,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "sql_transformation-1",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "sql_transformation",
+        "models/marts/finance/fct_shipment_billing.sql"
+      ],
+      "got": [
+        "pipeline",
+        "dag_finance_nightly_audit"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.05,
+      "model_calls": 0,
+      "tool_calls": 4,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Raise the memory limit of dag_finance_nightly_audit or reduce its batch size, then rerun the failed batch",
+          "location": "dag_finance_nightly_audit",
+          "proposed_patch": null,
+          "risks": [
+            "Higher memory cost per run",
+            "Smaller batches run longer"
+          ],
+          "impacted_components": [
+            "dag_finance_nightly_audit"
+          ],
+          "validation": [
+            "Rerun the failed batch in staging and confirm a zero exit status"
+          ],
+          "rollback": [
+            "Restore the previous memory limit and batch size"
+          ],
+          "evidence_ids": [
+            "1444e04f-a10e-5cf0-a368-4e3450801ad9"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "sql_transformation-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "configuration",
+        "location": "dag_finance_nightly_audit",
+        "right_action": false,
+        "right_target": false,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.375,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "sql_transformation-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "sql_transformation",
+        "dbt/models/staging/stg_dispatch_events.sql"
+      ],
+      "got": [
+        "unknown",
+        "GKE"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.04,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of GKE to confirm the cause before any change",
+          "location": "GKE",
+          "proposed_patch": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "GKE"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "ec45cc8c-5a39-5891-af0d-ae664359029c"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "sql_transformation-2",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "escalate",
+        "location": "GKE",
+        "right_action": false,
+        "right_target": false,
+        "right_change": false,
+        "has_patch": false,
+        "patch_check_status": "missing",
+        "patch_check_notes": [],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": false,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.375,
+        "human_rating": null,
+        "human_reason": null
+      }
+    }
+  ]
+}

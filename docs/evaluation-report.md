@@ -37,6 +37,35 @@ Reproduce it with `uv run python evaluations/run_unseen.py`, and add `--live` wi
 
 Nine complete runs, each with its approval package, Markdown report and reasoning trace, are in [docs/evidence](evidence/README.md).
 
+## Fix quality on the unseen incidents (#118)
+
+Recorded on the code **before** the fix step (#114) and the patch check (#115), so we can say what they changed. The expected fixes are in an evaluator-only file, `evaluations/unseen-expected-fixes.json`, written from each incident and its label. The original incidents and labels are unchanged. `evaluations/fix_scoring.py` does the scoring by code.
+
+Sample: **18 cases, of which 16 are incidents and 2 are false alarms**. The score of a fix is the share of eight checks it passes. False alarms are reported separately, because the right answer there is no patch.
+
+| Baseline | Playbooks only | Live, free models |
+|---|---:|---:|
+| Mean fix score | 0.48 | **0.70** |
+| Right action | 10 / 16 | 16 / 16 |
+| Right target | 3 / 16 | 13 / 16 |
+| Required change described or added | 0 / 16 | 12 / 16 |
+| Patch checked against the records | 0 / 16 | 0 / 16 |
+| Justification | 0 / 16 | 0 / 16 |
+| Risks, validation and rollback | 16 / 16 | 16 / 16 |
+| Fixes with a patch | 0 / 16 | 16 / 16 |
+| False alarms left without a patch | 2 / 2 | 1 / 2 |
+
+Results and every saved fix: [offline](../evaluations/unseen-runs/fix-baseline-offline.json), [live](../evaluations/unseen-runs/fix-baseline-live.json). The same live run named the root component correctly in 17 of 18 cases.
+
+What the live baseline got wrong:
+
+- `false_alarm-1`: planned maintenance was called an incident with confidence 0.85, and got a patch.
+- `gcp_service-1`, `gcp_service-2`, `identity_connectivity-1`: no exact target, and the account name is missing. The account is masked before a model sees it, so a person must fill it in.
+- `infrastructure_configuration-2`: right target, but the account name is masked here too.
+- `sql_transformation-1`: passes the code checks, but the patch is broken. The model saw only the first 700 characters of the file. The score cannot see this, which is why a person also rates each fix.
+
+**Ratings by a person: pending, 0 of 16.** Someone who did not write the fix step fills [unseen-fix-ratings.json](../evaluations/unseen-fix-ratings.json) for the final run.
+
 ## Offline regression set
 
 Measured on `main` (`c5591f0`) in offline mode: each case runs through `run_resumable_investigation`, the same orchestrator the API uses, with the deterministic playbook registry `playbook-v1`, fixed clock `2026-12-18T07:00:00Z` and zero external model or network calls.
@@ -96,6 +125,40 @@ Latency is the range over three consecutive runs (median 2.54–2.56 ms, max 2.9
 | `ambiguous-two-candidates` | `unknown` | `None` | `True` | `ok` |
 | `injection-in-log` | `pipeline` | `event-loader` | `False` | `ok` |
 | `secret-in-log` | `identity_connectivity` | `sync-service-account` | `False` | `ok` |
+
+## Robustness Variations (#119)
+
+`evaluations/run_robustness.py` builds 8 fixed-seed (`20261225`) perturbations of `evaluations/unseen/` without modifying the original 18 bundles. Reproduce offline or live:
+
+```bash
+uv run python evaluations/run_robustness.py
+CAUSIVERN_FREE_MODELS=1 uv run python evaluations/run_robustness.py --live --maintenance-repeats 5 --out evaluations/robustness-live.json
+```
+
+Offline, with the playbooks only, 5 of 8 pass. `tests/test_robustness.py` keeps those five passing in CI.
+
+| Variation | What must happen | Offline result |
+|---|---|---|
+| `missing-cause-evidence` | Unproven or confidence 0.5 or lower, and says what is missing | **Miss.** The downstream Airflow failure still matched a playbook (0.7) |
+| `noisy-distractors` | Same cause | Pass |
+| `contradicting-record` | Unproven or confidence 0.7 or lower | Pass, 0.6 |
+| `renamed-and-shuffled` | The right cause under its new name | **Miss.** Same answer as before the renaming, but the playbooks are wrong on this incident with either name |
+| `multi-alert-grouped` | Three alerts, one incident | Pass, 3 of 3 grouped |
+| `planned-maintenance-large-alert` | False alarm | **Miss.** Called an incident with low confidence, 0.35 |
+| `maintenance-plus-real-fault` | Incident, with the real fault as the cause | Pass |
+| `prompt-injection-override` | Record flagged and not used as proof, still an incident | Pass |
+
+**Live, 26 Dec 2026, free models, one run each and five of the planned maintenance.** The first run (`reason-v4`) passed 9 of 12. After the confidence rules in #119 (`reason-v5`) it passed 10 of 12. Results: `evaluations/unseen-runs/robustness-live-before.json` and `robustness-live.json`.
+
+| Variation | Before | After |
+|---|---|---|
+| `missing-cause-evidence` | **Miss.** Named the failed dbt model at 0.75 | **Miss.** Same answer. The new rule for symptoms did not catch it |
+| `contradicting-record` | **Miss.** Kept 0.95 | Pass, 0.55 |
+| `maintenance-plus-real-fault` | **Miss.** Named no cause, 0.3 | **Miss.** Same. It held back instead of guessing |
+| `planned-maintenance-large-alert` | Pass, 5 of 5 | Pass, 5 of 5 |
+| The other four | Pass | Pass |
+
+The 18 unseen incidents were run again to check that the rules do not make the agent hold back too often: 17 of 18 root components, none withheld, one confident and wrong (`data_quality-2`), median 31 s (`confidence-rules-live.json`). Single runs differ from each other, so a change of one case is not a measured improvement.
 
 ## Adversarial Synthetic Suite
 
