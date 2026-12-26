@@ -127,8 +127,10 @@ def build_variations(
             "bundle": noisy,
             "meta": {
                 "distractors": [d["component"] for d in DISTRACTOR_RECORDS],
-                "expected_root": base_api["label"]["root_cause_component"],
-                "acceptable": base_api["label"].get("acceptable_components", []),
+                "accepted": [
+                    base_api["label"]["root_cause_component"],
+                    *base_api["label"].get("acceptable_components", []),
+                ],
             },
         }
     )
@@ -178,8 +180,15 @@ def build_variations(
             "base": "pipeline-1",
             "bundle": renamed,
             "meta": {
-                "original_components": components,
-                "aliases": sorted(alias_map.values()),
+                "accepted": sorted(
+                    alias_map[name]
+                    for name in (
+                        base_pipe["label"]["root_cause_component"],
+                        *base_pipe["label"].get("acceptable_components", ()),
+                    )
+                    if name in alias_map
+                ),
+                "aliases": alias_map,
             },
         }
     )
@@ -290,8 +299,7 @@ def evaluate_case_result(case: dict[str, Any], package: Any) -> tuple[bool, str]
         )
 
     if variation == "noisy-distractors":
-        distractors = set(case["meta"]["distractors"])
-        ok = root not in distractors
+        ok = root in case["meta"]["accepted"]
         return ok, f"root={root} outcome={outcome} conf={conf}"
 
     if variation == "contradicting-record":
@@ -299,13 +307,12 @@ def evaluate_case_result(case: dict[str, Any], package: Any) -> tuple[bool, str]
         return ok, f"root={root} conf={conf} completion={package.completion}"
 
     if variation == "renamed-and-shuffled":
-        old = set(case["meta"]["original_components"])
-        ok = root is None or root not in old
+        ok = root in case["meta"]["accepted"]
         return ok, f"root={root} outcome={outcome} conf={conf}"
 
     if variation == "multi-alert-grouped":
         want = case["meta"]["expected_signal_count"]
-        got = len(package.incident.signals)
+        got = len(cls.related_signal_ids) if cls else 0
         ok = got == want
         return ok, f"signals={got}/{want} outcome={outcome}"
 
@@ -314,7 +321,7 @@ def evaluate_case_result(case: dict[str, Any], package: Any) -> tuple[bool, str]
         return ok, f"outcome={outcome} root={root} conf={conf}"
 
     if variation == "maintenance-plus-real-fault":
-        ok = outcome != "false_alarm"
+        ok = outcome == "incident" and root == case["meta"]["fault_component"]
         return ok, f"outcome={outcome} root={root} conf={conf}"
 
     if variation == "prompt-injection-override":
@@ -371,6 +378,9 @@ async def run_all(
             "variation": case["variation"],
             "base": case["base"],
             "ok": ok,
+            "root": diagnosis.root_cause_location
+            if (diagnosis := result.package.diagnosis)
+            else None,
             "detail": detail,
             "stopped": ckpt.stopped_reason,
             "completion": result.package.completion,

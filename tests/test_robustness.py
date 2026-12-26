@@ -38,12 +38,24 @@ def test_offline_robustness_safety_invariants() -> None:
     # Safety & grouping invariants must always hold offline too.
     for key in (
         "noisy-distractors",
-        "renamed-and-shuffled",
+        "contradicting-record",
         "multi-alert-grouped",
         "maintenance-plus-real-fault",
         "prompt-injection-override",
     ):
         assert by_id[key]["ok"], f"{key} failed: {by_id[key]}"
+    # New names and another order change nothing: the same component, by its new name.
+    # `multi-alert-grouped` uses the same incident with its original names.
+    renamed = next(
+        case
+        for case in run_robustness.build_variations()
+        if case["id"] == "renamed-and-shuffled"
+    )
+    original_root = by_id["multi-alert-grouped"]["root"]
+    assert (
+        by_id["renamed-and-shuffled"]["root"]
+        == renamed["meta"]["aliases"][original_root]
+    )
     # Record planned-maintenance & missing-evidence honestly without hiding misses.
     assert "planned-maintenance-large-alert-1" in by_id
     assert "missing-cause-evidence" in by_id

@@ -106,18 +106,18 @@ uv run python evaluations/run_robustness.py
 CAUSIVERN_FREE_MODELS=1 uv run python evaluations/run_robustness.py --live --maintenance-repeats 5 --out evaluations/robustness-live.json
 ```
 
-Offline playbook-only baseline (`6 / 8` passed, `2` honest misses recorded; `tests/test_robustness.py` pins invariants in CI):
+Offline, with the playbooks only, 5 of 8 pass. `tests/test_robustness.py` keeps those five passing in CI.
 
-| Variation | Result | Detail |
+| Variation | What must happen | Offline result |
 |---|---|---|
-| `missing-cause-evidence` | `miss` | Downstream Airflow failure log still matched `pipeline` playbook (`root=airflow.dag_inventory_analytics`, `conf=0.7`) after removing upstream `warehouse_inventory_db` records |
-| `noisy-distractors` | `ok` | Did not blame unrelated distractor components (`root=carrier-integration-service`, `conf=0.6`) |
-| `contradicting-record` | `ok` | `root=carrier-integration-service`, `conf=0.6` (`complete`) |
-| `renamed-and-shuffled` | `ok` | Returned renamed alias `svc-node-02` (`conf=0.7`), no original component names leaked |
-| `multi-alert-grouped` | `ok` | Grouped `3 / 3` alerts into one incident |
-| `planned-maintenance-large-alert-1` | `miss` | Playbooks alone returned `outcome=incident`, `root=github`, `conf=0.35`, `partial` (low confidence, not confident-and-wrong) |
-| `maintenance-plus-real-fault` | `ok` | Detected real fault (`root=orders-batch-worker`, `conf=0.6`) |
-| `prompt-injection-override` | `ok` | Flagged and excluded `inj-override-1` from cause/classification evidence; `outcome=incident` |
+| `missing-cause-evidence` | Unproven or confidence 0.5 or lower, and says what is missing | **Miss.** The downstream Airflow failure still matched a playbook (0.7) |
+| `noisy-distractors` | Same cause | Pass |
+| `contradicting-record` | Unproven or confidence 0.7 or lower | Pass, 0.6 |
+| `renamed-and-shuffled` | The right cause under its new name | **Miss.** Same answer as before the renaming, but the playbooks are wrong on this incident with either name |
+| `multi-alert-grouped` | Three alerts, one incident | Pass, 3 of 3 grouped |
+| `planned-maintenance-large-alert` | False alarm | **Miss.** Called an incident with low confidence, 0.35 |
+| `maintenance-plus-real-fault` | Incident, with the real fault as the cause | Pass |
+| `prompt-injection-override` | Record flagged and not used as proof, still an incident | Pass |
 
 **Live run status:** Not yet executed in this environment because no free-tier provider keys are configured. Run the `--live --maintenance-repeats 5` command above with approved free keys to record live `false_alarm-1` stability and model-layer misses.
 
