@@ -1,0 +1,114 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-identity-connectivity-2",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:32:00Z",
+        "summary": "Airflow DAG dag_inventory_snapshot task dbt_run_transforms failed after 3 retries due to BigQuery connection timeouts; downstream inventory dashboard is stale."
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "alert",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:32:00Z",
+        "content": "Severity: critical\nAlertName: airflow_task_failure\nDAG: dag_inventory_snapshot\nTask: dbt_run_transforms\nRunID: 2026-12-20T08:00:00\nAttempt: 3/3\nMessage: Task failed with exit code 1. BigQuery connection timeout after 60 seconds.\n"
+      },
+      {
+        "source_id": "r2",
+        "source": "execution",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:31:45Z",
+        "content": "2026-12-20 08:31:38,123 - INFO - Running command: dbt run --select tag:inventory --target prod --profiles-dir /opt/airflow/dbt_profiles\n2026-12-20 08:31:39,451 - INFO - dbt version: 1.8.2\n2026-12-20 08:31:40,102 - INFO - BigQuery adapter: using service account dbt-runner@meridian-logistics.iam.gserviceaccount.com\n2026-12-20 08:32:00,881 - ERROR - Runtime Error: Failed to execute query. SQL: CREATE OR REPLACE TABLE `meridian_logistics.dwh_prod.fct_inventory_snapshot` ...\n2026-12-20 08:32:00,882 - ERROR - google.api_core.exceptions.GatewayTimeout: 504 Connecting to bigquery.googleapis.com:443 timed out after 60 seconds\n"
+      },
+      {
+        "source_id": "r3",
+        "source": "log",
+        "component": "gke",
+        "observed_at": "2026-12-20T08:30:12Z",
+        "content": "{\"timestamp\":\"2026-12-20T08:30:07Z\",\"level\":\"error\",\"msg\":\"dbt runner: request failed\",\"error\":\"connection reset by peer\",\"target\":\"bigquery.googleapis.com:443\",\"pod\":\"dbt-runner-7f8d9a2c-x9n2\",\"namespace\":\"analytics\"}\n{\"timestamp\":\"2026-12-20T08:30:08Z\",\"level\":\"error\",\"msg\":\"HTTP request failed\",\"status\":0,\"url\":\"https://bigquery.googleapis.com/bigquery/v2/projects/meridian-logistics/jobs\",\"method\":\"POST\"}\n{\"timestamp\":\"2026-12-20T08:30:09Z\",\"level\":\"fatal\",\"msg\":\"dbt run aborted\",\"exit_code\":1}\n"
+      },
+      {
+        "source_id": "r4",
+        "source": "log",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:44:00Z",
+        "content": "BigQuery data access audit log for dataset meridian_logistics.dwh_prod between 08:00 and 08:45:\n- No InsertJob entries for principal dbt-runner@meridian-logistics.iam.gserviceaccount.com\n- 14 successful InsertJob entries for service account dataflow-worker@meridian-logistics.iam.gserviceaccount.com\n- 3 successful QueryJob entries for service account looker-sa@meridian-logistics.iam.gserviceaccount.com\nConclusion: requests from dbt-runner did not reach BigQuery.\n"
+      },
+      {
+        "source_id": "r5",
+        "source": "configuration",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T07:00:00Z",
+        "content": "{\n  \"bindings\": [\n    {\n      \"role\": \"roles/bigquery.dataEditor\",\n      \"members\": [\n        \"serviceAccount:dbt-runner@meridian-logistics.iam.gserviceaccount.com\"\n      ]\n    },\n    {\n      \"role\": \"roles/bigquery.jobUser\",\n      \"members\": [\n        \"serviceAccount:dbt-runner@meridian-logistics.iam.gserviceaccount.com\"\n      ]\n    }\n  ]\n}\n"
+      },
+      {
+        "source_id": "r6",
+        "source": "code",
+        "component": "dbt",
+        "observed_at": "2026-12-20T07:45:00Z",
+        "content": "diff --git a/models/staging/stg_shipments.sql b/models/staging/stg_shipments.sql\nnew file mode 100644\nindex 0000000..a1b2c3d\n--- /dev/null\n+++ b/models/staging/stg_shipments.sql\n@@ -0,0 +1,8 @@\n+-- Added new staging model for inbound shipments\n+{{ config(materialized='table') }}\n+\n+SELECT shipment_id, origin_warehouse_id, destination_warehouse_id, shipped_at\n+FROM {{ source('raw_logistics', 'shipments') }}\n+WHERE shipped_at >= CURRENT_TIMESTAMP() - INTERVAL 30 DAY\n"
+      },
+      {
+        "source_id": "r7",
+        "source": "change",
+        "component": "compute",
+        "observed_at": "2026-12-20T07:52:00Z",
+        "content": "terraform apply -auto-approve\n\ngoogle_compute_firewall.deny-egress-analytics: Refreshing state... [id=deny-egress-analytics-to-public-apis]\n\nTerraform will perform the following actions:\n\n  # google_compute_firewall.deny-egress-analytics will be updated in-place\n  ~ resource \"google_compute_firewall\" \"deny-egress-analytics\" {\n      ~ direction = \"EGRESS\"\n      ~ name = \"deny-egress-analytics-to-public-apis\"\n      ~ network = \"https://www.googleapis.com/compute/v1/projects/meridian-logistics/global/networks/meridian-vpc\"\n      ~ priority = 1000\n      ~ deny {\n          + ports = [\"443\"]\n          + protocol = \"tcp\"\n      }\n      + destination_ranges = [\n          + \"199.36.153.32/30\",\n      ]\n      + source_ranges = [\n          + \"10.1.2.0/24\",\n      ]\n      + disabled = false\n      + enable_logging = true\n    }\n\nPlan: 0 to import, 1 to change, 0 to destroy.\n"
+      },
+      {
+        "source_id": "r8",
+        "source": "configuration",
+        "component": "dns",
+        "observed_at": "2026-12-20T07:50:00Z",
+        "content": "{\n  \"name\": \"bigquery.googleapis.com\",\n  \"type\": \"A\",\n  \"ttl\": 300,\n  \"rrdatas\": [\"199.36.153.40\"],\n  \"zoneVisibility\": \"private\",\n  \"visibility\": \"private\",\n  \"networks\": [\"https://www.googleapis.com/compute/v1/projects/meridian-logistics/global/networks/meridian-vpc\"]\n}\n"
+      },
+      {
+        "source_id": "r9",
+        "source": "log",
+        "component": "vpc",
+        "observed_at": "2026-12-20T08:30:05Z",
+        "content": "{\n  \"timestamp\": \"2026-12-20T08:30:04.123Z\",\n  \"src_ip\": \"10.1.2.15\",\n  \"dest_ip\": \"199.36.153.40\",\n  \"src_port\": 41782,\n  \"dest_port\": 443,\n  \"protocol\": \"tcp\",\n  \"action\": \"DROP\",\n  \"rule\": \"deny-egress-analytics-to-public-apis\",\n  \"vpc\": \"meridian-vpc\",\n  \"subnet\": \"analytics-subnet\"\n}\n"
+      },
+      {
+        "source_id": "r10",
+        "source": "metric",
+        "component": "gke",
+        "observed_at": "2026-12-20T08:30:00Z",
+        "content": "{\n  \"metric\": \"kubernetes.io/container/cpu/core_usage_time\",\n  \"resource\": \"gke_container\",\n  \"cluster\": \"us-central1-logistics-cluster\",\n  \"namespace\": \"analytics\",\n  \"pod\": \"dbt-runner-7f8d9a2c-x9n2\",\n  \"value\": 0.14,\n  \"unit\": \"core-seconds\",\n  \"interval\": \"60s\"\n}\n"
+      },
+      {
+        "source_id": "r11",
+        "source": "log",
+        "component": "dataflow",
+        "observed_at": "2026-12-20T08:25:00Z",
+        "content": "2026-12-20 08:25:11 INFO beam.worker.Worker: Job enrich-shipments-0720 processing normally, 0 pending elements, 0 errors\n2026-12-20 08:25:11 INFO beam.worker.Worker: Output written to BigQuery table meridian_logistics.dwh_prod.stg_shipments_enriched\n"
+      },
+      {
+        "source_id": "r12",
+        "source": "metric",
+        "component": "pubsub",
+        "observed_at": "2026-12-20T08:30:00Z",
+        "content": "{\n  \"metric\": \"pubsub.googleapis.com/subscription/num_undelivered_messages\",\n  \"subscription\": \"projects/meridian-logistics/subscriptions/inventory-events-sub\",\n  \"value\": 12,\n  \"interval\": \"60s\"\n}\n"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "compute",
+    "acceptable_components": [
+      "dns",
+      "vpc",
+      "terraform"
+    ],
+    "root_cause": "A compute firewall rule change denying egress from the analytics subnet to BigQuery restricted API IPs, combined with a private DNS record resolving bigquery.googleapis.com to those IPs, caused connection timeouts from the GKE dbt runner to BigQuery.",
+    "failure_class": "identity_connectivity",
+    "is_incident": true
+  }
+}

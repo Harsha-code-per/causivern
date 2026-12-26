@@ -1,0 +1,106 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-false-alarm-1",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:15:00Z",
+        "summary": "BigQuery slot utilization alert: project logistics-dw-prod, region us-central1, current usage 94% (9,412 of 10,000 slots), threshold 90%, triggered by monitoring rule bq-slot-high-usage"
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "execution",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:00:00Z",
+        "content": "[2026-12-20 08:00:02,104] {{dagrun.py:382}} INFO - Creating execution date 2026-12-20T08:00:00+00:00 for DAG monthly_carrier_reconciliation\\n[2026-12-20 08:00:02,311] {{task_instance.py:1394}} INFO - Executing task bq_load_manifests_part_01 (try 1 of 1) on worker airflow-worker-5\\n[2026-12-20 08:00:02,458] {{task_instance.py:1394}} INFO - Executing task bq_load_manifests_part_02 (try 1 of 1) on worker airflow-worker-9\\n[2026-12-20 08:00:02,590] {{task_instance.py:1394}} INFO - Executing task bq_load_manifests_part_03 (try 1 of 1) on worker airflow-worker-2\\n[2026-12-20 08:00:02,721] {{task_instance.py:1394}} INFO - Executing task bq_load_manifests_part_04 (try 1 of 1) on worker airflow-worker-11\\n[2026-12-20 08:00:02,855] {{task_instance.py:1394}} INFO - Executing task bq_load_manifests_part_05 (try 1 of 1) on worker airflow-worker-6\\n[2026-12-20 08:00:02,988] {{task_instance.py:1394}} INFO - Executing task bq_load_manifests_part_06 (try 1 of 1) on worker airflow-worker-8\\n[2026-12-20 08:00:03,112] {{task_instance.py:1394}} INFO - Executing task bq_load_manifests_part_07 (try 1 of 1) on worker airflow-worker-3\\n[2026-12-20 08:00:03,245] {{task_instance.py:1394}} INFO - Executing task bq_load_manifests_part_08 (try 1 of 1) on worker airflow-worker-10\\n[2026-12-20 08:00:03,378] {{task_instance.py:1394}} INFO - Executing task bq_load_manifests_part_09 (try 1 of 1) on worker airflow-worker-4\\n[2026-12-20 08:00:03,501] {{task_instance.py:1394}} INFO - Executing task bq_load_manifests_part_10 (try 1 of 1) on worker airflow-worker-7\\n[2026-12-20 08:00:03,633] {{task_instance.py:1394}} INFO - Executing task bq_load_manifests_part_11 (try 1 of 1) on worker airflow-worker-1\\n[2026-12-20 08:00:03,766] {{task_instance.py:1394}} INFO - Executing task bq_load_manifests_part_12 (try 1 of 1) on worker airflow-worker-12"
+      },
+      {
+        "source_id": "r2",
+        "source": "log",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:05:00Z",
+        "content": "protoPayload.serviceName=bigquery.googleapis.com protoPayload.methodName=jobservice.insert protoPayload.resourceName=projects/logistics-dw-prod/jobs/bquijob_5x9m2p1q protoPayload.authenticationInfo.principalEmail=svc-airflow@logistics-dw-prod.iam.gserviceaccount.com protoPayload.serviceData.jobInsertRequest.job.jobName.projectId=logistics-dw-prod protoPayload.serviceData.jobInsertRequest.job.jobName.jobId=bquijob_5x9m2p1q protoPayload.serviceData.jobInsertRequest.job.configuration.load.destinationTable.datasetId=carrier_warehouse protoPayload.serviceData.jobInsertRequest.job.configuration.load.destinationTable.tableId=raw_manifests_dec2026 protoPayload.serviceData.jobInsertRequest.job.configuration.load.writeDisposition=WRITE_APPEND protoPayload.serviceData.jobInsertRequest.job.configuration.labels.airflow_dag=monthly_carrier_reconciliation protoPayload.serviceData.jobInsertRequest.job.configuration.labels.airflow_task=bq_load_manifests_part_01 protoPayload.serviceData.jobInsertRequest.job.configuration.labels.airflow_run_id=scheduled__20261220 protoPayload.serviceData.jobInsertRequest.job.status.state=RUNNING"
+      },
+      {
+        "source_id": "r3",
+        "source": "metric",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:10:00Z",
+        "content": "metric: bigquery.googleapis.com/slot/total_count\\nproject: logistics-dw-prod\\nlocation: us-central1\\naggregate: max\\nwindow: 2026-12-20T08:00:00Z/10m\\nvalue: 9412\\nlimit: 10000\\ntop_consumers:\\n- job_id: bquijob_5x9m2p1q labels: airflow_dag=monthly_carrier_reconciliation\\n- job_id: bquijob_8k2n9m4r labels: airflow_dag=monthly_carrier_reconciliation\\n- job_id: bquijob_3p7q1w8z labels: airflow_dag=monthly_carrier_reconciliation"
+      },
+      {
+        "source_id": "r4",
+        "source": "configuration",
+        "component": "airflow",
+        "observed_at": "2026-12-19T22:00:00Z",
+        "content": "# airflow/dags/carrier_reconciliation.py\\nfrom airflow import DAG\\nfrom airflow.providers.google.cloud.operators.bigquery import BigQueryLoadJobOperator\\n\\nwith DAG(\\n    dag_id='monthly_carrier_reconciliation',\\n    schedule_interval='0 0 20 * *',\\n    start_date=datetime(2026, 11, 20),\\n    catchup=True,\\n    max_active_runs=1,\\n    default_args={'owner': 'data-eng', 'depends_on_past': False},\\n) as dag:\\n    parts = [f'bq_load_manifests_part_{i:02d}' for i in range(1, 13)]\\n    load_tasks = [\\n        BigQueryLoadJobOperator(\\n            task_id=part,\\n            destination_table='carrier_warehouse.raw_manifests_dec2026',\\n            source_uris=[f'gs://carrier-manifests-prod/2026-12-19/{part}.avro'],\\n        )\\n        for part in parts\\n    ]"
+      },
+      {
+        "source_id": "r5",
+        "source": "change",
+        "component": "airflow",
+        "observed_at": "2026-12-18T14:30:00Z",
+        "content": "commit a1b2c3d4e5f6\\nAuthor: data-eng-team <data-eng@logistics.internal>\\nDate:   Fri Dec 18 14:30:00 2026 +0000\\n\\n    chore: add December manifest backfill tasks to reconciliation DAG\\n\\ndiff --git a/airflow/dags/carrier_reconciliation.py b/airflow/dags/carrier_reconciliation.py\\nindex 88a3f1e..d4e5f6a 100644\\n--- a/airflow/dags/carrier_reconciliation.py\\n+++ b/airflow/dags/carrier_reconciliation.py\\n@@ -22,6 +22,11 @@\\n     catchup=True,\\n     max_active_runs=1,\\n+    # Deployed 2026-12-18: backfill Dec 1-19 partitions on the 20th\\n+    tags=['monthly', 'reconciliation'],\\n )\\n\\n+PARTITIONS = [f'2026-12-{d:02d}' for d in range(1, 20)]\\n..."
+      },
+      {
+        "source_id": "r6",
+        "source": "log",
+        "component": "airflow",
+        "observed_at": "2026-12-20T07:55:00Z",
+        "content": "[2026-12-20 07:55:00,111] {{scheduler_job.py:1520}} INFO - Processing DAG monthly_carrier_reconciliation from /opt/airflow/dags/carrier_reconciliation.py\\n[2026-12-20 07:55:00,222] {{scheduler_job.py:1585}} INFO - DAG monthly_carrier_reconciliation is not paused, scheduling next run for 2026-12-20T08:00:00+00:00"
+      },
+      {
+        "source_id": "r7",
+        "source": "log",
+        "component": "gke",
+        "observed_at": "2026-12-20T07:45:00Z",
+        "content": "kubectl rollout status deployment/carrier-tracking-api -n logistics-prod\\nWaiting for deployment spec update to be observed...\\ndeployment \\\"carrier-tracking-api\\\" successfully rolled out\\nNormal SuccessfulReplicaSet 42s deployment-controller Created replicaSet: carrier-tracking-api-7c4f9d2b\\nNormal ScalingReplicaSet 38s deployment-controller Scaled up replica set carrier-tracking-api-7c4f9d2b to 3"
+      },
+      {
+        "source_id": "r8",
+        "source": "metric",
+        "component": "kafka",
+        "observed_at": "2026-12-20T08:12:00Z",
+        "content": "metric: kafka_consumer_lag\\ncluster: logistics-kafka-prod\\nconsumer_group: manifest-ingestor\\ntopic: raw.manifests.v1\\npartition_lags: {0: 3, 1: 7, 2: 2}\\ntotal_lag: 12\\nalert_threshold: 5000\\nstatus: OK"
+      },
+      {
+        "source_id": "r9",
+        "source": "execution",
+        "component": "dbt",
+        "observed_at": "2026-12-20T07:50:00Z",
+        "content": "Running with dbt=1.7.2\\nCommand: dbt run --select mart.carrier_kpi --target prod --vars '{execution_date: 2026-12-19}'\\nDone. PASS=12 WARN=0 ERROR=0 SKIP=0 TOTAL=12\\nElapsed time: 4m 12s\\nModels: stg_carrier_manifests, int_carrier_routes, mart_carrier_kpi"
+      },
+      {
+        "source_id": "r10",
+        "source": "log",
+        "component": "dataflow",
+        "observed_at": "2026-12-20T08:08:00Z",
+        "content": "Job ID: 2026-12-20_07_00_00-12345678901234567890\\nName: carrier-manifest-enrichment\\nRegion: us-central1\\nState: JOB_STATE_RUNNING\\nCreation time: 2026-12-20T07:00:00Z\\nStreaming engine: Enabled\\nAutoscaling algorithm: THROUGHPUT_BASED\\nNum workers: 6 (min 4, max 8)\\nTotal backlog bytes: 0\\nSystem lag: 0ms"
+      },
+      {
+        "source_id": "r11",
+        "source": "alert",
+        "component": "pubsub",
+        "observed_at": "2026-12-20T08:14:00Z",
+        "content": "Alert: pubsub-subscription-backlog\\nSubscription: logistics-dw-prod:manifest-sub\\nState: CLEARED\\nBacklog message count: 0\\nOldest unacked message age: 0s\\nTriggered at: 2026-12-20T08:00:00Z\\nResolved at: 2026-12-20T08:14:00Z"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": null,
+    "acceptable_components": [
+      "airflow",
+      "bigquery"
+    ],
+    "root_cause": "The BigQuery slot spike is produced by the scheduled monthly carrier_reconciliation DAG loading December manifest partitions on the 20th, a planned recurring load rather than a pipeline failure.",
+    "failure_class": null,
+    "is_incident": false
+  }
+}

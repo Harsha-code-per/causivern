@@ -1,0 +1,100 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-application-framework-2",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "sig-1",
+        "source": "alert",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:55:00Z",
+        "summary": "BigQuery monitoring alert: logistics_warehouse.stg_shipment_events partition 2026-12-20 row count 4,320 is 64% below the 7-day average of 12,050; threshold breach at 08:50 UTC"
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "execution",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:25:00Z",
+        "content": "[2026-12-20 08:00:00] INFO - Running task: fetch_carrier_events\n[2026-12-20 08:05:12] INFO - Task completed successfully. Records fetched: 12,050\n[2026-12-20 08:05:15] INFO - Running task: publish_to_pubsub\n[2026-12-20 08:10:33] INFO - Task completed successfully. Messages published: 12,050\n[2026-12-20 08:10:35] INFO - Running task: validate_schema\n[2026-12-20 08:12:01] INFO - Task completed successfully. Schema valid\nDAG carrier_ingestion_dag run scheduled__2026-12-20T08:00:00Z finished state=success duration=14m22s"
+      },
+      {
+        "source_id": "r2",
+        "source": "change",
+        "component": "airflow",
+        "observed_at": "2026-12-20T07:40:00Z",
+        "content": "diff --git a/dags/carrier_ingestion_dag.py b/dags/carrier_ingestion_dag.py\nindex a1b2c3d..e4f5g6h 100644\n--- a/dags/carrier_ingestion_dag.py\n+++ b/dags/carrier_ingestion_dag.py\n@@ -22,7 +22,7 @@\n fetch_events = PythonOperator(\n     task_id='fetch_carrier_events',\n     python_callable=fetch_carrier_events,\n-    retries=1,\n+    retries=3,\n     dag=dag,\n )\n@@ -35,7 +35,7 @@\n     schedule_interval='*/15 * * * *',\n+    schedule_interval='*/10 * * * *',\n     catchup=False,\n )"
+      },
+      {
+        "source_id": "r3",
+        "source": "log",
+        "component": "dataflow-shipment-enrichment",
+        "observed_at": "2026-12-20T08:12:00Z",
+        "content": "2026-12-20T08:11:48.123Z worker-harness-7 INFO org.apache.beam.runners.worker.LoggingDoFn: Element dropped by Filter transform\nattributes={'source_system': 'mobile-app', 'carrier': 'SwiftHaul', 'event_type': 'shipment_scanned'}\npredicate='source_system == web'\n2026-12-20T08:11:48.456Z worker-harness-7 INFO org.apache.beam.runners.worker.LoggingDoFn: Element dropped by Filter transform\nattributes={'source_system': 'mobile-app', 'carrier': 'SwiftHaul', 'event_type': 'shipment_scanned'}\npredicate='source_system == web'\n... (12,450 similar records between 08:10:00 and 08:15:00 UTC) ..."
+      },
+      {
+        "source_id": "r4",
+        "source": "code",
+        "component": "dataflow-shipment-enrichment",
+        "observed_at": "2026-12-20T07:52:00Z",
+        "content": "diff --git a/pipeline/shipment_enrichment.py b/pipeline/shipment_enrichment.py\nindex 9f8e7d6..a1b2c3d 100644\n--- a/pipeline/shipment_enrichment.py\n+++ b/pipeline/shipment_enrichment.py\n@@ -45,6 +45,11 @@ def run(argv=None):\n     | 'ParseMessage' >> beam.Map(parse_pubsub_message)\n+    # Only process production web events; ignore mobile test traffic\n+    | 'FilterProductionEvents' >> beam.Filter(\n+        lambda msg: msg.attributes.get('source_system') == 'web'\n+    )\n     | 'EnrichWithCarrierRef' >> beam.Map(enrich)\n     | 'WriteToBigQuery' >> beam.io.WriteToBigQuery(...)"
+      },
+      {
+        "source_id": "r5",
+        "source": "source_data",
+        "component": "pubsub",
+        "observed_at": "2026-12-20T08:20:00Z",
+        "content": "{\n  \"messageId\": \"msg-7f3a9c2e\",\n  \"publishTime\": \"2026-12-20T08:19:45.123Z\",\n  \"attributes\": {\n    \"source_system\": \"mobile-app\",\n    \"carrier\": \"SwiftHaul\",\n    \"event_type\": \"shipment_scanned\"\n  },\n  \"data\": \"eyJzaGlwZW1lbnRfaWQiOiAiU1dJREhBVUwxMjMiLCAidHlwZSI6ICJzY2FubmVkIn0=\"\n}"
+      },
+      {
+        "source_id": "r6",
+        "source": "metric",
+        "component": "kafka",
+        "observed_at": "2026-12-20T08:50:00Z",
+        "content": "kafka_consumer_lag_seconds{topic=\"shipment-events\",consumer_group=\"carrier-ingestion-service\",partition=\"0\"} 0.18\nkafka_consumer_lag_seconds{topic=\"shipment-events\",consumer_group=\"carrier-ingestion-service\",partition=\"1\"} 0.0"
+      },
+      {
+        "source_id": "r7",
+        "source": "execution",
+        "component": "dbt",
+        "observed_at": "2026-12-20T08:40:00Z",
+        "content": "[INFO] Running dbt build --select stg_shipment_events\n[INFO] Found 1 model, 0 tests, 0 snapshots, 0 analyses\n[CONNECTION] Opening connection to BigQuery: logistics_warehouse\n[INFO] [PASS] stg_shipment_events\n[INFO] Done. 0 errors, 0 warnings. Rows: 4,320"
+      },
+      {
+        "source_id": "r8",
+        "source": "log",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:50:00Z",
+        "content": "Job ID: bq-job-20261220-0845-112233\nConfiguration: load\nSource: gs://logistics-bucket/staging/shipment_events/20261220/*.avro\nDestination: logistics_warehouse.stg_shipment_events.$20261220\nInput rows: 4,320\nOutput rows: 4,320\nErrors: None\nState: DONE"
+      },
+      {
+        "source_id": "r9",
+        "source": "metric",
+        "component": "pubsub",
+        "observed_at": "2026-12-20T08:52:00Z",
+        "content": "pubsub_subscription_message_delivery_rate{subscription=\"shipments.mobile-sub\",topic=\"shipments.mobile\"} 1450.0\npubsub_subscription_oldest_unacked_message_age{subscription=\"shipments.mobile-sub\"} 45.2s"
+      },
+      {
+        "source_id": "r10",
+        "source": "metadata",
+        "component": "dataflow-shipment-enrichment",
+        "observed_at": "2026-12-20T07:52:00Z",
+        "content": "{\n  \"jobId\": \"2026-12-20_07_52_00-1234567890abcdef\",\n  \"template\": \"shipment-enrichment-v004\",\n  \"state\": \"RUNNING\",\n  \"region\": \"us-central1\",\n  \"createdAt\": \"2026-12-20T07:52:00Z\",\n  \"sdk\": \"beam-sdks-python_2.51.0\"\n}"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "dataflow-shipment-enrichment",
+    "acceptable_components": [
+      "dataflow-shipment-enrichment",
+      "dataflow",
+      "apache-beam"
+    ],
+    "root_cause": "The Dataflow enrichment pipeline was redeployed with a filter that only passes Pub/Sub messages carrying source_system=web, causing legitimate mobile-app carrier events from SwiftHaul to be silently dropped before reaching BigQuery.",
+    "failure_class": "application_framework",
+    "is_incident": true
+  }
+}

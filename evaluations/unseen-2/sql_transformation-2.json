@@ -1,0 +1,119 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-sql-transformation-2",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "bigquery.mart.billing_revenue_daily",
+        "observed_at": "2026-12-20T08:30:00Z",
+        "summary": "PagerDuty alert INC-7741: bigquery.mart.billing_revenue_daily.total_charge_amount_usd dropped 98.2% below the 7-day moving average for partition 2026-12-20. Current: $1,240.00. Expected range: $62,000.00-$74,000.00. Deviation began at 2026-12-20T08:00:00Z. Severity: critical."
+      },
+      {
+        "source_id": "s2",
+        "source": "metric",
+        "component": "bigquery.metric.fct_billing_revenue_null_rate",
+        "observed_at": "2026-12-20T08:45:00Z",
+        "summary": "Metric null_fraction(charge_amount_cents) in fct_billing_revenue_daily for event_date=2026-12-20 is 0.99 for rows with occurred_at >= 08:00 UTC, versus 0.01 before 07:59 UTC."
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "alert",
+        "component": "bigquery.mart.billing_revenue_daily",
+        "observed_at": "2026-12-20T08:30:00Z",
+        "content": "PagerDuty alert INC-7741: bigquery.mart.billing_revenue_daily.total_charge_amount_usd dropped 98.2% below 7-day moving average for partition 2026-12-20. Current: $1,240.00. Expected: $62,000.00-$74,000.00. Drop began at 2026-12-20T08:00:00Z. Severity: critical."
+      },
+      {
+        "source_id": "r2",
+        "source": "execution",
+        "component": "dbt.cloud.job.stg_billing_events",
+        "observed_at": "2026-12-20T07:58:02Z",
+        "content": "dbt Cloud run #44822 [stg_billing_events]\nStarted: 2026-12-20T07:58:02Z\nCompleted: 2026-12-20T07:58:41Z\nStatus: success\nDiff:\n--- a/models/staging/stg_billing_events.sql\n+++ b/models/staging/stg_billing_events.sql\n@@ -18,6 +18,6 @@ WITH src AS (\n   SELECT\n     event_id,\n     event_type,\n-    JSON_EXTRACT_SCALAR(raw_payload, '$.charge.amount') AS charge_amount_cents,\n+    JSON_EXTRACT_SCALAR(raw_payload, '$.charge.amount') AS charge_amount_cents -- cents, not dollars\n\nNote: functional logic unchanged; comment added only."
+      },
+      {
+        "source_id": "r3",
+        "source": "log",
+        "component": "dataflow.job.billing-raw-ingestion",
+        "observed_at": "2026-12-20T08:12:03Z",
+        "content": "2026-12-20T08:12:03Z INFO dataflow.job.billing-raw-ingestion Job billing-raw-ingestion-20261220-0750 (image billing-ingest:v2.14.0) steady state.\n2026-12-20T08:12:03Z INFO dataflow.job.billing-raw-ingestion Worker pool: n1-standard-4, 5 workers.\n2026-12-20T08:12:03Z INFO dataflow.job.billing-raw-ingestion Throughput: 1,180 events/sec.\n2026-12-20T08:12:03Z INFO dataflow.job.billing-raw-ingestion Dead letter queue depth: 0. Last error: none."
+      },
+      {
+        "source_id": "r4",
+        "source": "change",
+        "component": "gke.deployment.billing-events-producer",
+        "observed_at": "2026-12-20T08:00:00Z",
+        "content": "2026-12-20T08:00:00Z INFO gke.deployment.billing-events-producer Rolling update billing-events-producer -> image billing-producer:v3.2.1\n2026-12-20T08:00:00Z INFO gke.deployment.billing-events-producer Change summary: simplify billing event JSON structure; reduce nesting depth; promote amount to top-level field\n2026-12-20T08:00:02Z INFO gke.deployment.billing-events-producer Replicas: 3/3 available"
+      },
+      {
+        "source_id": "r5",
+        "source": "source_data",
+        "component": "kafka.topic.billing-events",
+        "observed_at": "2026-12-20T08:02:11Z",
+        "content": "{\"event_id\":\"evt_93821\",\"event_type\":\"charge_created\",\"amount\":1299,\"currency\":\"USD\",\"occurred_at\":\"2026-12-20T08:02:11Z\",\"carrier\":\"FEDEX_GROUND\",\"service_level\":\"standard\"}"
+      },
+      {
+        "source_id": "r6",
+        "source": "source_data",
+        "component": "kafka.topic.billing-events",
+        "observed_at": "2026-12-20T07:59:44Z",
+        "content": "{\"event_id\":\"evt_93820\",\"event_type\":\"charge_created\",\"charge\":{\"amount\":1299,\"currency\":\"USD\"},\"occurred_at\":\"2026-12-20T07:59:44Z\",\"carrier\":\"FEDEX_GROUND\",\"service_level\":\"standard\"}"
+      },
+      {
+        "source_id": "r7",
+        "source": "metric",
+        "component": "bigquery.table.raw_billing_events",
+        "observed_at": "2026-12-20T08:10:00Z",
+        "content": "2026-12-20T08:10:00Z QUERY bigquery.table.raw_billing_events: SELECT event_id, JSON_EXTRACT_SCALAR(raw_payload, '$.charge.amount') AS charge_amount_cents, occurred_at FROM logistics_raw.raw_billing_events WHERE occurred_at >= TIMESTAMP('2026-12-20 08:00:00 UTC') LIMIT 5;\n2026-12-20T08:10:00Z RESULT evt_93821 | NULL | 2026-12-20 08:02:11 UTC\n2026-12-20T08:10:00Z RESULT evt_93822 | NULL | 2026-12-20 08:03:02 UTC\n2026-12-20T08:10:00Z RESULT evt_93823 | NULL | 2026-12-20 08:03:45 UTC"
+      },
+      {
+        "source_id": "r8",
+        "source": "code",
+        "component": "dbt.model.stg_billing_events",
+        "observed_at": "2026-12-20T07:58:00Z",
+        "content": "-- models/staging/stg_billing_events.sql\nWITH src AS (\n  SELECT\n    event_id,\n    event_type,\n    JSON_EXTRACT_SCALAR(raw_payload, '$.charge.amount') AS charge_amount_cents,\n    JSON_EXTRACT_SCALAR(raw_payload, '$.occurred_at') AS occurred_at\n  FROM logistics_raw.raw_billing_events\n)\nSELECT * FROM src"
+      },
+      {
+        "source_id": "r9",
+        "source": "code",
+        "component": "dbt.model.fct_billing_revenue_daily",
+        "observed_at": "2026-12-20T07:55:00Z",
+        "content": "-- models/marts/fct_billing_revenue_daily.sql\nWITH stg AS (\n  SELECT * FROM {{ ref('stg_billing_events') }}\n)\nSELECT\n  event_date,\n  SUM(CAST(charge_amount_cents AS INT64)) / 100.0 AS total_charge_amount_usd,\n  COUNT(*) AS event_count\nFROM stg\nGROUP BY event_date"
+      },
+      {
+        "source_id": "r10",
+        "source": "execution",
+        "component": "airflow.dag.billing_daily_mart",
+        "observed_at": "2026-12-20T08:15:02Z",
+        "content": "[2026-12-20 08:15:02] INFO airflow.dag.billing_daily_mart DAG billing_daily_mart.20261220 task bq_load_mart_revenue succeeded\n[2026-12-20 08:15:02] INFO airflow.dag.billing_daily_mart All tasks in DAG billing_daily_mart completed successfully\n[2026-12-20 08:15:02] INFO airflow.dag.billing_daily_mart DagRun state: success"
+      },
+      {
+        "source_id": "r11",
+        "source": "log",
+        "component": "pubsub.subscription.billing-events-sub",
+        "observed_at": "2026-12-20T08:05:00Z",
+        "content": "2026-12-20T08:05:00Z pubsub.subscription.billing-events-sub projects/logistics-prod/subscriptions/billing-events-sub\nbacklog_messages: 0\noldest_unacked_message_age: 3s\npublish_rate: 1150/min\nack_rate: 1150/min\nstatus: healthy"
+      },
+      {
+        "source_id": "r12",
+        "source": "past_incident",
+        "component": "bigquery.slot_monitor",
+        "observed_at": "2026-11-14T14:22:00Z",
+        "content": "2026-11-14T14:22:00Z Incident IN-2026-1142: BigQuery slot exhaustion in us-central1 caused mart refresh timeout for fct_shipment_cost. No data corruption. Resolved by increasing slot reservation from 500 to 1200 slots. Unrelated to billing pipeline."
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "dbt.model.stg_billing_events",
+    "acceptable_components": [
+      "gke.deployment.billing-events-producer"
+    ],
+    "root_cause": "The billing events producer flattened its JSON payload at 08:00 UTC, removing the nested charge object, but stg_billing_events.sql still extracts charge_amount_cents from $.charge, producing NULLs that collapse downstream revenue totals.",
+    "failure_class": "sql_transformation",
+    "is_incident": true
+  }
+}

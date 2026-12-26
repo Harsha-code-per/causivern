@@ -1,0 +1,113 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-application-framework-1",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "bigquery-freshness-monitor",
+        "observed_at": "2026-12-20T08:15:00Z",
+        "summary": "ALERT [CRITICAL] bigquery_table_stale: dataset=logistics, table=fleet_telemetry_raw, max_lag_minutes=78, threshold=60, last_modified=2026-12-20T06:57:00Z, expected_rows_per_hour=12000, observed_rows_last_hour=34"
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "alert",
+        "component": "bigquery-freshness-monitor",
+        "observed_at": "2026-12-20T08:15:00Z",
+        "content": "ALERT [CRITICAL] bigquery_table_stale: dataset=logistics, table=fleet_telemetry_raw, max_lag_minutes=78, threshold=60, last_modified=2026-12-20T06:57:00Z, expected_rows_per_hour=12000, observed_rows_last_hour=34"
+      },
+      {
+        "source_id": "r2",
+        "source": "log",
+        "component": "dataflow-telemetry-enrich",
+        "observed_at": "2026-12-20T08:13:22Z",
+        "content": "2026-12-20 08:13:22.104 WARN org.apache.beam.runners.dataflow.worker.WorkerCustomThreadPool - Unhandled exception in DoFn TelemetryEnrichFn com.google.cloud.dataflow.sdk.io.UnregisteredTypeException: Failed to deserialize record from topic fleet-telemetry-events-v3 at offset 1482930: Caused by: com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field \"location\" (class com.meridian.logistics.TelemetryEventV2), not marked as ignorable. Known fields: [latitude, longitude, timestamp_ms, vehicle_id] at [Source: (byte[])\"{\\\"event_id\\\":\\\"evt-9931\\\",\\\"vehicle_id\\\":\\\"VH-4421\\\",\\\"timestamp_ms\\\":1734687202000,\\\"location\\\":{\\\"lat\\\":40.7128,\\\"lon\\\":-74.0060},\\\"speed_kmh\\\":58}\"; line: 1, column: 234]"
+      },
+      {
+        "source_id": "r3",
+        "source": "log",
+        "component": "fleet-ingestion-api",
+        "observed_at": "2026-12-20T08:12:45Z",
+        "content": "2026-12-20T08:12:45.123Z INFO c.m.l.fleet.ingestion.KafkaTelemetryProducer - Published event evt-9931 to topic fleet-telemetry-events-v3 schemaId=7 version=3 payloadSize=214"
+      },
+      {
+        "source_id": "r4",
+        "source": "change",
+        "component": "fleet-ingestion-api",
+        "observed_at": "2026-12-20T07:45:00Z",
+        "content": "Deployment fleet-ingestion-api/v3.8.2 to gke-prod-us-central1\ndiff --git a/proto/telemetry.proto b/proto/telemetry.proto\nindex a1b2c3d..e4f5g6h 100644\n--- a/proto/telemetry.proto\n+++ b/proto/telemetry.proto\n@@ -12,8 +12,9 @@ message TelemetryEvent {\n   string vehicle_id = 1;\n   int64 timestamp_ms = 2;\n-  double latitude = 3;\n-  double longitude = 4;\n+  Location location = 3;\n+  message Location {\n+    double lat = 1;\n+    double lon = 2;\n+  }\n   string event_id = 4;\n }\nimage: gcr.io/meridian-logistics/fleet-ingestion-api:3.8.2\nreplicas: 6"
+      },
+      {
+        "source_id": "r5",
+        "source": "metric",
+        "component": "pubsub-subscription",
+        "observed_at": "2026-12-20T08:10:00Z",
+        "content": "{\"subscription\":\"projects/meridian-logistics/subscriptions/telemetry-enrich-sub\",\"metric\":\"backlog_bytes\",\"value\":428712300,\"unit\":\"bytes\",\"timestamp\":\"2026-12-20T08:10:00Z\",\"previous_value\":12045000,\"label\":\"unacked_message_bytes\"}"
+      },
+      {
+        "source_id": "r6",
+        "source": "execution",
+        "component": "airflow-dbt-transform-dag",
+        "observed_at": "2026-12-20T08:00:00Z",
+        "content": "DAG run logistics_dbt_hourly_20261220_0800 state=success duration=242s\ntask dbt_run_fleet_telemetry_stg: state=success rows_affected=0\ntask dbt_test_not_null_vehicle_id: state=success\ntask dbt_snapshot_fleet_telemetry: state=success"
+      },
+      {
+        "source_id": "r7",
+        "source": "log",
+        "component": "gke-deploy-controller",
+        "observed_at": "2026-12-20T07:50:00Z",
+        "content": "2026-12-20 07:50:12.456Z INFO Deployment pricing-calculator/v2.1.0 rolled out successfully to namespace logistics-prod. ReplicaSet pricing-calculator-7c8f9d created. No errors reported."
+      },
+      {
+        "source_id": "r8",
+        "source": "metric",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:14:00Z",
+        "content": "{\"dataset\":\"logistics\",\"table\":\"fleet_telemetry_raw\",\"metric\":\"row_insert_count_1h\",\"value\":34,\"unit\":\"rows\",\"timestamp\":\"2026-12-20T08:14:00Z\",\"average_1h\":11850,\"anomaly_score\":9.8}"
+      },
+      {
+        "source_id": "r9",
+        "source": "code",
+        "component": "telemetry-enrichment-dataflow",
+        "observed_at": "2026-12-20T07:00:00Z",
+        "content": "<dependency><groupId>com.meridian.logistics</groupId><artifactId>telemetry-proto-java</artifactId><version>2.4.1</version></dependency> public class TelemetryEnrichFn extends DoFn<PubsubMessage, TableRow> { private final TelemetryEventV2 parser = TelemetryEventV2.getDefaultInstance(); @ProcessElement public void processElement(ProcessContext c) { TelemetryEventV2 event = TelemetryEventV2.parseFrom(c.element().getPayload()); ... } }"
+      },
+      {
+        "source_id": "r10",
+        "source": "source_data",
+        "component": "kafka-topic",
+        "observed_at": "2026-12-20T08:12:50Z",
+        "content": "{\"topic\":\"fleet-telemetry-events-v3\",\"partition\":7,\"offset\":1482930,\"key\":\"VH-4421\",\"value\":\"{\\\"event_id\\\":\\\"evt-9931\\\",\\\"vehicle_id\\\":\\\"VH-4421\\\",\\\"timestamp_ms\\\":1734687202000,\\\"location\\\":{\\\"lat\\\":40.7128,\\\"lon\\\":-74.0060},\\\"speed_kmh\\\":58}\",\"schema_id\":7}"
+      },
+      {
+        "source_id": "r11",
+        "source": "past_incident",
+        "component": "dataflow-telemetry-enrich",
+        "observed_at": "2026-11-14T22:10:00Z",
+        "content": "INC-4471 Dataflow worker pool autoscaling failure caused 45 min lag. Resolved by increasing max_num_workers from 20 to 50. Root cause: insufficient CPU quota in us-central1-b."
+      },
+      {
+        "source_id": "r12",
+        "source": "metadata",
+        "component": "fleet-ingestion-api",
+        "observed_at": "2026-12-20T06:00:00Z",
+        "content": "service: fleet-ingestion-api\nowner: platform-infra-team\non_call: platform-infra-team-pager\nhealth_endpoint: /health\nlast_healthy_probe: 2026-12-20T08:13:00Z"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "fleet-ingestion-api",
+    "acceptable_components": [
+      "telemetry-enrichment-dataflow",
+      "fleet-ingestion-api"
+    ],
+    "root_cause": "A schema version bump in fleet-ingestion-api's Kafka producer was not matched by a corresponding update in the telemetry-enrichment Dataflow consumer, causing deserialization failures and a gap in BigQuery telemetry ingestion.",
+    "failure_class": "application_framework",
+    "is_incident": true
+  }
+}

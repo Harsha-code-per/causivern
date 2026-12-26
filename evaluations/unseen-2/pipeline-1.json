@@ -1,0 +1,138 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-pipeline-1",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "airflow-dag-shipment-mart",
+        "observed_at": "2026-12-20T08:45:00Z",
+        "summary": "Airflow DAG dag_shipment_mart_refresh failed at task wait_for_staging_data; BigQuery table staging.shipment_events partition 2026-12-20 has 0 rows, blocking downstream dbt models."
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "alert",
+        "component": "airflow-dag-shipment-mart",
+        "observed_at": "2026-12-20T08:45:00Z",
+        "content": "ALERT [SEVERITY=CRITICAL] Airflow DAG dag_shipment_mart_refresh (run_id=scheduled__2026-12-20T08:00:00) failed at task wait_for_staging_data (type=BigQuerySensor). Table logistics-prod:staging.shipment_events partition_date=2026-12-20 returned 0 rows; expected >5000. Downstream tasks dbt_run_shipment_facts and build_shipment_mart are blocked."
+      },
+      {
+        "source_id": "r2",
+        "source": "log",
+        "component": "dataflow-shipment-enrichment",
+        "observed_at": "2026-12-20T08:12:03Z",
+        "content": "2026-12-20T08:12:03.142Z ERROR shipment-enrichment-prod WriteToBigQuery/shipment_events com.google.cloud.dataflow.sdk.io.BigQueryIo$WriteFailed: BigQuery streaming insert failed for table logistics-prod:staging.shipment_events: invalid timestamp string 2026-12-20T08:15:00Z for column event_timestamp at row index 42"
+      },
+      {
+        "source_id": "r3",
+        "source": "log",
+        "component": "gke-pubsub-bridge",
+        "observed_at": "2026-12-20T08:11:58Z",
+        "content": "2026-12-20T08:11:58.211Z bridge-7f8b9c4d-5x2mz INFO [kafka-consumer] Consumed record topic=carrier-shipment-events partition=3 offset=114029 key=SHIP-2026-12-20-8812\n2026-12-20T08:11:58.215Z bridge-7f8b9c4d-5x2mz INFO [schema-mapper] Mapped field event_time from Avro schema v2 type STRING to Pub/Sub attribute event_timestamp=2026-12-20T08:15:00Z\n2026-12-20T08:11:58.218Z bridge-7f8b9c4d-5x2mz INFO [publisher] Published message message_id=pub-882173 topic=shipment-events"
+      },
+      {
+        "source_id": "r4",
+        "source": "configuration",
+        "component": "gke-pubsub-bridge",
+        "observed_at": "2026-12-20T07:30:00Z",
+        "content": "--- a/logistics/deploy/gke/pubsub-bridge/configmap.yaml\n+++ b/logistics/deploy/gke/pubsub-bridge/configmap.yaml\n@@ -14,6 +14,6 @@ data:\n   KAFKA_BOOTSTRAP_SERVERS: kafka-broker.prod.svc.cluster.local:9092\n   KAFKA_INPUT_TOPIC: carrier-shipment-events\n   PUBSUB_OUTPUT_TOPIC: shipment-events\n-  EVENT_TIME_FIELD_TYPE: LONG\n+  EVENT_TIME_FIELD_TYPE: STRING\n   EVENT_TIME_SOURCE_FIELD: event_time\n   BATCH_SIZE: 500\nkubectl rollout status deployment/pubsub-bridge -n logistics-prod\ndeployment pubsub-bridge successfully rolled out at 2026-12-20T07:32:17Z"
+      },
+      {
+        "source_id": "r5",
+        "source": "metric",
+        "component": "bigquery-staging-shipment-events",
+        "observed_at": "2026-12-20T08:30:00Z",
+        "content": {
+          "metric": "bigquery.googleapis.com/query/storage/rows_inserted",
+          "table": "logistics-prod:staging.shipment_events",
+          "value": 23,
+          "unit": "rows",
+          "interval_start": "2026-12-20T08:00:00Z",
+          "interval_end": "2026-12-20T08:30:00Z",
+          "baseline_avg_30d": 14200,
+          "baseline_p99_30d": 21800
+        }
+      },
+      {
+        "source_id": "r6",
+        "source": "execution",
+        "component": "airflow-dag-shipment-mart",
+        "observed_at": "2026-12-20T08:44:10Z",
+        "content": "[2026-12-20T08:44:10] INFO - Task: dbt_run_shipment_facts (dag: dag_shipment_mart_refresh)\n[2026-12-20T08:44:12] INFO - Executing: dbt run --models shipment_facts --target prod --vars '{execution_date: 2026-12-20}'\n[2026-12-20T08:44:15] ERROR - Compilation Error in model shipment_facts (models/marts/shipment_facts.sql)\n[2026-12-20T08:44:15] ERROR - depends_on node stg_shipment_events references relation staging.shipment_events which has no rows for partition 2026-12-20\n[2026-12-20T08:44:16] ERROR - Task failed with exception"
+      },
+      {
+        "source_id": "r7",
+        "source": "code",
+        "component": "dbt-shipment-facts",
+        "observed_at": "2026-12-19T14:00:00Z",
+        "content": "-- models/staging/stg_shipment_events.sql\n-- Last modified: 2026-11-15 by analytics-engineering\nwith source as (\n    select * from {{ ref('stg_shipment_events_raw') }}\n)\nselect\n    shipment_id,\n    cast(event_timestamp as timestamp) as event_timestamp,\n    warehouse_id,\n    total_amount\nfrom source\nwhere event_timestamp is not null"
+      },
+      {
+        "source_id": "r8",
+        "source": "metric",
+        "component": "dataflow-shipment-enrichment",
+        "observed_at": "2026-12-20T08:20:00Z",
+        "content": {
+          "metric": "dataflow.googleapis.com/job/element_count",
+          "job_id": "2026-12-20_08_00_12-1234567890abcdef",
+          "job_name": "shipment-enrichment-prod",
+          "transform": "WriteToBigQuery/shipment_events",
+          "successful_elements": 0,
+          "failed_elements": 8920,
+          "interval_start": "2026-12-20T08:00:00Z",
+          "interval_end": "2026-12-20T08:20:00Z"
+        }
+      },
+      {
+        "source_id": "r9",
+        "source": "log",
+        "component": "kafka-connect-source",
+        "observed_at": "2026-12-20T08:05:00Z",
+        "content": "2026-12-20T08:05:00.102Z connect-distributed INFO [Worker clientId=connect-1, groupId=connect-cluster] Finished rebalance at generation 42 (org.apache.kafka.connect.runtime.distributed.DistributedHerder)\n2026-12-20T08:05:00.105Z connect-distributed INFO [Worker clientId=connect-1, groupId=connect-cluster] (re-)starting connector carrier-shipment-source-connector (org.apache.kafka.connect.runtime.distributed.DistributedHerder)\n2026-12-20T08:05:00.210Z connect-distributed INFO [Worker clientId=connect-1] Connector carrier-shipment-source-connector started successfully (org.apache.kafka.connect.runtime.Worker)"
+      },
+      {
+        "source_id": "r10",
+        "source": "change",
+        "component": "airflow-dag-shipment-mart",
+        "observed_at": "2026-12-20T06:00:00Z",
+        "content": "Deploy: airflow-dags v2.14.0-rc3\nChanged files:\n- dags/shipment_mart_refresh.py (added execution_timeout=6h to wait_for_staging_data)\n- dags/warehouse_inventory_daily.py (no functional changes)\nTriggered by: platform-deploy-bot\nCompleted: 2026-12-20T06:00:00Z"
+      },
+      {
+        "source_id": "r11",
+        "source": "log",
+        "component": "gke-dbt-runner",
+        "observed_at": "2026-12-20T08:35:00Z",
+        "content": "2026-12-20T08:35:00.001Z dbt-runner-5d6f9c8b-2m9kp INFO [dbt] Adapter: bigquery, Target: prod\n2026-12-20T08:35:00.450Z dbt-runner-5d6f9c8b-2m9kp INFO [dbt] Completed successfully: 0 models, 4 tests, 0 snapshots in 0.82s\n2026-12-20T08:35:00.451Z dbt-runner-5d6f9c8b-2m9kp INFO [k8s] Pod dbt-runner-5d6f9c8b-2m9kp terminating gracefully"
+      },
+      {
+        "source_id": "r12",
+        "source": "metric",
+        "component": "pubsub-shipment-events",
+        "observed_at": "2026-12-20T08:15:00Z",
+        "content": {
+          "metric": "pubsub.googleapis.com/topic/send_message_count",
+          "topic": "shipment-events",
+          "project": "logistics-prod",
+          "value": 9150,
+          "interval_start": "2026-12-20T08:00:00Z",
+          "interval_end": "2026-12-20T08:15:00Z",
+          "baseline_7d_avg": 9200
+        }
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "gke-pubsub-bridge",
+    "acceptable_components": [
+      "dataflow-shipment-enrichment"
+    ],
+    "root_cause": "The pubsub-bridge GKE deployment was reconfigured to emit Kafka Avro event_time as an ISO-8601 string, which the downstream Dataflow job cannot insert into the BigQuery TIMESTAMP column, emptying the staging table and breaking downstream dbt/Airflow tasks.",
+    "failure_class": "pipeline",
+    "is_incident": true
+  }
+}

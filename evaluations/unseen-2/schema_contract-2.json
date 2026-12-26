@@ -1,0 +1,119 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-schema-contract-2",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "dbt_cloud",
+        "observed_at": "2026-12-20T03:15:00Z",
+        "summary": "dbt test 'not_null_stg_shipments_event_timestamp' failed on model stg_shipments with 1,422 null rows."
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "alert",
+        "component": "dbt_cloud",
+        "observed_at": "2026-12-20T03:15:00Z",
+        "content": "dbt Cloud alert: Test 'not_null_stg_shipments_event_timestamp' on model 'stg_shipments' failed.\\nRun ID: dbt_run_20261220_02\\nNull rows: 1,422 / 1,450\\nFirst failed row: event_id=evt_93701, event_timestamp='1797715141000'\\nSeverity: critical"
+      },
+      {
+        "source_id": "r2",
+        "source": "log",
+        "component": "shipment-tracking-service",
+        "observed_at": "2026-12-20T01:00:02Z",
+        "content": "2026-12-20T01:00:02Z INFO shipment-tracking-service[v2.4.1] #214 Publishing to Kafka topic 'shipment.events'\\n{\"event_id\":\"evt_93821\",\"event_timestamp\":1797715202000,\"shipment_id\":\"SH-55012\",\"status\":\"OUT_FOR_DELIVERY\"}"
+      },
+      {
+        "source_id": "r3",
+        "source": "change",
+        "component": "shipment-tracking-service",
+        "observed_at": "2026-12-20T00:45:00Z",
+        "content": "diff --git a/src/shipment/event_publisher.py b/src/shipment/event_publisher.py\\nindex 8a7d3e1..f4b2c9a 100644\\n--- a/src/shipment/event_publisher.py\\n+++ b/src/shipment/event_publisher.py\\n@@ -19,7 +19,7 @@ class EventPublisher:\\n     def publish_shipment_event(self, event):\\n         payload = {\\n             'event_id': event.id,\\n-            'event_timestamp': event.occurred_at.isoformat(),\\n+            'event_timestamp': int(event.occurred_at.timestamp() * 1000),\\n             'shipment_id': event.shipment_id,\\n         }\\n         self.producer.send('shipment.events', value=payload)"
+      },
+      {
+        "source_id": "r4",
+        "source": "log",
+        "component": "dataflow-shipment-ingest",
+        "observed_at": "2026-12-20T01:05:10Z",
+        "content": "2026-12-20T01:05:10Z INFO org.apache.beam.runners.dataflow.WorkerLog\\nJob ID: 2026-12-20_00_00_00-1234567890\\nStep: ParseAndInsert\\nProcessed batch: 500 messages from topic shipment.events\\nDead-letter queue: 0 errors\\nSample row inserted into logistics_raw.raw_shipment_events:\\n{'event_id': 'evt_93821', 'event_timestamp': '1797715202000', 'shipment_id': 'SH-55012', 'status': 'OUT_FOR_DELIVERY'}"
+      },
+      {
+        "source_id": "r5",
+        "source": "execution",
+        "component": "airflow_dbt_run",
+        "observed_at": "2026-12-20T02:14:01Z",
+        "content": "2026-12-20T02:00:00Z [INFO] Airflow task: dbt_run_stg_shipments (dag: logistics_dbt_daily)\\n2026-12-20T02:13:47Z [INFO] dbt run --select stg_shipments\\n2026-12-20T02:13:52Z [INFO] Model stg_shipments materialized: 1450 rows\\n2026-12-20T02:14:01Z [WARN] dbt test --select not_null_stg_shipments_event_timestamp\\nStatus: FAILED\\nDetails: 1422 null values in column event_timestamp"
+      },
+      {
+        "source_id": "r6",
+        "source": "code",
+        "component": "dbt_model_stg_shipments",
+        "observed_at": "2026-12-20T02:30:00Z",
+        "content": "with source as (\\n  select * from {{ ref('raw_shipment_events') }}\\n)\\nselect\\n  shipment_id,\\n  PARSE_TIMESTAMP('%Y-%m-%dT%H:%M:%S%Ez', event_timestamp) as event_ts,\\n  status\\nfrom source"
+      },
+      {
+        "source_id": "r7",
+        "source": "metric",
+        "component": "bigquery_raw_shipment_events",
+        "observed_at": "2026-12-20T01:30:00Z",
+        "content": "Metric: bigquery.googleapis.com/query/request_count\\nResource: bigquery_dataset.logistics_raw\\nTable: raw_shipment_events\\nInterval: 2026-12-20T01:00:00Z - 02:00:00Z\\nRows inserted: 27,000\\nErrors: 0\\nMean latency: 240ms"
+      },
+      {
+        "source_id": "r8",
+        "source": "configuration",
+        "component": "bigquery_dataset",
+        "observed_at": "2026-12-20T02:45:00Z",
+        "content": "Table: logistics_raw.raw_shipment_events\\nFields:\\n- event_id: STRING (REQUIRED)\\n- event_timestamp: STRING (REQUIRED)\\n- shipment_id: STRING (REQUIRED)\\n- status: STRING (REQUIRED)\\nTime partitioning: None\\nLast schema modification: 2026-12-18T14:00:00Z"
+      },
+      {
+        "source_id": "r9",
+        "source": "change",
+        "component": "dbt_project",
+        "observed_at": "2026-12-19T18:00:00Z",
+        "content": "Change: dbt Cloud job 'logistics-dbt-deploy'\\nCommit: a1b2c3d 'feat(dbt): add updated_at to stg_shipments'\\nFile: models/staging/stg_shipments.sql\\n+  updated_at as updated_at_timestamp\\nDeployed: 2026-12-19T18:00:00Z\\nAuthor: data-eng-team\\nTests added: none"
+      },
+      {
+        "source_id": "r10",
+        "source": "change",
+        "component": "dataflow_job",
+        "observed_at": "2026-12-19T23:00:00Z",
+        "content": "Change: Dataflow job 'shipment-events-ingest'\\nVersion: v1.2.3 -> v1.2.4\\nDeployed: 2026-12-19T23:00:00Z\\nDiff:\\n- logging.getLogger().setLevel(logging.INFO)\\n+ logging.getLogger().setLevel(logging.DEBUG)\\nNo changes to Pub/Sub subscription, BigQuery sink schema, or DoFn transforms."
+      },
+      {
+        "source_id": "r11",
+        "source": "metric",
+        "component": "kafka_topic_shipment_events",
+        "observed_at": "2026-12-20T01:15:00Z",
+        "content": "Metric: kafka_consumer_lag_records\\nTopic: shipment.events\\nConsumer group: shipment-ingest-group\\nValue: 2\\nUnit: records\\nTime: 2026-12-20T01:15:00Z\\nStatus: normal"
+      },
+      {
+        "source_id": "r12",
+        "source": "past_incident",
+        "component": "dbt_project",
+        "observed_at": "2026-11-05T10:00:00Z",
+        "content": "Past incident: INC-4412\\nDate: 2026-11-05\\nComponent: dbt_project\\nSummary: dbt model deploy changed shipments.weight_kb from FLOAT to INT64, causing nulls in fct_shipping_cost.\\nResolution: Reverted dbt PR #882.\\nNote: unrelated to current alert."
+      },
+      {
+        "source_id": "r13",
+        "source": "metadata",
+        "component": "shipment-tracking-service",
+        "observed_at": "2026-12-20T00:46:00Z",
+        "content": "Kubernetes Deployment: shipment-tracking-service\\nNamespace: logistics-prod\\nImage: registry.internal/logistics/shipment-tracking-service:v2.4.1\\nReplicas: 3\\nUpdated: 2026-12-20T00:45:00Z\\nContainer port: 8080\\nEnv: KAFKA_BROKER=kafka-prod:9092"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "shipment-tracking-service",
+    "acceptable_components": [
+      "shipment-tracking-service"
+    ],
+    "root_cause": "The shipment-tracking-service v2.4.1 changed the Kafka event_timestamp from an ISO-8601 string to an epoch-millisecond integer, so the downstream dbt PARSE_TIMESTAMP could not parse it and emitted nulls.",
+    "failure_class": "schema_contract",
+    "is_incident": true
+  }
+}

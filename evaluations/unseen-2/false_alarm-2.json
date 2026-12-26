@@ -1,0 +1,120 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-false-alarm-2",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "airflow",
+        "observed_at": "2026-12-20T03:15:00Z",
+        "summary": "Airflow SLA miss: task wait_for_ns_manifest_file in DAG ingest_northern_star_manifests exceeded 60-minute SLA; execution_date 2026-12-20T02:00:00Z, state up_for_reschedule"
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "alert",
+        "component": "airflow",
+        "observed_at": "2026-12-20T03:15:00Z",
+        "content": "ALERT [critical] airflow_task_sla_miss | DAG=ingest_northern_star_manifests | task_id=wait_for_ns_manifest_file | execution_date=2026-12-20T02:00:00Z | sla_miss_timestamp=2026-12-20T03:00:00Z | state=up_for_reschedule | try_number=3 | dag_run_id=scheduled__2026-12-20T02:00:00Z"
+      },
+      {
+        "source_id": "r2",
+        "source": "log",
+        "component": "airflow",
+        "observed_at": "2026-12-20T02:05:12Z",
+        "content": "[2026-12-20 02:05:12,145] {sensors/filesystem.py:92} INFO - Poking: condition False for wait_for_ns_manifest_file; checking path gs://swifthaul-ingest/northern-star/manifests/2026-12-20/*.csv"
+      },
+      {
+        "source_id": "r3",
+        "source": "log",
+        "component": "airflow",
+        "observed_at": "2026-12-20T03:00:05Z",
+        "content": "[2026-12-20 03:00:05,401] {sensors/base_sensor.py:207} ERROR - Sensor wait_for_ns_manifest_file failed after 60.0 minutes. Last poke returned False. Mode: reschedule. Next retry at 2026-12-20T04:00:00Z. Task will remain up_for_reschedule."
+      },
+      {
+        "source_id": "r4",
+        "source": "code",
+        "component": "airflow",
+        "observed_at": "2026-12-20T00:00:00Z",
+        "content": "from airflow import DAG\nfrom airflow.sensors.filesystem import FileSensor\nfrom datetime import datetime, timedelta\n\nwith DAG(\n    dag_id=\"ingest_northern_star_manifests\",\n    schedule_interval=\"0 2 * * *\",\n    start_date=datetime(2026, 11, 1),\n    catchup=False,\n    default_args={\"retries\": 2, \"retry_delay\": timedelta(minutes=5)},\n) as dag:\n    wait_for_ns_manifest_file = FileSensor(\n        task_id=\"wait_for_ns_manifest_file\",\n        filepath=\"gs://swifthaul-ingest/northern-star/manifests/{{ ds }}/*.csv\",\n        fs_conn_id=\"google_cloud_default\",\n        poke_interval=60,\n        timeout=3600,\n        mode=\"reschedule\",\n    )\n"
+      },
+      {
+        "source_id": "r5",
+        "source": "log",
+        "component": "gcs",
+        "observed_at": "2026-12-20T05:00:00Z",
+        "content": "GCS Audit Log: bucket=swifthaul-ingest prefix=northern-star/manifests/2026-12-20/ operation=storage.objects.create count=0 window_start=2026-12-20T02:00:00Z window_end=2026-12-20T05:00:00Z last_object=northern-star/manifests/2026-12-19/NS_20261219.csv last_object_time=2026-12-19T23:45:12Z"
+      },
+      {
+        "source_id": "r6",
+        "source": "metadata",
+        "component": "northern-star-logistics-partner",
+        "observed_at": "2026-12-20T01:30:00Z",
+        "content": "Partner status page (Northern Star Logistics EDI Gateway): Weekly map reconciliation window active every Sunday 02:00-05:00 UTC. Inbound AS2 manifest submissions suspended during window. Expected resumption: 2026-12-20T05:00:00Z. Owner: EDI Operations Desk."
+      },
+      {
+        "source_id": "r7",
+        "source": "execution",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T05:30:00Z",
+        "content": "BigQuery job bquijob_5f3a2c91_000008f5 | Query: INSERT INTO swifthaul_dw.fact_manifests PARTITION BY ingest_date SELECT * FROM stg_northern_star_manifests WHERE ingest_date='2026-12-20' | Bytes processed: 8.4 MB | Rows inserted: 1,842 | Slot time: 14.2s | State: SUCCESS | Triggered by: Airflow DAG run scheduled__2026-12-20T05:00:00Z"
+      },
+      {
+        "source_id": "r8",
+        "source": "change",
+        "component": "gke",
+        "observed_at": "2026-12-20T01:45:00Z",
+        "content": "GKE rollout: service=rate-calculator namespace=default image=gcr.io/swifthaul/rate-calculator:v1.14.2 replicas=3 status=Rolled out successfully conditions=[Available=True Progressing=True]"
+      },
+      {
+        "source_id": "r9",
+        "source": "metric",
+        "component": "dataflow",
+        "observed_at": "2026-12-20T03:00:00Z",
+        "content": "Dataflow job enrich-shipments-20261220-0200 | system_lag_sec=0 | upstream_elements=0 | worker_count=2 | status=Running | streaming_engine_enabled=True"
+      },
+      {
+        "source_id": "r10",
+        "source": "execution",
+        "component": "dbt",
+        "observed_at": "2026-12-20T03:45:00Z",
+        "content": "dbt run --select dim_carriers --target prod | 1 of 1 models OK | model=dim_carriers materialization=table rows=42 duration=12.4s status=success"
+      },
+      {
+        "source_id": "r11",
+        "source": "metric",
+        "component": "gcs",
+        "observed_at": "2026-12-20T03:00:00Z",
+        "content": "Cloud Monitoring metric storage.googleapis.com/api/request_count | bucket=swifthaul-ingest | method=POST | response_code=200 | value=0 | alignment_period=60s | window=2026-12-20T02:00:00Z/2026-12-20T05:00:00Z | Saturday_baseline_avg=14.2/min"
+      },
+      {
+        "source_id": "r12",
+        "source": "past_incident",
+        "component": "airflow",
+        "observed_at": "2026-12-13T03:15:00Z",
+        "content": "INC-2026-1213 | Airflow SLA miss on ingest_northern_star_manifests | Root cause: Northern Star weekly EDI maintenance window (Sunday 02:00-05:00 UTC) | Resolution: No action required; pipeline recovered at 05:00 UTC."
+      },
+      {
+        "source_id": "r13",
+        "source": "metric",
+        "component": "pubsub",
+        "observed_at": "2026-12-20T03:00:00Z",
+        "content": "Pub/Sub subscription shipments-ingest-sub | backlog_messages=0 | oldest_message_age_sec=12 | publish_rate=185/min | ack_deadline_sec=10"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": null,
+    "acceptable_components": [
+      "northern-star-logistics-partner",
+      "gcs"
+    ],
+    "root_cause": "The Airflow SLA miss is harmless expected behavior caused by Northern Star Logistics' scheduled Sunday EDI maintenance window (02:00-05:00 UTC), during which no manifest files are written to GCS and the file sensor correctly times out until deliveries resume at 05:00 UTC.",
+    "failure_class": null,
+    "is_incident": false
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-gcp-service-2",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "bigquery-write-failures",
+        "observed_at": "2026-12-20T08:45:00Z",
+        "summary": "Dataflow job shipment-dim-enrich is failing to write to BigQuery table meridian_analytics.raw_daily_shipments with repeated 403 Forbidden errors."
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "alert",
+        "component": "bigquery-write-failures",
+        "observed_at": "2026-12-20T08:45:00Z",
+        "content": "{\n  \"alert_name\": \"bigquery-write-error-rate-high\",\n  \"severity\": \"critical\",\n  \"component\": \"shipment-dim-enrich\",\n  \"symptom\": \"403 Forbidden on BigQuery table inserts\",\n  \"table\": \"meridian_analytics.raw_daily_shipments\",\n  \"started_at\": \"2026-12-20T08:42:00Z\",\n  \"error_rate\": \"98% of write attempts\"\n}"
+      },
+      {
+        "source_id": "r2",
+        "source": "log",
+        "component": "dataflow-shipment-dim-enrich",
+        "observed_at": "2026-12-20T08:42:12Z",
+        "content": "2026-12-20 08:42:10.123 INFO  BeamFnDataRetriever: Starting Write to BigQuery table meridian_analytics:raw_daily_shipments\n2026-12-20 08:42:11.456 ERROR BeamFnWriteToBigQuery: Failed to insert batch into meridian_analytics.raw_daily_shipments\ngoogle.api_core.exceptions.Forbidden: 403 Access Denied: BigQuery BigQuery: Write access denied to table meridian_analytics.raw_daily_shipments."
+      },
+      {
+        "source_id": "r3",
+        "source": "log",
+        "component": "bigquery-job-bquijob_5f4a2c9e",
+        "observed_at": "2026-12-20T08:42:11Z",
+        "content": "{\n  \"job_id\": \"bquijob_5f4a2c9e_1734693731\",\n  \"project\": \"meridian-freight-prod\",\n  \"dataset\": \"meridian_analytics\",\n  \"table\": \"raw_daily_shipments\",\n  \"statement\": \"INSERT INTO `meridian-freight-prod.meridian_analytics.raw_daily_shipments` (shipment_id, event_ts, payload) VALUES (...)\",\n  \"errors\": [\n    {\n      \"reason\": \"accessDenied\",\n      \"message\": \"Encryption key not accessible: projects/meridian-freight-prod/locations/us-central1/keyRings/shipments-kr/cryptoKeys/shipments-key/cryptoKeyVersions/2\",\n      \"location\": \"\"\n    }\n  ],\n  \"state\": \"FAILED\"\n}"
+      },
+      {
+        "source_id": "r4",
+        "source": "change",
+        "component": "terraform-kms-key-versions",
+        "observed_at": "2026-12-20T08:10:15Z",
+        "content": "Terraform will perform the following actions:\n\n  # google_kms_crypto_key_version.shipments_key_v2 will be updated in-place\n  ~ resource \"google_kms_crypto_key_version\" \"shipments_key_v2\" {\n        id             = \"projects/meridian-freight-prod/locations/us-central1/keyRings/shipments-kr/cryptoKeys/shipments-key/cryptoKeyVersions/2\"\n        name           = \"projects/meridian-freight-prod/locations/us-central1/keyRings/shipments-kr/cryptoKeys/shipments-key/cryptoKeyVersions/2\"\n      ~ state          = \"ENABLED\" -> \"DISABLED\"\n        # (1 unchanged attribute hidden)\n    }\n\nPlan: 0 to add, 1 to change, 0 to destroy."
+      },
+      {
+        "source_id": "r5",
+        "source": "change",
+        "component": "dbt-deploy-fct-shipment-summary",
+        "observed_at": "2026-12-20T08:15:00Z",
+        "content": "[dbt] Running dbt build --select fct_shipment_summary\n[dbt] 1 of 1 START sql table model meridian_analytics.fct_shipment_summary ...... [RUN]\n[dbt] 1 of 1 OK created table ................................................... [SUCCESS in 12.45s]\n[dbt] Completed successfully at 08:15:00"
+      },
+      {
+        "source_id": "r6",
+        "source": "log",
+        "component": "airflow-scheduler",
+        "observed_at": "2026-12-20T08:30:00Z",
+        "content": "[2026-12-20 08:30:00,123] INFO - DagRun dag_bq_shipment_load: manual__2026-12-20T08:30:00+00:00\n[2026-12-20 08:30:05,444] INFO - Creating task instance bq_load_raw_daily_shipments try 1 of 3\n[2026-12-20 08:30:06,100] INFO - Executing command: gcloud dataflow jobs run shipment-dim-enrich --project=meridian-freight-prod --region=us-central1 --gcs-location=gs://meridian-templates/shipment-dim-enrich"
+      },
+      {
+        "source_id": "r7",
+        "source": "metric",
+        "component": "bigquery-slots-us-central1",
+        "observed_at": "2026-12-20T08:45:00Z",
+        "content": "metric_name: bigquery.googleapis.com/slot_count\nresource: project_id=meridian-freight-prod, location=us-central1\nvalue: 1420 / 5000 slots used (28%)\ntimestamp: 2026-12-20T08:45:00Z"
+      },
+      {
+        "source_id": "r8",
+        "source": "log",
+        "component": "pubsub-shipments-ingest-sub",
+        "observed_at": "2026-12-20T08:40:00Z",
+        "content": "subscription: projects/meridian-freight-prod/subscriptions/shipments-ingest-sub\nunacked_message_count: 34\noldest_unacked_message_age: 45s\npublish_rate: 1200 msg/s\nack_rate: 1180 msg/s\nstatus: ACTIVE"
+      },
+      {
+        "source_id": "r9",
+        "source": "execution",
+        "component": "terraform-apply-kms",
+        "observed_at": "2026-12-20T08:10:15Z",
+        "content": "google_kms_crypto_key_version.shipments_key_v2: Modifying...\n  state: \"ENABLED\" => \"DISABLED\"\n\ngoogle_kms_crypto_key_version.shipments_key_v2: Still modifying... [10s]\ngoogle_kms_crypto_key_version.shipments_key_v2: Modifications complete after 12s\n\nApply complete! Resources: 1 added, 1 changed, 0 destroyed."
+      },
+      {
+        "source_id": "r10",
+        "source": "metadata",
+        "component": "bigquery-dataset-meridian_analytics",
+        "observed_at": "2026-12-20T07:00:00Z",
+        "content": "{\n  \"datasetReference\": {\n    \"projectId\": \"meridian-freight-prod\",\n    \"datasetId\": \"meridian_analytics\"\n  },\n  \"defaultEncryptionConfiguration\": {\n    \"kmsKeyName\": \"projects/meridian-freight-prod/locations/us-central1/keyRings/shipments-kr/cryptoKeys/shipments-key\"\n  },\n  \"location\": \"US\",\n  \"created\": \"2026-03-15T10:00:00Z\"\n}"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "terraform-kms-key-versions",
+    "acceptable_components": [
+      "terraform-apply-kms"
+    ],
+    "root_cause": "A Terraform apply disabled the active Cloud KMS crypto key version backing the BigQuery dataset's default encryption, causing CMEK-protected writes to fail with 403 despite intact IAM bindings.",
+    "failure_class": "gcp_service",
+    "is_incident": true
+  }
+}

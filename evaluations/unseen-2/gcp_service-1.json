@@ -1,0 +1,119 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-gcp-service-1",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:45:00Z",
+        "summary": "BigQuery table freight_analytics.stg_vehicle_pings freshness SLA breached: no new rows uploaded in the last 60 minutes."
+      },
+      {
+        "source_id": "s2",
+        "source": "alert",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:30:00Z",
+        "summary": "Airflow DAG ingest_vehicle_telemetry failure rate above threshold: 4 of 7 task instances failed in the last 30 minutes."
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "log",
+        "component": "airflow-worker",
+        "observed_at": "2026-12-20T07:54:12Z",
+        "content": "[2026-12-20 07:54:12,112] {taskinstance.py:1423} ERROR - Task failed with exception\nTraceback (most recent call last):\n  File \"/usr/local/lib/python3.11/site-packages/sqlalchemy/engine/base.py\", line 1896, in _execute_wrapper\n    conn = self._dbapi_connection()\n  File \"/usr/local/lib/python3.11/site-packages/sqlalchemy/engine/strategies.py\", line 114, in connect\n    return dialect.connect(*cargs, **cparams)\n  File \"/usr/local/lib/python3.11/site-packages/sqlalchemy/connectors/psycopg2.py\", line 164, in connect\n    return psycopg2.connect(*cargs, **cparams)\npsycopg2.OperationalError: server closed the connection unexpectedly\n        This probably means the server terminated abnormally\n        before or while processing the request.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/usr/local/lib/python3.11/site-packages/airflow/models/taskinstance.py\", line 1234, in _run_raw_task\n    result = task_copy.execute(context=context)\n  File \"/usr/local/lib/python3.11/site-packages/airflow/providers/postgres/hooks/postgres.py\", line 98, in get_conn\n    conn = self._get_conn(conn_args)\n  File \"/usr/local/lib/python3.11/site-packages/airflow/providers/postgres/hooks/postgres.py\", line 76, in _get_conn\n    conn = psycopg2.connect(**conn_args)\nairflow.exceptions.AirflowException: Failed to establish a new connection: psycopg2.OperationalError: server closed the connection unexpectedly"
+      },
+      {
+        "source_id": "r2",
+        "source": "log",
+        "component": "cloud-sql-proxy",
+        "observed_at": "2026-12-20T07:53:45Z",
+        "content": "2026-12-20T07:53:45.123Z [cloud-sql-proxy] ERROR failed to establish connection to instance: freight-platform-prod:us-central1-b:freight-metadata-db\n2026-12-20T07:53:45.123Z [cloud-sql-proxy] error: dial unix /cloudsql/freight-platform-prod:us-central1-b:freight-metadata-db.sock: connect: no such file or directory\n2026-12-20T07:53:45.124Z [cloud-sql-proxy] info: retrying connection in 5s"
+      },
+      {
+        "source_id": "r3",
+        "source": "log",
+        "component": "cloud-sql",
+        "observed_at": "2026-12-20T07:50:03Z",
+        "content": "{\n  \"insertId\": \"a1b2c3d4e5f6\",\n  \"logName\": \"projects/freight-platform-prod/logs/cloudsql.googleapis.com%2Fpostgresql\",\n  \"resource\": {\n    \"type\": \"cloudsql_database\",\n    \"labels\": {\n      \"database_id\": \"freight-metadata-db\",\n      \"region\": \"us-central1\",\n      \"zone\": \"us-central1-b\"\n    }\n  },\n  \"timestamp\": \"2026-12-20T07:50:03.456Z\",\n  \"severity\": \"NOTICE\",\n  \"textPayload\": \"Instance freight-metadata-db has failed over from zone us-central1-b to us-central1-c due to scheduled zone maintenance. The primary endpoint is being remapped. Existing connections may be dropped.\"\n}"
+      },
+      {
+        "source_id": "r4",
+        "source": "configuration",
+        "component": "airflow",
+        "observed_at": "2026-12-20T06:00:00Z",
+        "content": "airflow:\n  config:\n    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: \"postgresql+psycopg2://airflow:REDACTED@/airflow?host=/cloudsql/freight-platform-prod:us-central1-b:freight-metadata-db\"\n  workers:\n    replicaCount: 6\ncloudSqlProxy:\n  enabled: true\n  instances: \"freight-platform-prod:us-central1-b:freight-metadata-db=tcp:5432\""
+      },
+      {
+        "source_id": "r5",
+        "source": "execution",
+        "component": "airflow-scheduler",
+        "observed_at": "2026-12-20T08:00:11Z",
+        "content": "[2026-12-20 08:00:10,334] {scheduler_job.py:1350} INFO - Processing 5 DAGs from /opt/airflow/dags\n[2026-12-20 08:00:11,021] {taskinstance.py:1186} ERROR - Task instance failed: dag_id=ingest_vehicle_telemetry, task_id=load_staging_pings, run_id=manual__2026-12-20T08:00:00, try_number=3\n[2026-12-20 08:00:11,022] {taskinstance.py:1290} INFO - Marking task as UP_FOR_RETRY. dag_id=ingest_vehicle_telemetry, task_id=load_staging_pings, run_id=manual__2026-12-20T08:00:00, try_number=3\n[2026-12-20 08:00:11,023] {taskinstance.py:1355} INFO - Task will be retried in 30 seconds"
+      },
+      {
+        "source_id": "r6",
+        "source": "metric",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:05:00Z",
+        "content": "{\n  \"metric\": \"bigquery.googleapis.com/storage/uploaded_rows_count\",\n  \"resource\": {\n    \"type\": \"bigquery_table\",\n    \"labels\": {\n      \"project_id\": \"freight-platform-prod\",\n      \"dataset_id\": \"freight_analytics\",\n      \"table_id\": \"stg_vehicle_pings\"\n    }\n  },\n  \"points\": [\n    {\"interval\": {\"startTime\": \"2026-12-20T07:30:00Z\", \"endTime\": \"2026-12-20T08:00:00Z\"}, \"value\": {\"int64Value\": 0}},\n    {\"interval\": {\"startTime\": \"2026-12-20T07:00:00Z\", \"endTime\": \"2026-12-20T07:30:00Z\"}, \"value\": {\"int64Value\": 12450}}\n  ]\n}"
+      },
+      {
+        "source_id": "r7",
+        "source": "metadata",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T08:45:00Z",
+        "content": "{\n  \"tableReference\": {\"projectId\": \"freight-platform-prod\", \"datasetId\": \"freight_analytics\", \"tableId\": \"stg_vehicle_pings\"},\n  \"creationTime\": \"2026-11-01T00:00:00Z\",\n  \"lastModifiedTime\": \"2026-12-20T07:28:15Z\",\n  \"numRows\": 8923410,\n  \"numBytes\": 1245873920,\n  \"type\": \"NATIVE\"\n}"
+      },
+      {
+        "source_id": "r8",
+        "source": "execution",
+        "component": "dataflow",
+        "observed_at": "2026-12-20T08:10:00Z",
+        "content": "{\n  \"jobId\": \"2026-12-20_07_00_00-1234567890abcdef\",\n  \"jobName\": \"route-optimization-batch\",\n  \"state\": \"JOB_STATE_DONE\",\n  \"startTime\": \"2026-12-20T07:00:00Z\",\n  \"endTime\": \"2026-12-20T08:08:12Z\",\n  \"success\": true\n}"
+      },
+      {
+        "source_id": "r9",
+        "source": "log",
+        "component": "kafka",
+        "observed_at": "2026-12-20T08:15:00Z",
+        "content": "2026-12-20T08:14:55.123Z [kafka-consumer] INFO consumer lag for topic=vehicle-pings-raw, partition=0, lag=12, consumer_group=freight-telemetry-consumer\n2026-12-20T08:14:55.124Z [kafka-consumer] INFO consumer lag for topic=vehicle-pings-raw, partition=1, lag=3, consumer_group=freight-telemetry-consumer"
+      },
+      {
+        "source_id": "r10",
+        "source": "change",
+        "component": "dbt",
+        "observed_at": "2026-12-20T07:00:00Z",
+        "content": "commit: a1b2c3d4e5f67890\nauthor: deploy-bot@freight-platform.internal\ndate: 2026-12-20T07:00:00Z\nmessage: \"chore: upgrade dbt-core from 1.7.2 to 1.8.0\"\nchanged_files:\n  - requirements.txt\n  - .github/workflows/dbt-build.yml"
+      },
+      {
+        "source_id": "r11",
+        "source": "metric",
+        "component": "gke",
+        "observed_at": "2026-12-20T08:00:00Z",
+        "content": "{\n  \"metric\": \"kubernetes.io/node/node_allocatable_cpu_cores\",\n  \"resource\": {\n    \"type\": \"k8s_node\",\n    \"labels\": {\n      \"cluster_name\": \"freight-airflow-cluster\",\n      \"zone\": \"us-central1-b\"\n    }\n  },\n  \"points\": [{\"value\": {\"doubleValue\": 63.5}, \"interval\": {\"startTime\": \"2026-12-20T07:55:00Z\", \"endTime\": \"2026-12-20T08:00:00Z\"}}]\n}"
+      },
+      {
+        "source_id": "r12",
+        "source": "alert",
+        "component": "dbt",
+        "observed_at": "2026-12-20T08:50:00Z",
+        "content": "Alert: dbt_cloud_job_skipped\nJob: freight_daily_build\nEnvironment: production\nStatus: skipped\nReason: upstream Airflow trigger dag_id=ingest_vehicle_telemetry did not succeed\nScheduled at: 2026-12-20T08:30:00Z"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "airflow",
+    "acceptable_components": [
+      "cloud-sql"
+    ],
+    "root_cause": "Airflow's metadata database connection was configured with a zonal Cloud SQL Proxy socket path, so when the Cloud SQL instance failed over during scheduled zone maintenance, workers could not re-establish connections and telemetry ingestion DAGs stalled.",
+    "failure_class": "gcp_service",
+    "is_incident": true
+  }
+}
