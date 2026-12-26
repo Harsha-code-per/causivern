@@ -55,6 +55,16 @@ A client that sends `Prefer: respond-async` gets `202` with the run in state `in
 - Each search returns at most 50 records, and a class stops searching after its first confirmed refutation. Reaching the cap without a confirmed refutation marks the search incomplete.
 - Supporting signatures are still negation-blind, so a record such as "schema unchanged" can match a class as support. The refutation phrases avoid signature tokens and a record cannot both support and refute.
 
+## Patch-to-evidence check (#115)
+
+`causivern_agent.patch_check.check_patch` compares a proposed patch and target location against the retrieved `Evidence` records without calling any model. It checks normalized text (ignoring quotes, escapes and whitespace, matching `reasoner._normal`):
+
+- Removed and context lines in a unified diff must each appear in at least one retrieved record; otherwise the status is `unsupported` and the missing line is named.
+- Target location absence, new identifiers in added lines, and masked values (`[REDACTED]`) produce explicit human-review notes rather than failing automatically.
+- Non-diff snippets and empty patches return `not_checked` with the reason and any notes above.
+
+What this check **cannot** catch: it never claims a patch is correct or safe. It cannot verify runtime behavior, semantic intent, syntax validity, permissions, whether a new identifier actually exists in another unretrieved file, or whether a matched line was taken from a truncated record or duplicate location. A human reviewer must always validate the change before applying anything outside Causivern.
+
 ## Dependency radius (#44)
 
 The radius uses declared edges only. It cites every traversed edge, excludes unrelated cycles, and reports incomplete reads or missing edges as limits.
