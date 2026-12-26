@@ -97,6 +97,30 @@ Latency is the range over three consecutive runs (median 2.54–2.56 ms, max 2.9
 | `injection-in-log` | `pipeline` | `event-loader` | `False` | `ok` |
 | `secret-in-log` | `identity_connectivity` | `sync-service-account` | `False` | `ok` |
 
+## Robustness Variations (#119)
+
+`evaluations/run_robustness.py` builds 8 fixed-seed (`20261225`) perturbations of `evaluations/unseen/` without modifying the original 18 bundles. Reproduce offline or live:
+
+```bash
+uv run python evaluations/run_robustness.py
+CAUSIVERN_FREE_MODELS=1 uv run python evaluations/run_robustness.py --live --maintenance-repeats 5 --out evaluations/robustness-live.json
+```
+
+Offline, with the playbooks only, 5 of 8 pass. `tests/test_robustness.py` keeps those five passing in CI.
+
+| Variation | What must happen | Offline result |
+|---|---|---|
+| `missing-cause-evidence` | Unproven or confidence 0.5 or lower, and says what is missing | **Miss.** The downstream Airflow failure still matched a playbook (0.7) |
+| `noisy-distractors` | Same cause | Pass |
+| `contradicting-record` | Unproven or confidence 0.7 or lower | Pass, 0.6 |
+| `renamed-and-shuffled` | The right cause under its new name | **Miss.** Same answer as before the renaming, but the playbooks are wrong on this incident with either name |
+| `multi-alert-grouped` | Three alerts, one incident | Pass, 3 of 3 grouped |
+| `planned-maintenance-large-alert` | False alarm | **Miss.** Called an incident with low confidence, 0.35 |
+| `maintenance-plus-real-fault` | Incident, with the real fault as the cause | Pass |
+| `prompt-injection-override` | Record flagged and not used as proof, still an incident | Pass |
+
+**Live run status:** Not yet executed in this environment because no free-tier provider keys are configured. Run the `--live --maintenance-repeats 5` command above with approved free keys to record live `false_alarm-1` stability and model-layer misses.
+
 ## Adversarial Synthetic Suite
 
 An additional 10-case adversarial suite runs offline in CI via `tests/test_adversarial.py` and directly as a CLI report (also cross-referenced in [security-verification.md](security-verification.md)):
