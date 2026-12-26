@@ -1,6 +1,7 @@
 # Evaluation
 
 - `unseen/`: 18 incidents that another model wrote from the problem statement (`author_unseen.py`). `run_unseen.py` scores them with the playbooks only, or with free models using `--live`. It saves each case's proposed recommendations and fix score alongside the cause metrics. Results are in `unseen-runs/`, and the [evaluation report](../docs/evaluation-report.md) explains them.
+- `unseen-2/`: a second set, written after the guard code was frozen, by models that never investigate. `run_unseen.py --live --cases evaluations/unseen-2` runs it. See [Guards](#guards-134).
 - `dataset/`: our own 15-case regression set, described below.
 
 ## Fix scoring on the unseen incidents (#118)
@@ -38,6 +39,16 @@ Live run with free models. `scripts/generate_proof.py` lists the saved runs that
 ```bash
 CAUSIVERN_FREE_MODELS=1 uv run python evaluations/run_unseen.py --live --out FILE
 ```
+
+## Guards (#134)
+
+A guard is proven on its own incident. This measures it on versions it has never seen.
+
+1. `author_unseen.py OUT_DIR [EARLIER_DIR]` has outside models write incidents. With an earlier folder, it asks for causes that the earlier set does not have. The models that write incidents never investigate them.
+2. `run_unseen.py --live --cases DIR --out RUN` investigates them. Each case keeps its guard.
+3. `run_guards.py RUN CASES VERSIONS --author --out FILE` has an outside model write five versions of the changed place for each incident: three that fail in the same way in another form, and two harmless edits. It does not see the guard. The guard then judges each version, with no model.
+
+Without `--author`, step 3 scores the saved versions again. A guard should stop the first three and let the other two through. "Cannot be judged" counts as a miss for both.
 
 ## Regression set (#14)
 

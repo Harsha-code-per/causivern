@@ -133,7 +133,8 @@ def score(rows: list[dict[str, Any]], folder: Path) -> dict[str, Any]:
                 redact(version["text"]),
                 values=(str(value),) if value is not None else (),
             )
-            right = (result == "blocked") == bad
+            # "Cannot be judged" stops a deploy job as well, so it is a miss for both kinds.
+            right = result == ("blocked" if bad else "passes")
             case["failures" if bad else "harmless"] += 1
             case["stopped" if bad else "let_through"] += right
             if not right:

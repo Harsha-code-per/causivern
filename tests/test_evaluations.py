@@ -7,6 +7,7 @@ from typing import Any
 
 import fix_scoring
 import pytest
+import run_guards
 from causivern_connectors.bundles import BundleAdapter
 from fix_scoring import (
     INCIDENT_CRITERIA,
@@ -921,3 +922,37 @@ def test_recorded_fix_baseline_saves_recommendations_and_report_fields() -> None
     assert {row["id"] for row in baseline["cases"]} == set(
         load_expected_fixes(EXPECTED_FIX_FILE)
     )
+
+
+def test_a_guard_that_cannot_judge_a_harmless_edit_counts_as_a_miss(
+    tmp_path: Path,
+) -> None:
+    """A deploy job stops on "cannot be judged", so it may not count as let through."""
+    guard = {
+        "status": "proven",
+        "title": "Keep the memory limit",
+        "rule": {
+            "kind": "limit",
+            "place": "job",
+            "field": "memory_mb",
+            "minimum": "4096",
+        },
+        "checks": [
+            {"version": "before_change", "result": "passes"},
+            {"version": "bad_version", "result": "blocked"},
+            {"version": "proposed_fix", "result": "passes"},
+        ],
+        "evidence_ids": ["40c831ee-9d9e-5c73-b933-724f4cad7b01"],
+    }
+    versions = [
+        {"expect": "block", "text": "memory_mb: 512", "why": "too low"},
+        {"expect": "pass", "text": "memory_mb: 8192", "why": "higher"},
+        {"expect": "pass", "text": "cpu: 2", "why": "says nothing about memory"},
+    ]
+    (tmp_path / "a-1.json").write_text(json.dumps({"versions": versions}))
+    report = run_guards.score(
+        [{"id": "a-1", "expected": ["pipeline", "job"], "guard": guard}], tmp_path
+    )
+    assert report["altered_failures_stopped"] == [1, 1]
+    assert report["harmless_edits_let_through"] == [1, 2]
+    assert [miss["got"] for miss in report["cases"][0]["misses"]] == ["not_shown"]
