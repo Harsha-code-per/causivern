@@ -24,9 +24,13 @@ import simplejson
 from causivern_contracts.models import SourceKind
 
 from .bundles import MAX_BUNDLE_BYTES, MAX_RECORDS, BundleAdapter, BundleError
+from .tools import MAX_EVIDENCE_CHARS
 
 MAX_FILES = 2_000
-MAX_CONTENT = 12_000
+# Long text is split into pieces of this size. The evidence tools show at most
+# MAX_EVIDENCE_CHARS of one record, so a longer piece would hide its own end. The gap
+# leaves room for a mask that is longer than the secret it replaces.
+MAX_CONTENT = MAX_EVIDENCE_CHARS - 200
 _CHUNK_LINES = 40
 
 # File extensions that decide the source kind before any name match. A Kubernetes
@@ -200,9 +204,31 @@ _GITHUB_COMMIT_URL = re.compile(
 )
 
 
+# These names say more than the file extension: `alert.yaml` is an alert, not a setting.
+_NAMED_ALERT = re.compile(
+    r"(?:^|[/_.-])(?:alerts?|signals?|pages?|symptoms?|tickets?)(?:$|[/_.-])",
+    re.IGNORECASE,
+)
+# Alerting rules and alert routing are settings, even in a file called `alerts.yaml`.
+_ALERT_SETTINGS = re.compile(r"^\s*(?:-\s*)?(?:expr|route|receivers):", re.MULTILINE)
+_GIT_TEXT = re.compile(
+    r"\s*(?:commit [0-9a-f]{7,40}\b|From [0-9a-f]{40}\b|diff --git )"
+)
+_TERRAFORM_PLAN = re.compile(
+    r"^\s*(?:Terraform will perform the following actions"
+    r"|Plan: \d+ to add, \d+ to change, \d+ to destroy)",
+    re.MULTILINE,
+)
+_YAML_KIND = re.compile(r"^kind:\s*[\"']?(\w+)", re.MULTILINE)
+
+
 def _named_kind(label: str) -> SourceKind | None:
     path = label.split("#", 1)[0]
     suffix = PurePosixPath(path).suffix.lower()
+    if _KINDS[0][0].search(path):
+        return SourceKind.INCIDENT
+    if suffix in _EARLY_SUFFIXES and _NAMED_ALERT.search(path):
+        return SourceKind.ALERT
     if suffix in _EARLY_SUFFIXES:
         return _EARLY_SUFFIXES[suffix]
     return next((kind for pattern, kind in _KINDS if pattern.search(label)), None)
@@ -210,6 +236,24 @@ def _named_kind(label: str) -> SourceKind | None:
 
 def kind_of(label: str) -> SourceKind:
     return _named_kind(label) or SourceKind.LOG
+
+
+def _text_kind(label: str, body: str) -> SourceKind:
+    """The kind of a text file. A few exports are recognized by how they begin."""
+    kind = kind_of(label)
+    suffix = PurePosixPath(label).suffix.lower()
+    if _GIT_TEXT.match(body):
+        return SourceKind.CHANGE
+    if suffix in (".yaml", ".yml"):
+        objects = {name.lower() for name in _YAML_KIND.findall(body)}
+        if objects and objects <= {"event", "eventlist"}:
+            return SourceKind.LOG
+        if kind == SourceKind.ALERT and _ALERT_SETTINGS.search(body):
+            return SourceKind.CONFIG
+    # A `.log` file keeps its lines: it may hold a failed apply after the plan.
+    if kind == SourceKind.LOG and suffix != ".log" and _TERRAFORM_PLAN.search(body):
+        return SourceKind.CONFIG
+    return kind
 
 
 def _is_github_commit(item: dict[str, Any]) -> bool:
@@ -474,33 +518,43 @@ def _config_component(content: str, label: str) -> str:
     return PurePosixPath(label).stem
 
 
-def _split_text(body: str, limit: int = MAX_CONTENT) -> Iterator[tuple[int, str]]:
-    """Yield (start line, piece) without dropping the end of long text exports."""
-    lines = body.splitlines(keepends=True)
-    if not lines:
-        return
-    buffer: list[str] = []
-    used = 0
-    start_line = 1
-    line_no = 1
-    for line in lines:
-        if len(line) > limit:
-            if buffer:
-                yield start_line, "".join(buffer)
-                buffer, used = [], 0
-            for offset in range(0, len(line), limit):
-                yield line_no, line[offset : offset + limit]
-            line_no += 1
-            start_line = line_no
-            continue
-        if used + len(line) > limit:
-            yield start_line, "".join(buffer)
-            buffer, used, start_line = [], 0, line_no
-        buffer.append(line)
-        used += len(line)
-        line_no += 1
-    if buffer:
-        yield start_line, "".join(buffer)
+# A private key is masked as one block, so it must never be split between records.
+_UNITS = re.compile(
+    r"[^\n]*-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----[\s\S]{0,16384}?"
+    r"-----END [A-Z ]{0,40}PRIVATE KEY-----[^\n]*\n?"
+    r"|[^\n]*\n|[^\n]+\Z"
+)
+
+
+def _units(body: str) -> Iterator[tuple[int, str]]:
+    """(line number, text) for each line. A private key counts as one line."""
+    number = 1
+    for match in _UNITS.finditer(body.replace("\r\n", "\n")):
+        yield number, match.group()
+        number += match.group().count("\n")
+
+
+def _pieces(
+    units: Iterable[tuple[int, str]], max_lines: int | None = None
+) -> Iterator[tuple[int, str]]:
+    """Group lines up to MAX_CONTENT. Yields (first line number, text), losing nothing.
+
+    A single longer line stays whole. Cutting it could separate a secret from the name
+    that marks it for masking, and a search still shows the part of it that matches.
+    """
+    first, used, group = 0, 0, list[str]()
+    for number, text in units:
+        if group and (
+            used + len(text) > MAX_CONTENT or (max_lines and len(group) >= max_lines)
+        ):
+            yield first, "".join(group)
+            used, group = 0, []
+        if not group:
+            first = number
+        group.append(text)
+        used += len(text)
+    if group:
+        yield first, "".join(group)
 
 
 class _Builder:
@@ -683,53 +737,36 @@ class _Builder:
         self.item(_named_kind(label), value, stem, label)
 
     def text(self, body: str, label: str) -> None:
-        kind = kind_of(label)
+        kind = _text_kind(label, body)
         component = PurePosixPath(label).stem
+        units = list(_units(body.rstrip()))
         if kind == SourceKind.LOG:
             # Keep log lines in small groups so each citation points at a few lines.
-            indexed = [
-                (number, line)
-                for number, line in enumerate(body.splitlines(), 1)
-                if line.strip()
-            ]
-            if not indexed:
-                return
-            size = 1 if len(indexed) <= 400 else _CHUNK_LINES
-            for start in range(0, len(indexed), size):
-                group = indexed[start : start + size]
-                chunk = "\n".join(line for _, line in group)
-                first = group[0][0]
-                if len(chunk) <= MAX_CONTENT:
-                    self.add(kind, component, chunk, _time(chunk), f"{label}#L{first}")
-                    continue
-                for position, (_, piece) in enumerate(_split_text(chunk, MAX_CONTENT)):
-                    suffix = f"#C{position + 1}" if position else ""
-                    self.add(
-                        kind,
-                        component,
-                        piece,
-                        _time(piece),
-                        f"{label}#L{first}{suffix}",
-                    )
+            filled = [(number, line) for number, line in units if line.strip()]
+            size = 1 if len(filled) <= 400 else _CHUNK_LINES
+            for first, piece in _pieces(filled, size):
+                piece = piece.rstrip("\n")
+                self.add(kind, component, piece, _time(piece), f"{label}#L{first}")
             return
+        while units and not units[0][1].strip():
+            units.pop(0)
         content = body.strip()
         if not content:
             return
         if kind == SourceKind.CONFIG:
             component = _config_component(content, label)
         timed = kind in (SourceKind.CHANGE, SourceKind.ALERT, SourceKind.CONFIG)
-        if len(content) <= MAX_CONTENT:
-            at = _time(content[:4000]) if timed else None
-            self.add(kind, component, content, at, label)
-            if kind == SourceKind.ALERT:
-                self.signal(component, content.splitlines()[0], at)
-            return
-        for position, (start, piece) in enumerate(_split_text(content, MAX_CONTENT)):
-            at = _time(piece[:4000]) if timed else None
-            suffix = f"#C{position + 1}" if position else ""
-            self.add(kind, component, piece, at, f"{label}#L{start}{suffix}")
-            if kind == SourceKind.ALERT and position == 0:
-                self.signal(component, piece.splitlines()[0], at)
+        whole = len(content) <= MAX_CONTENT
+        for first, piece in [(1, content)] if whole else _pieces(units):
+            self.add(
+                kind,
+                component,
+                piece,
+                _time(piece[:4000]) if timed else None,
+                label if whole else f"{label}#L{first}",
+            )
+        if kind == SourceKind.ALERT:
+            self.signal(component, content.splitlines()[0], _time(content[:4000]))
 
     def file(self, label: str, raw: bytes) -> None:
         try:

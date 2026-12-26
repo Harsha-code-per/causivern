@@ -62,7 +62,7 @@ Nothing was changed. A person must approve the proposal.
 
 It writes `package.md` to read, `package.json` for machines, and `trace.json` with every step.
 
-**Use your own incident.** Give it a folder of logs, configs and exports, a zip, or any JSON file. No special format is needed. Tested exports include Airflow task logs and task-instance JSON, dbt `run_results.json` and `manifest.json`, Google Cloud Logging JSON with nested `protoPayload`/`jsonPayload`, Kubernetes events and deployment YAML, `git log -p` patches and GitHub commit JSON, Terraform plan output, and Prometheus/Alertmanager alert JSON, alone or in a mixed zip. Records over 12,000 characters are split instead of cut, and unreadable input gets a clear error.
+**Use your own incident.** Give it a folder of logs, configs and exports, a zip, or any JSON file. No special format is needed. Tested exports include Airflow task logs and task-instance JSON, dbt `run_results.json` and `manifest.json`, Google Cloud Logging JSON with nested `protoPayload`/`jsonPayload`, Kubernetes events and deployment YAML, `git log -p` patches and GitHub commit JSON, Terraform plan output, and Prometheus/Alertmanager alert JSON, alone or in a mixed zip. Records over 3,800 characters are split instead of cut, and unreadable input gets a clear error.
 
 **Turn on the models.** The results above need at least one free key. Without one, Causivern uses its offline playbooks.
 
