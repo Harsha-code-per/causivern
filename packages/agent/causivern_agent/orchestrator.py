@@ -684,9 +684,7 @@ async def run_resumable_investigation(
                         package_json = reasoning.result.package.model_dump_json()
                         trace_json = reasoning.result.trace.model_dump_json()
                         model_cited = reasoning.cited
-                        model_summary = sanitize(events[-1].summary)[
-                            :_MAX_MODEL_SUMMARY
-                        ]
+                        model_summary = sanitize(reasoning.summary)[:_MAX_MODEL_SUMMARY]
                     elif reasoning.note:
                         missing.append(reasoning.note)
                 except (PoolUnavailable, BudgetExceeded) as exc:

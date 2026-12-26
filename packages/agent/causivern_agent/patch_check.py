@@ -175,8 +175,14 @@ def check_patch(
     patch: str | None,
     location: str | None,
     evidence: Sequence[Evidence],
+    paths: Sequence[str] = (),
 ) -> PatchCheck:
-    """Compare a proposed patch and location against retrieved Evidence records."""
+    """Compare a proposed patch and location against retrieved Evidence records.
+
+    `paths` are the file names the records were read from. They only help to recognize the
+    target, and never count as proof of a line.
+    """
+    path_norms = [normalize_for_match(path) for path in paths]
     if not patch or not patch.strip():
         notes: list[str] = [
             "No patch text was supplied to compare against retrieved records."
@@ -188,7 +194,7 @@ def check_patch(
         if (
             location
             and location.strip()
-            and not _target_present(location, record_norms)
+            and not _target_present(location, [*record_norms, *path_norms])
         ):
             notes.append(
                 f"Target location '{_short(location)}' was not named in the retrieved records."
@@ -207,7 +213,11 @@ def check_patch(
             "Contains a masked value ([REDACTED]); a human reviewer must fill in the actual value."
         )
 
-    if location and location.strip() and not _target_present(location, record_norms):
+    if (
+        location
+        and location.strip()
+        and not _target_present(location, [*record_norms, *path_norms])
+    ):
         notes.append(
             f"Target location '{_short(location)}' was not named in the retrieved records."
         )

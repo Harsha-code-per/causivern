@@ -11,9 +11,13 @@ Both return the same validated `ApprovalPackage` and `RunTrace`.
 
 1. **Plan.** The model sees the alerts, the redacted records (as references `E1`, `E2`, …) and the playbook guidance. It returns two to four competing hypotheses and the literal searches that would confirm or refute each.
 2. **Gather.** Code runs those searches with the read-only `search` tool. The model never calls a tool itself. Each search is a recorded `ToolEvent`.
-3. **Diagnose.** The model returns an outcome, a root cause with its component, the causal steps, the status of each hypothesis, a proposed fix and what is missing. Every claim must quote the record it relies on.
+3. **Diagnose.** The model returns an outcome, a root cause with its component, the causal steps, the status of each hypothesis, a draft fix and what is missing. Every claim must quote the record it relies on.
 4. **Verify.** Code accepts a citation only if the reference exists and the quote appears word for word in that record. A root cause needs at least one verified record that is not an alert, and its component must be one that the evidence names. A false alarm needs a quoted record too.
 5. **Retry once.** If a citation fails, or the model asks for more evidence, the rejected claims and the new search results go back for one more round. After that, unproven claims are dropped and the package abstains.
+6. **Write the fix (#114).** Only for a proven cause, one more call writes the fix (`causivern_agent.fixer`). It reads the quoted records and the files to change in full, up to 24,000 characters, instead of the 700-character excerpts of the earlier steps. It returns the smallest patch, the target, why this change, risks, checks with the result to expect, and rollback steps. The affected components are the cause, the alerting components and everything downstream in the blast radius.
+7. **Check the patch (#115).** Code compares the patch with the records, as described below. A patch that does not match goes back once with the reason. If it still does not match, the patch is left out and the report says so.
+
+If the fix step cannot finish, the diagnosis is kept with the draft fix, and the report says that too. A false alarm or an unproven cause never gets a patch.
 
 The model also proposes dependency links and one sentence on the impact. Code keeps a link only when a quoted record names both components, or when records from both name the same topic, table or job, and keeps the impact only when its quote is in a record or in the alert. Both are marked as read, not declared. With a proven cause, the blast radius starts at the cause. A link that fails is left out and does not lower confidence.
 
