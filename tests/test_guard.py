@@ -144,11 +144,12 @@ def test_an_expiry_date_is_checked_against_the_day_it_runs() -> None:
     assert run_rule(check, text, today=date(2026, 12, 21)) == "blocked"
 
 
-def test_a_pattern_that_could_run_forever_is_refused_quickly() -> None:
+def test_hostile_code_is_refused_quickly() -> None:
     check = rule("value_fits", field="w", bad_values=["a" * 400 + "!"])
     text = "CAST(REGEXP_REPLACE(w, r'(a+)+$', '') AS INT64)"
     started = datetime.now(UTC)
     assert run_rule(check, text) == "not_shown"
+    assert run_rule(check, "int(" * 50_000) == "not_shown"
     assert datetime.now(UTC) - started < timedelta(seconds=2)
 
 

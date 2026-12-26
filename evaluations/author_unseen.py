@@ -21,11 +21,11 @@ import httpx
 from causivern_connectors.bundles import BundleAdapter, BundleError
 
 # (endpoint, key variable, model). None of these may appear in the diagnosing pool.
+_GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 AUTHORS = (
-    (
-        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-        "GEMINI_API_KEY",
-        "gemini-3.6-flash",
+    *(
+        (_GEMINI, "GEMINI_API_KEY", f"gemini-{version}-flash")
+        for version in ("3.6", "3.8", "3.7", "3.5")
     ),
     (
         "https://openrouter.ai/api/v1/chat/completions",

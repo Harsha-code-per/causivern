@@ -95,9 +95,10 @@ Choose exactly one kind:
 - not_expired: field = the setting that holds an expiry date.
 - keep: fragments = short code fragments that must all stay in the place, for example each separate condition of a
   join. Use several short fragments, not one long one.
-- forbid: fragments = short fragments that must never appear in the place.
-- one_of: field = the setting name, allowed = its known good values, copied from records. Prefer it over forbid for a
-  named setting.
+- one_of: field = the setting name, allowed = its known good values, copied from records.
+- forbid: fragments = short fragments that must never appear in the place. It stops only the exact mistake that was
+  already made, so use it only when something harmful was added. When something correct was changed or removed, use
+  keep with the correct text, or one_of for a named setting.
 - access: accounts = the accounts that need access, written as the records write them. roles = the roles that are
   enough, any one of them. Include wider roles that also work.
 place = the file, setting group or resource to watch, copied from a record.

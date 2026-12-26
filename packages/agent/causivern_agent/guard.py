@@ -18,6 +18,7 @@ import sys
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
+from itertools import islice
 from pathlib import Path
 from typing import Any, Literal
 
@@ -30,6 +31,7 @@ MAX_TEXT = 200_000
 _MAX_VALUE = 500
 _MAX_EXPRESSION = 2_000
 _MAX_DEPTH = 12
+_MAX_READERS = 500  # hostile text could otherwise hold tens of thousands
 
 
 class CannotJudge(ValueError):
@@ -243,7 +245,7 @@ def readers(text: str, field: str | None) -> list[str]:
     found: list[str] = []
     end = -1
     name = squash(field or "")
-    for match in _READER.finditer(text[:MAX_TEXT]):
+    for match in islice(_READER.finditer(text[:MAX_TEXT]), _MAX_READERS):
         if match.start() < end:
             continue
         call = _call(text[match.start() : match.start() + _MAX_EXPRESSION])
