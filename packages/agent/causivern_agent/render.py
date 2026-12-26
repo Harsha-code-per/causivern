@@ -5,6 +5,7 @@ retrieved or submitted data, so text is escaped before it is written into Markdo
 Nothing here adds a claim: the renderer only reads the package.
 """
 
+import re
 from collections.abc import Sequence
 from string import punctuation
 from uuid import UUID
@@ -45,6 +46,45 @@ def _citations(ids: Sequence[UUID]) -> str:
     )
 
 
+def _code_block(code: str) -> list[str]:
+    """Untrusted text as a code block. The fence is longer than any run of backticks in it."""
+    longest = max((len(run) for run in re.findall("`+", code)), default=0)
+    fence = "`" * max(3, longest + 1)
+    kind = "diff" if code.startswith(("--- ", "diff ", "@@ ")) else ""
+    return [fence + kind, *code.splitlines(), fence]
+
+
+_STATUS = {
+    "pending": "Pending human approval",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "superseded": "Sent back for more investigation. A newer revision replaces this one",
+}
+_DECIDED = {
+    "approve": "approved",
+    "reject": "rejected",
+    "request_investigation": "asked for more investigation",
+}
+_PATCH_CHECK = {
+    "supported": "Matches the retrieved records",
+    "unsupported": "Does not match the retrieved records",
+    "not_checked": "Not checked",
+}
+
+
+def _decision(package: ApprovalPackage) -> list[str]:
+    lines = ["## Decision", "", f"**{_STATUS[package.approval_status]}.**"]
+    lines += ["Approval records a decision. It never applies the change.", ""]
+    for review in package.reviews:
+        request = review.request
+        note = f": {_text(request.feedback)}" if request.feedback else ""
+        lines.append(
+            f"- Revision {request.revision}, {review.decided_at.isoformat()}: "
+            f"{_text(review.actor_id)} {_DECIDED[request.decision]}{note}"
+        )
+    return [*lines, ""] if package.reviews else lines
+
+
 def render_markdown(package: ApprovalPackage) -> str:
     run = package.run
     classification = package.classification
@@ -52,11 +92,11 @@ def render_markdown(package: ApprovalPackage) -> str:
     lines: list[str] = [
         f"# Approval package for run {_ident(run.id)}",
         "",
+        *_decision(package),
         "## Summary",
         "",
         f"- Incident: {_ident(package.incident.id)}",
         f"- Revision: {run.revision}",
-        f"- Run state: {_ident(run.state)}",
         f"- Completion: {_ident(package.completion)}",
     ]
     if classification is not None:
@@ -122,9 +162,28 @@ def render_markdown(package: ApprovalPackage) -> str:
             f"### {_ident(rec.action)} at {_text(rec.location or 'unspecified location')}",
             "",
             _text(rec.description),
-            f"Evidence: {_citations(rec.evidence_ids)}",
-            f"Impacted components: {_text(', '.join(rec.impacted_components) or 'None recorded')}",
-            f"Proposed patch: {_text(rec.proposed_patch or 'none')}",
+            "",
+        ]
+        if rec.justification:
+            lines += [f"**Why this change:** {_text(rec.justification)}", ""]
+        if rec.proposed_patch:
+            lines += [
+                "Proposed patch (not applied):",
+                "",
+                *_code_block(rec.proposed_patch),
+            ]
+        else:
+            lines.append("Proposed patch: none")
+        lines.append("")
+        if rec.patch_check:
+            lines += [
+                f"Patch check: {_PATCH_CHECK[rec.patch_check.status]}",
+                *(f"- {_text(note)}" for note in rec.patch_check.notes),
+                "",
+            ]
+        lines += [
+            f"- Evidence: {_citations(rec.evidence_ids)}",
+            f"- Impacted components: {_text(', '.join(rec.impacted_components) or 'None recorded')}",
             "",
             "Risks:",
             *_list(rec.risks),

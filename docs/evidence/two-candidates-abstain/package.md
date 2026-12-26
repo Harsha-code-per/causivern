@@ -1,10 +1,14 @@
 # Approval package for run 641d9630-5b3b-5488-9f19-9e6bcb5e7570
 
+## Decision
+
+**Pending human approval.**
+Approval records a decision. It never applies the change.
+
 ## Summary
 
 - Incident: d350faf3-5380-5f60-b201-a8e899958e51
 - Revision: 1
-- Run state: awaiting_review
 - Completion: partial
 - Outcome: incident
 - Failure class: unknown
@@ -44,9 +48,11 @@
 ### escalate at unspecified location
 
 Ask the on\-call owner to confirm the cause\; the retrieved evidence does not confirm a single cause
-Evidence: [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601), [65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645)
-Impacted components: None recorded
+
 Proposed patch: none
+
+- Evidence: [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601), [65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645)
+- Impacted components: None recorded
 
 Risks:
 - Acting on one candidate may hide the real cause

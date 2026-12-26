@@ -1,10 +1,14 @@
 # Approval package for run ec5fa1e5-339d-5cda-8b7f-277e5e683989
 
+## Decision
+
+**Pending human approval.**
+Approval records a decision. It never applies the change.
+
 ## Summary
 
 - Incident: f0ade9b4-3fe4-56b8-8950-12c194154596
 - Revision: 1
-- Run state: awaiting_review
 - Completion: complete
 - Outcome: incident
 - Failure class: identity_connectivity
@@ -54,9 +58,21 @@
 ### configuration at infra\-security\-prod \/ terraform\/kms\.tf
 
 Restore the correct service account member in the Terraform KMS crypto key IAM binding configuration\.
-Evidence: [9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f)
-Impacted components: terraform\, airflow
-Proposed patch: resource \"google\_kms\_crypto\_key\_iam\_binding\" \"bq\_kms\_binding\" \{ crypto\_key\_id \= google\_kms\_crypto\_key\.bq\_key\.id role \= \"roles\/cloudkms\.cryptoKeyEncrypterDecrypter\" members \= \[ \"serviceAccount\:\[REDACTED\]\"\, \] \}
+
+Proposed patch (not applied):
+
+```
+resource "google_kms_crypto_key_iam_binding" "bq_kms_binding" {
+  crypto_key_id = google_kms_crypto_key.bq_key.id
+  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  members = [
+    "serviceAccount:[REDACTED]",
+  ]
+}
+```
+
+- Evidence: [9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f)
+- Impacted components: terraform\, airflow
 
 Risks:
 - Incorrect service account email string could maintain the permission denied error\.

@@ -39,7 +39,10 @@ def summary(package: ApprovalPackage) -> str:
             f"Location     {diagnosis.root_cause_location or 'unknown'}",
             f"Confidence   {diagnosis.confidence:.2f}",
         ]
-    lines += [f"Proposed fix {r.description}" for r in package.recommendations[:1]]
+    for fix in package.recommendations[:1]:
+        lines.append(f"Proposed fix {fix.description}")
+        if fix.justification:
+            lines.append(f"Why          {fix.justification}")
     lines += [f"Missing      {note}" for note in package.missing_evidence[:4]]
     cited = {str(i) for i in root.evidence_ids} if root else set()
     for item in package.evidence:
@@ -47,7 +50,7 @@ def summary(package: ApprovalPackage) -> str:
             lines.append(
                 f"Evidence     [{item.source.value}] {item.redacted_content[:160]}"
             )
-    lines.append("Nothing was changed. A person must approve the proposal.")
+    lines.append("Status       Pending human approval. Nothing was changed.")
     return "\n".join(" ".join(line.split("\n")) for line in lines)
 
 

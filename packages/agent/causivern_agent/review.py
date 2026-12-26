@@ -2,7 +2,7 @@
 
 Reviews are human decisions only: they set the run's decision state and never
 touch a source system. Packages are immutable snapshots of the investigation, so
-the decision state lives on the run record, not inside the package.
+the decision state lives on the run record. `RunRecord.package_for` adds it on reading.
 
 Rejected: stale revisions, replayed idempotency keys with a different payload,
 decisions on finished runs, approval of partial results, and re-investigation
@@ -17,7 +17,12 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID
 
-from causivern_contracts.models import ReviewRecord, ReviewRequest, Run
+from causivern_contracts.models import (
+    ApprovalPackage,
+    ReviewRecord,
+    ReviewRequest,
+    Run,
+)
 
 from .investigation import InvestigationResult
 
@@ -66,6 +71,35 @@ class RunRecord:
             if past.package.run.revision == revision:
                 return past
         return None
+
+    def package_for(self, revision: int | None = None) -> ApprovalPackage | None:
+        """The package of one revision as a reader should see it, with its decision.
+
+        The stored investigation is not changed. `reviews` holds the decision on this
+        revision and those on earlier ones, because they explain why it exists.
+        """
+        found = self.result if revision is None else self.result_for(revision)
+        if found is None:
+            return None
+        number = found.package.run.revision
+        status = (
+            "superseded"
+            if found is not self.result
+            else self.state
+            if self.state in ("approved", "rejected")
+            else "pending"
+        )
+        return ApprovalPackage.model_validate(
+            found.package.model_dump()
+            | {
+                "approval_status": status,
+                "reviews": [
+                    review.model_dump()
+                    for review in self.reviews
+                    if review.request.revision <= number
+                ],
+            }
+        )
 
     def last_sequence(self) -> int:
         return max((event.sequence for event in self.result.trace.events), default=0)

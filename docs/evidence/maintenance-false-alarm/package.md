@@ -1,10 +1,14 @@
 # Approval package for run ba24898d-5c24-517a-8fce-febcc5632fa8
 
+## Decision
+
+**Pending human approval.**
+Approval records a decision. It never applies the change.
+
 ## Summary
 
 - Incident: 55bd6b21-06fc-571e-8e6d-d3e16a60099f
 - Revision: 1
-- Run state: awaiting_review
 - Completion: false_alarm
 - Outcome: false_alarm
 - Failure class: unknown

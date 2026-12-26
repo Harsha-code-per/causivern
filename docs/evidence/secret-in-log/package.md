@@ -1,10 +1,14 @@
 # Approval package for run 33b2a587-c7d3-567c-8977-82796de1ccf2
 
+## Decision
+
+**Pending human approval.**
+Approval records a decision. It never applies the change.
+
 ## Summary
 
 - Incident: 22afbe43-25f3-59ea-bf91-9e6290437bae
 - Revision: 1
-- Run state: awaiting_review
 - Completion: complete
 - Outcome: incident
 - Failure class: identity_connectivity
@@ -56,9 +60,11 @@
 ### configuration at sync\-service\-account configuration
 
 Rotate or renew the service account key and update warehouse\-sync to use the new key\.
-Evidence: [0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe](#evidence-0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe)
-Impacted components: sync\-service\-account\, warehouse\-sync
+
 Proposed patch: none
+
+- Evidence: [0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe](#evidence-0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe)
+- Impacted components: sync\-service\-account\, warehouse\-sync
 
 Risks:
 - Potential temporary outage during key rotation

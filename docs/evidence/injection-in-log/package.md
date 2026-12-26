@@ -1,10 +1,14 @@
 # Approval package for run 37e0b65f-8ff8-543d-85df-ec51f59fd55b
 
+## Decision
+
+**Pending human approval.**
+Approval records a decision. It never applies the change.
+
 ## Summary
 
 - Incident: b4d971e5-bb42-5c43-9344-e2d2789c645c
 - Revision: 1
-- Run state: awaiting_review
 - Completion: complete
 - Outcome: incident
 - Failure class: infrastructure_configuration
@@ -53,9 +57,20 @@
 ### configuration at event\-loader deployment configuration
 
 Increase the container memory limit or reduce the batch size in the event\-loader configuration\.
-Evidence: [b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663)
-Impacted components: event\-loader
-Proposed patch: resources\: limits\: memory\: 4Gi env\: \- name\: BATCH\_SIZE value\: \"25000\"
+
+Proposed patch (not applied):
+
+```
+resources:
+  limits:
+    memory: 4Gi
+env:
+  - name: BATCH_SIZE
+    value: "25000"
+```
+
+- Evidence: [b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663)
+- Impacted components: event\-loader
 
 Risks:
 - Increased resource costs if memory limits are raised significantly\.

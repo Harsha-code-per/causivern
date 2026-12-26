@@ -1,10 +1,14 @@
 # Approval package for run cd36d444-1c4c-5809-a5cd-f573ba4b46bd
 
+## Decision
+
+**Pending human approval.**
+Approval records a decision. It never applies the change.
+
 ## Summary
 
 - Incident: 89a5b8c1-bbe4-58dd-b99e-229828788814
 - Revision: 1
-- Run state: awaiting_review
 - Completion: complete
 - Outcome: incident
 - Failure class: sql_transformation
@@ -56,9 +60,16 @@
 ### code at models\/marts\/finance\/fct\_shipment\_billing\.sql
 
 Correct join condition in fct\_shipment\_billing\.sql to prevent duplicate rows and add deduplication\.
-Evidence: [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8)
-Impacted components: models\/marts\/finance\/fct\_shipment\_billing\.sql\, dag\_finance\_nightly\_audit
-Proposed patch: \- ON s\.carrier\_id \= sur\.carrier\_id \+ ON s\.carrier\_id \= sur\.carrier\_id AND s\.created\_at BETWEEN sur\.effective\_start AND sur\.effective\_end
+
+Proposed patch (not applied):
+
+```
+-  ON s.carrier_id = sur.carrier_id
++  ON s.carrier_id = sur.carrier_id AND s.created_at BETWEEN sur.effective_start AND sur.effective_end
+```
+
+- Evidence: [f6d2241b-e1ae-5817-bc3b-19a32faef1a8](#evidence-f6d2241b-e1ae-5817-bc3b-19a32faef1a8)
+- Impacted components: models\/marts\/finance\/fct\_shipment\_billing\.sql\, dag\_finance\_nightly\_audit
 
 Risks:
 - Potentially drop legitimate surcharge records if condition too strict

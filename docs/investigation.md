@@ -87,7 +87,9 @@ Diagnosed causes start at 0.5 plus 0.1 per matching record, capped at 0.9. A com
 
 The API stores incidents, runs, revisions, reviews and idempotency keys in a local SQLite file (`CAUSIVERN_DB_PATH`, default `data/causivern.sqlite3`, git-ignored). A restart reloads all of it. The input bundle is sanitized before writing, including nested credential fields and sensitive identifiers. Each run is one JSON document, written in one transaction before the in-memory result is published. The database and separate local fingerprint-key file are owner-only; preserve that key alongside the database for restart/idempotency. HMAC fingerprints prevent offline guesses from a database copy alone. Both files are git-ignored. Compose mounts a persistent owner-controlled API data volume, retained on compose down. Single process only.
 
-`GET /runs/{id}/package.md` renders the approval package as Markdown from the same validated package as the JSON. Free text is escaped, so retrieved or submitted content cannot add markup.
+`GET /runs/{id}/package.md` renders the approval package as Markdown from the same validated package as the JSON. Free text is escaped, so retrieved or submitted content cannot add markup. A patch is printed in a code block whose fence is longer than any run of backticks inside it.
+
+Both exports add the decision when they are read (#116): `approval_status` is `pending`, `approved`, `rejected` or `superseded`, and `reviews` lists the decision on that revision and on earlier ones, with the reviewer id, the time and the note. The stored investigation does not change, so `run.state` in a package stays `awaiting_review`. A reviewer id is an account or principal id, never an email address.
 
 ## Evaluation
 
