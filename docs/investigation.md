@@ -21,7 +21,7 @@ If the fix step cannot finish, the diagnosis is kept with the draft fix, and the
 
 The model also proposes dependency links and one sentence on the impact. Code keeps a link only when a quoted record names both components, or when records from both name the same topic, table or job, and keeps the impact only when its quote is in a record or in the alert. Both are marked as read, not declared. With a proven cause, the blast radius starts at the cause. A link that fails is left out and does not lower confidence.
 
-Confidence is capped by proof, not taken from the model: at most 0.65 with one supporting record, 0.8 with one kind of source, 0.6 after an incomplete read and 0.75 when a playbook with specific evidence disagrees. Dropped citations lower it further. Below 0.5 the package withholds the root cause.
+Confidence is capped by proof, not taken from the model: at most 0.65 with one supporting record, 0.8 with one kind of source, 0.65 when a quoted record speaks against the cause, 0.6 after an incomplete read and 0.75 when a playbook with specific evidence disagrees. Dropped citations lower it further. Below 0.5 the package withholds the root cause. When the model can only name where the failure was noticed, such as a failed test, the answer goes back once and is then withheld (#119).
 
 Records with instruction-like text are never sent to the model. All text is redacted before it leaves the process. If no model answers in time, the playbook result is kept and the package is marked `partial`.
 

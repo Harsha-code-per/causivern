@@ -6,9 +6,9 @@ Set at least one key and `CAUSIVERN_FREE_MODELS=1`. That setting is the operator
 
 | Provider | Models | Prompt version |
 |---|---|---|
-| Groq | `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-120b` | `reason-v4` |
-| Gemini | `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` | `reason-v4` |
-| OpenRouter | `nvidia/nemotron-3.5-lightning:free` | `reason-v4` |
+| Groq | `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-120b` | `reason-v5` |
+| Gemini | `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` | `reason-v5` |
+| OpenRouter | `nvidia/nemotron-3.5-lightning:free` | `reason-v5` |
 
 Limits per investigation: 16 model calls and a fixed token and time budget. The latest 18-incident live run used 73 model calls, 128 tool calls and 201,150 tokens for `$0.00`, with a median of 24 s and at most 150 s per incident. The models run at the providers. Our own part needs one CPU core and no GPU; the offline path takes milliseconds. Five of the nine recorded runs in `docs/evidence` used `reason-v2`. Every package lists the exact models, tokens and tools it used. `gemini-3.6-flash` wrote the test incidents and never investigates.
 
