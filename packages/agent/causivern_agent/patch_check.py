@@ -91,7 +91,7 @@ def normalize_for_match(text: str) -> str:
     return re.sub(r"[\s\"'`\\]+", "", text).casefold()
 
 
-def _without_headers(lines: list[str]) -> list[str]:
+def without_headers(lines: list[str]) -> list[str]:
     """Drop file and hunk headers.
 
     A removed SQL comment also starts with `--- `, so that prefix is a file header only
@@ -110,7 +110,7 @@ def _without_headers(lines: list[str]) -> list[str]:
     return kept
 
 
-def _is_diff(lines: list[str]) -> bool:
+def is_diff(lines: list[str]) -> bool:
     if any(_DIFF_HEADER_RE.match(line) for line in lines):
         return True
     has_removed = any(
@@ -222,7 +222,7 @@ def check_patch(
             f"Target location '{_short(location)}' was not named in the retrieved records."
         )
 
-    if not _is_diff(lines):
+    if not is_diff(lines):
         snippet_lines = [line.strip() for line in lines if line.strip()]
         unseen = _new_names(snippet_lines, record_norms, [])
         notes.append(
@@ -237,7 +237,7 @@ def check_patch(
 
     must_exist: list[str] = []
     added_lines: list[str] = []
-    for raw in _without_headers(lines):
+    for raw in without_headers(lines):
         if raw.startswith("-"):
             content = raw[1:].strip()
             if content:

@@ -3,9 +3,14 @@
     uv run python evaluations/run_unseen.py            # playbooks only, no network
     CAUSIVERN_FREE_MODELS=1 uv run python evaluations/run_unseen.py --live [--out FILE]
 
+`--rescore FILE` scores a saved run again, for example after a person has rated its
+fixes. It investigates nothing and writes back to the same file unless --out is given.
+
 Labels are read only after each investigation. A component is correct when it is the
 labeled one or one the author listed as acceptable. Results, including misses, are
-written as they are.
+written as they are. Each case's proposed recommendations and deterministic fix
+score are saved too; expected fixes are evaluator-only and never passed to product
+code.
 """
 
 import argparse
@@ -22,8 +27,16 @@ from causivern_agent.model_pool import ModelPool, pool_config_from_env
 from causivern_agent.orchestrator import run_resumable_investigation
 from causivern_agent.redaction import redact
 from causivern_connectors.bundles import BundleAdapter
+from fix_scoring import (
+    evaluate_fix_predictions,
+    load_expected_fixes,
+    load_ratings,
+    serialize_recommendations,
+)
 
 UNSEEN = Path(__file__).parent / "unseen"
+EXPECTED_FIXES = Path(__file__).parent / "unseen-expected-fixes.json"
+FIX_RATINGS = Path(__file__).parent / "unseen-fix-ratings.json"
 CLOCK = datetime(2026, 12, 20, 12, tzinfo=UTC)
 
 
@@ -78,6 +91,7 @@ async def run_case(
         "models": sorted(
             {f"{u.provider}/{u.model}" for u in package.usage if u.model_calls}
         ),
+        "recommendations": serialize_recommendations(package.recommendations),
     }
     if not quiet:
         print(
@@ -93,10 +107,24 @@ async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--rescore", type=Path)
     parser.add_argument("--workers", type=int, default=3)
+    parser.add_argument("--expected-fixes", type=Path, default=EXPECTED_FIXES)
+    parser.add_argument("--ratings", type=Path, default=FIX_RATINGS)
     args = parser.parse_args()
+    # Check the scoring files first, so a mistake in them never wastes a live run.
+    expected_fixes = load_expected_fixes(args.expected_fixes)
+    paths = sorted(UNSEEN.glob("*.json"))
+    if set(expected_fixes) != {path.stem for path in paths}:
+        raise SystemExit("expected fixes must match the unseen cases")
+    out = args.out or args.rescore
+    # A person rates a saved run. A new run has new fixes, so it starts without ratings.
+    ratings = load_ratings(
+        args.ratings, expected_fixes, args.rescore.name if args.rescore else None
+    )
+    saved = json.loads(args.rescore.read_text()) if args.rescore else None
     pool = None
-    if args.live:
+    if args.live and saved is None:
         config = pool_config_from_env()
         if config is None:
             raise SystemExit(
@@ -104,12 +132,22 @@ async def main() -> None:
             )
         pool = ModelPool(config)
     gate = asyncio.Semaphore(args.workers)
-    rows = await asyncio.gather(
-        *(run_case(path, pool, gate) for path in sorted(UNSEEN.glob("*.json")))
+    rows = (
+        saved["cases"]
+        if saved
+        else await asyncio.gather(*(run_case(path, pool, gate) for path in paths))
     )
+    fix_report = evaluate_fix_predictions(
+        expected_fixes,
+        {row["id"]: {"recommendations": row.get("recommendations")} for row in rows},
+        ratings,
+    )
+    fix_cases = {case["id"]: case for case in fix_report["cases"]}
+    for row in rows:
+        row["fix"] = fix_cases[row["id"]]
     total = len(rows)
     summary = {
-        "mode": "live" if pool else "offline",
+        "mode": saved["summary"]["mode"] if saved else "live" if pool else "offline",
         "cases": total,
         "class_correct": sum(row["class_ok"] for row in rows),
         "root_correct": sum(row["root_ok"] for row in rows),
@@ -123,12 +161,13 @@ async def main() -> None:
         "tool_calls": sum(row["tool_calls"] for row in rows),
         "tokens": sum(row["tokens"] for row in rows),
         "models": sorted({model for row in rows for model in row["models"]}),
+        "fix_scoring": {
+            key: value for key, value in fix_report.items() if key != "cases"
+        },
     }
     print(json.dumps(summary, indent=2))
-    if args.out:
-        args.out.write_text(
-            json.dumps({"summary": summary, "cases": rows}, indent=2) + "\n"
-        )
+    if out:
+        out.write_text(json.dumps({"summary": summary, "cases": rows}, indent=2) + "\n")
 
 
 if __name__ == "__main__":
