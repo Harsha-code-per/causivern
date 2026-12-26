@@ -62,7 +62,7 @@ Nothing was changed. A person must approve the proposal.
 
 It writes `package.md` to read, `package.json` for machines, and `trace.json` with every step.
 
-**Use your own incident.** Give it a folder of logs, configs and exports, a zip, or any JSON file. No special format is needed.
+**Use your own incident.** Give it a folder of logs, configs and exports, a zip, or any JSON file. No special format is needed. Tested exports include Airflow task logs and task-instance JSON, dbt `run_results.json` and `manifest.json`, Google Cloud Logging JSON with nested `protoPayload`/`jsonPayload`, Kubernetes events and deployment YAML, `git log -p` patches and GitHub commit JSON, Terraform plan output, and Prometheus/Alertmanager alert JSON, alone or in a mixed zip. Records over 3,800 characters are split instead of cut, and unreadable input gets a clear error.
 
 **Turn on the models.** The results above need at least one free key. Without one, Causivern uses its offline playbooks.
 
@@ -73,6 +73,19 @@ uv run python -m causivern_agent PATH_TO_INCIDENT --out result
 ```
 
 Setting `CAUSIVERN_FREE_MODELS=1` is your statement that these accounts are free-only, with no paid overage, and may receive masked incident records.
+
+## Break a live platform
+
+[`demo/platform`](demo/platform/README.md) is a small parcel pipeline in plain Python and SQLite, with no cloud or extra dependencies. Reset, run it, break it in one of five documented ways, and investigate the packed export with the same CLI:
+
+```bash
+uv run python -m demo.platform reset
+uv run python -m demo.platform run
+uv run python -m demo.platform break wrong-join
+uv run python -m demo.platform investigate
+```
+
+The four faults make the real check fail and write an alert; the fifth, planned maintenance, is a false alarm. The investigator only receives the archive packed from `export/`, which never names the injected choice. See the [platform README](demo/platform/README.md) for every choice.
 
 ## How it works
 
@@ -206,6 +219,7 @@ Tests use synthetic data and block network sockets. Reproduce the results with `
 | [`apps/web`](apps/web) | Next.js site and workspace |
 | [`evaluations`](evaluations) | Test incidents, scoring and recorded results |
 | [`docs/evidence`](docs/evidence) | Nine investigations with approval packages and reasoning traces |
+| [`demo/platform`](demo/platform/README.md) | Small breakable parcel pipeline for live demos |
 
 ## Documentation
 

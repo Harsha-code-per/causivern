@@ -1,0 +1,40 @@
+{
+  "metadata": {
+    "dbt_schema_version": "https://schemas.getdbt.com/dbt/manifest/v12.json",
+    "dbt_version": "1.8.0",
+    "generated_at": "2026-12-01T04:59:00.000000Z",
+    "invocation_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "project_name": "jaffle_shop",
+    "env": {}
+  },
+  "nodes": {
+    "model.jaffle_shop.orders_daily": {
+      "database": "analytics",
+      "schema": "main",
+      "name": "orders_daily",
+      "resource_type": "model",
+      "package_name": "jaffle_shop",
+      "path": "orders_daily.sql",
+      "original_file_path": "models/orders_daily.sql",
+      "unique_id": "model.jaffle_shop.orders_daily",
+      "depends_on": {
+        "macros": [],
+        "nodes": ["model.jaffle_shop.orders_raw"]
+      },
+      "raw_code": "select order_id, total / discount as net_total from {{ ref('orders_raw') }}"
+    }
+  },
+  "sources": {
+    "source.jaffle_shop.raw.orders": {
+      "database": "analytics",
+      "schema": "raw",
+      "name": "orders",
+      "resource_type": "source",
+      "unique_id": "source.jaffle_shop.raw.orders",
+      "identifier": "orders_raw"
+    }
+  },
+  "parent_map": {
+    "model.jaffle_shop.orders_daily": ["model.jaffle_shop.orders_raw"]
+  }
+}

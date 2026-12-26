@@ -35,6 +35,8 @@ Records with instruction-like text are never sent to the model. All text is reda
 
 `causivern_connectors.normalize.load_incident` turns a folder, a zip or any JSON export into a v1 bundle. File and field names choose the source kind. Each record keeps a locator such as `logs/loader.log#L2`. Links, hidden files and binary files are skipped, and size limits apply before reading. `python -m causivern_agent INCIDENT --out DIR` runs it end to end.
 
+Tested export shapes live in `tests/fixtures/exports`: Airflow task logs and task-instance JSON; dbt `run_results.json` and `manifest.json`; Google Cloud Logging JSON with nested `protoPayload`/`jsonPayload`; Kubernetes events and deployment YAML; `git log -p` text and GitHub commit JSON; Terraform plan output; Prometheus and Alertmanager alert JSON; and a mixed zip of them. Nested component names and timestamps (including Airflow's `[2026-12-01, 05:00:09]` and Git's `Date:` format) become record metadata. Text over `MAX_CONTENT` (3,800 characters, just under what the evidence tools show of one record) is split at line ends into ordered records rather than cut. A private key block is never split, and one very long line stays whole, so masking always sees the full secret. Input that yields no readable records raises a clear `BundleError`.
+
 ## Live progress (#85)
 
 A client that sends `Prefer: respond-async` gets `202` with the run in state `investigating`. The run continues in the background, `GET /runs/{id}/events` shows each step as it happens, and the package becomes available when the state changes. If the process stops, the next read of that run resumes it from its last checkpoint. Without the header the request still waits for the result.

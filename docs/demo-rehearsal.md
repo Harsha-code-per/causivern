@@ -33,6 +33,19 @@ If the live API or an optional free LLM provider fails during the presentation:
 2. Do not use the Next.js UI's default fixture view as the fallback: it is not labelled as offline output. State explicitly that the replay shows **`OFFLINE SYNTHETIC REPLAY`** output, and never present recorded fixtures as live inference.
 3. Run `uv run python scripts/demo_preflight.py` if time allows; it checks deliverable presence and validates the labeled offline replay into a temporary directory without touching `data/demo-replay/`.
 
+## Live breakable platform drill
+
+A synthetic parcel pipeline can be broken on purpose without any cloud service or prewritten logs:
+
+```bash
+uv run python -m demo.platform reset
+uv run python -m demo.platform run
+uv run python -m demo.platform break wrong-join
+uv run python -m demo.platform investigate
+```
+
+The four faults (`renamed-field`, `wrong-join`, `expired-credential`, `memory-limit`) fail the real check and write an alert; `planned-maintenance` is a false alarm. `investigate` packs only the exported files and starts the existing CLI. See [demo/platform/README.md](../demo/platform/README.md) for all choices and test instructions.
+
 ## Q&A Grounding Notes
 
 Use these answers with the linked artifacts; avoid claims beyond the verified evidence.

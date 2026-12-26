@@ -1,0 +1,14 @@
+commit 9f2c1d4b7a6e5f40312233445566778899aabbcc
+Author: Synthetic Developer <dev@example.invalid>
+Date:   Tue Dec 1 05:00:05 2026 +0000
+
+    Cap API retries to zero in orders-api client
+
+diff --git a/services/orders-api/client.py b/services/orders-api/client.py
+index 1111111..2222222 100644
+--- a/services/orders-api/client.py
++++ b/services/orders-api/client.py
+@@ -10,3 +10,3 @@
+ MAX_RETRIES = 3
+-TIMEOUT_SECONDS = 30
++TIMEOUT_SECONDS = 1
