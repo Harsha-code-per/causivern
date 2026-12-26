@@ -33,6 +33,7 @@ None of the fixes mentions an incident, a component or a phrase from the set. Ev
 - `identity_connectivity-1`: it named `GKE` where the cause was in `GCP IAM`, at 0.6 confidence.
 
 It was also slower, probably because the free models had less quota left that day.
+
 **Runs 5 to 7 were made on 26 December.** The one confident wrong answer in run 7 is `data_quality-2`, at 0.95. Both false alarms were recognised. Across the seven runs the component was right in 15 to 18 cases. We treat a difference of one or two as normal variation between runs, not as progress.
 
 **Failure class is the weaker score, partly because the labels overlap.** All six misses in run 3 are on the right component. Four are permission changes that Causivern calls `identity_connectivity`, where the author chose `gcp_service` or `infrastructure_configuration`. Two are schema changes that it calls `schema_contract`, where the author chose `pipeline`. We left the labels as they were written.
@@ -60,6 +61,8 @@ Sample: **18 cases, of which 16 are incidents and 2 are false alarms**. The scor
 
 **Read the higher score with care.** Two of the eight checks, the justification and the patch check, could not pass before those features existed, and they account for most of the gain. The fixes contain the required change about as often as before. Each column is one run.
 
+**A mistake in the patch check, fixed after run 7.** The check read a bare `@@`, which only marks a section of a patch, as a line that must be in the records. In run 6 this alone made it drop two patches. Run 7 reported no such mismatch. The check now skips the marker, with a regression test. The 18 incidents have not been run again since.
+
 What run 7 got wrong:
 
 - `gcp_service-1`, `gcp_service-2`, `identity_connectivity-1` and `infrastructure_configuration-2`: the needed account name is missing. It is masked before a model sees it, so a person must fill it in. In the last three the patch also could not be checked.
@@ -68,35 +71,6 @@ What run 7 got wrong:
 Results and every saved fix: [playbooks](../evaluations/unseen-runs/fix-baseline-offline.json), [run 5](../evaluations/unseen-runs/fix-baseline-live.json), [run 6](../evaluations/unseen-runs/fix-step-live.json), [run 7](../evaluations/unseen-runs/confidence-rules-live.json).
 
 What the baseline, run 5, got wrong:
-
-- `false_alarm-1`: planned maintenance was called an incident with confidence 0.85, and got a patch.
-- `gcp_service-1`, `gcp_service-2`, `identity_connectivity-1`: no exact target, and the account name is missing. The account is masked before a model sees it, so a person must fill it in.
-- `infrastructure_configuration-2`: right target, but the account name is masked here too.
-- `sql_transformation-1`: passes the code checks, but the patch is broken. The model saw only the first 700 characters of the file. The score cannot see this, which is why a person also rates each fix.
-
-**Ratings by a person: pending, 0 of 16.** Someone who did not write the fix step fills [unseen-fix-ratings.json](../evaluations/unseen-fix-ratings.json) for the final run.
-
-## Fix quality on the unseen incidents (#118)
-
-Recorded on the code **before** the fix step (#114) and the patch check (#115), so we can say what they changed. The expected fixes are in an evaluator-only file, `evaluations/unseen-expected-fixes.json`, written from each incident and its label. The original incidents and labels are unchanged. `evaluations/fix_scoring.py` does the scoring by code.
-
-Sample: **18 cases, of which 16 are incidents and 2 are false alarms**. The score of a fix is the share of eight checks it passes. False alarms are reported separately, because the right answer there is no patch.
-
-| Baseline | Playbooks only | Live, free models |
-|---|---:|---:|
-| Mean fix score | 0.48 | **0.70** |
-| Right action | 10 / 16 | 16 / 16 |
-| Right target | 3 / 16 | 13 / 16 |
-| Required change described or added | 0 / 16 | 12 / 16 |
-| Patch checked against the records | 0 / 16 | 0 / 16 |
-| Justification | 0 / 16 | 0 / 16 |
-| Risks, validation and rollback | 16 / 16 | 16 / 16 |
-| Fixes with a patch | 0 / 16 | 16 / 16 |
-| False alarms left without a patch | 2 / 2 | 1 / 2 |
-
-Results and every saved fix: [offline](../evaluations/unseen-runs/fix-baseline-offline.json), [live](../evaluations/unseen-runs/fix-baseline-live.json). The same live run named the root component correctly in 17 of 18 cases.
-
-What the live baseline got wrong:
 
 - `false_alarm-1`: planned maintenance was called an incident with confidence 0.85, and got a patch.
 - `gcp_service-1`, `gcp_service-2`, `identity_connectivity-1`: no exact target, and the account name is missing. The account is masked before a model sees it, so a person must fill it in.

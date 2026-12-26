@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Level 2 fixes and review, 26 December 2026
+
+- A separate step writes the fix after the cause is proven, with its reason, risks, validation and rollback (#114).
+- Code compares every removed or unchanged line of a patch with the retrieved records. A patch that does not match goes back once, then is dropped (#115). A bare `@@` marker no longer counts as a missing line (#23).
+- Every exported package shows the human decision: who, when, which revision and why (#116).
+- The fix, its check and the decision are on one screen, and past decisions stay visible (#117).
+- The fixes for the unseen incidents are scored by code, and difficult evidence has its own test set (#118, #119).
+- Confidence goes down when a record contradicts the cause (#119).
+- Ten investigations are recorded again on the final code (#23).
+
 ### Level 2 demo platform, 25 December 2026
 
 - A small synthetic parcel pipeline in plain Python and SQLite can be reset, run, broken in four real ways or planned maintenance, and investigated from its packed export with one command each (#121).

@@ -14,25 +14,27 @@ Approval records a decision. It never applies the change.
 - Failure class: schema_contract
 - Severity: high
 - First affected component: warehouse\_inventory\_db
-- Classification evidence: [8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560), [8315be50-ac76-53fc-8c71-e3f961c0ff94](#evidence-8315be50-ac76-53fc-8c71-e3f961c0ff94), [38b84c5e-5dd9-586e-8894-f2c41a199089](#evidence-38b84c5e-5dd9-586e-8894-f2c41a199089), [b0c2c830-f078-5499-8f2e-cb6ce237e144](#evidence-b0c2c830-f078-5499-8f2e-cb6ce237e144), [3bfef646-e6f5-55a0-b386-09909fdc76a6](#evidence-3bfef646-e6f5-55a0-b386-09909fdc76a6)
-- Rationale: Data freshness SLA breach caused by an upstream database schema change that broke dbt compilation and testing logic\. Severity high is estimated from the cited records because no business impact was declared
-- Business impact: Table telemetry\_mart\.fct\_daily\_inventory\_summary has not updated in \> 120 minutes\, breaching the freshness SLA \(read from the records\, not declared\)
+- Classification evidence: [8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560), [38b84c5e-5dd9-586e-8894-f2c41a199089](#evidence-38b84c5e-5dd9-586e-8894-f2c41a199089), [8315be50-ac76-53fc-8c71-e3f961c0ff94](#evidence-8315be50-ac76-53fc-8c71-e3f961c0ff94), [b0c2c830-f078-5499-8f2e-cb6ce237e144](#evidence-b0c2c830-f078-5499-8f2e-cb6ce237e144), [3bfef646-e6f5-55a0-b386-09909fdc76a6](#evidence-3bfef646-e6f5-55a0-b386-09909fdc76a6)
+- Rationale: Data freshness SLA for telemetry\_mart\.fct\_daily\_inventory\_summary is breached because the table has not updated since 06\:15 UTC due to an upstream database schema change\. Severity high is estimated from the cited records because no business impact was declared
+- Business impact: Table telemetry\_mart\.fct\_daily\_inventory\_summary has not updated since 06\:15 UTC\, breaching the 60\-minute freshness SLA \(read from the records\, not declared\)
 - Root cause location: warehouse\_inventory\_db
 - Confidence: 0.75
 
 ## Diagnosis
 
-- Symptom: \[ALERT\] DataFreshnessSLA\: Table telemetry\_mart\.fct\_daily\_inventory\_summary has not updated in \> 120 minutes \(SLA threshold\: 60m\)\. ([8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560), [38b84c5e-5dd9-586e-8894-f2c41a199089](#evidence-38b84c5e-5dd9-586e-8894-f2c41a199089), [5a9c4613-c105-52a9-999c-5ec5ef48a370](#evidence-5a9c4613-c105-52a9-999c-5ec5ef48a370))
-- Root cause: An upstream SQL migration altered the datatype of the warehouse\_id column in inventory\_snapshots from INT32 to VARCHAR\(32\)\, breaking the downstream dbt casting logic\.
-- Confidence rationale: The database migration and CDC logs directly show the schema modification\, and the dbt logs show the exact type casting failure resulting from it\. Verified against 4 quoted record\(s\)\: signatures also matched pipeline\.
-- Root cause evidence: [8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560), [8315be50-ac76-53fc-8c71-e3f961c0ff94](#evidence-8315be50-ac76-53fc-8c71-e3f961c0ff94)
-- Causal claim: An upstream database migration changed the type of warehouse\_id from INT32 to VARCHAR\(32\)\. ([8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560))
-- Causal claim: The dbt staging model encountered a type mismatch trying to cast raw payload values to INT64\, causing the test to fail\. ([38b84c5e-5dd9-586e-8894-f2c41a199089](#evidence-38b84c5e-5dd9-586e-8894-f2c41a199089))
-- Causal claim: Airflow marked the downstream task and DAG runs as failed or upstream\-failed\, halting table updates\. ([5a9c4613-c105-52a9-999c-5ec5ef48a370](#evidence-5a9c4613-c105-52a9-999c-5ec5ef48a370))
-- Causal link a77e39ed-cb07-51a8-988d-48cb8b63aa9e → 3207da67-08dd-5f20-b357-44b1747a21ba: [8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560), [8315be50-ac76-53fc-8c71-e3f961c0ff94](#evidence-8315be50-ac76-53fc-8c71-e3f961c0ff94)
-- Causal link 3207da67-08dd-5f20-b357-44b1747a21ba → 04601e9b-d11c-59f4-9507-369614248a65: [8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560), [38b84c5e-5dd9-586e-8894-f2c41a199089](#evidence-38b84c5e-5dd9-586e-8894-f2c41a199089)
-- Causal link 04601e9b-d11c-59f4-9507-369614248a65 → 1c7c2179-02ef-5220-8c3b-c0e95ffa09f0: [38b84c5e-5dd9-586e-8894-f2c41a199089](#evidence-38b84c5e-5dd9-586e-8894-f2c41a199089), [5a9c4613-c105-52a9-999c-5ec5ef48a370](#evidence-5a9c4613-c105-52a9-999c-5ec5ef48a370)
-- Causal link 1c7c2179-02ef-5220-8c3b-c0e95ffa09f0 → e693e803-c180-539f-9dd9-6c3e26badba0: [5a9c4613-c105-52a9-999c-5ec5ef48a370](#evidence-5a9c4613-c105-52a9-999c-5ec5ef48a370), [8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560), [38b84c5e-5dd9-586e-8894-f2c41a199089](#evidence-38b84c5e-5dd9-586e-8894-f2c41a199089)
+- Symptom: \[ALERT\] DataFreshnessSLA\: Table telemetry\_mart\.fct\_daily\_inventory\_summary has not updated in \> 120 minutes \(SLA threshold\: 60m\)\. ([8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560), [8315be50-ac76-53fc-8c71-e3f961c0ff94](#evidence-8315be50-ac76-53fc-8c71-e3f961c0ff94), [38b84c5e-5dd9-586e-8894-f2c41a199089](#evidence-38b84c5e-5dd9-586e-8894-f2c41a199089), [5a9c4613-c105-52a9-999c-5ec5ef48a370](#evidence-5a9c4613-c105-52a9-999c-5ec5ef48a370))
+- Root cause: A database migration altered the type of warehouse\_id from INT to VARCHAR\(32\) in the source inventory database\, breaking downstream dbt staging model assumptions\.
+- Confidence rationale: The evidence directly connects the database column type alteration\, Kafka schema propagation\, dbt test type mismatch failure\, and Airflow task failure to the downstream freshness SLA breach\. Verified against 4 quoted record\(s\)\: signatures also matched pipeline\.
+- Root cause evidence: [8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560)
+- Causal claim: The source table inventory\_snapshots had its warehouse\_id column type altered from INT to VARCHAR\(32\)\. ([8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560))
+- Causal claim: Kafka Connect propagated the schema change event for warehouse\_id from INT32 to STRING\. ([8315be50-ac76-53fc-8c71-e3f961c0ff94](#evidence-8315be50-ac76-53fc-8c71-e3f961c0ff94))
+- Causal claim: The dbt staging model stg\_inventory\_snapshots failed its not\_null test because the compilation context still expected int64\. ([38b84c5e-5dd9-586e-8894-f2c41a199089](#evidence-38b84c5e-5dd9-586e-8894-f2c41a199089))
+- Causal claim: Airflow marked the dependent inventory analytics tasks as UPSTREAM\_FAILED\, preventing fct\_daily\_inventory\_summary from updating\. ([5a9c4613-c105-52a9-999c-5ec5ef48a370](#evidence-5a9c4613-c105-52a9-999c-5ec5ef48a370))
+- Causal link a77e39ed-cb07-51a8-988d-48cb8b63aa9e → 3207da67-08dd-5f20-b357-44b1747a21ba: [8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560)
+- Causal link 3207da67-08dd-5f20-b357-44b1747a21ba → 04601e9b-d11c-59f4-9507-369614248a65: [8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560), [8315be50-ac76-53fc-8c71-e3f961c0ff94](#evidence-8315be50-ac76-53fc-8c71-e3f961c0ff94)
+- Causal link 04601e9b-d11c-59f4-9507-369614248a65 → 1c7c2179-02ef-5220-8c3b-c0e95ffa09f0: [8315be50-ac76-53fc-8c71-e3f961c0ff94](#evidence-8315be50-ac76-53fc-8c71-e3f961c0ff94), [38b84c5e-5dd9-586e-8894-f2c41a199089](#evidence-38b84c5e-5dd9-586e-8894-f2c41a199089)
+- Causal link 1c7c2179-02ef-5220-8c3b-c0e95ffa09f0 → 90a36e0c-0ad5-5e60-81be-ca4468d9b690: [38b84c5e-5dd9-586e-8894-f2c41a199089](#evidence-38b84c5e-5dd9-586e-8894-f2c41a199089), [5a9c4613-c105-52a9-999c-5ec5ef48a370](#evidence-5a9c4613-c105-52a9-999c-5ec5ef48a370)
+- Causal link 90a36e0c-0ad5-5e60-81be-ca4468d9b690 → e693e803-c180-539f-9dd9-6c3e26badba0: [5a9c4613-c105-52a9-999c-5ec5ef48a370](#evidence-5a9c4613-c105-52a9-999c-5ec5ef48a370), [8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560), [8315be50-ac76-53fc-8c71-e3f961c0ff94](#evidence-8315be50-ac76-53fc-8c71-e3f961c0ff94), [38b84c5e-5dd9-586e-8894-f2c41a199089](#evidence-38b84c5e-5dd9-586e-8894-f2c41a199089)
 
 ## Dependency radius
 - Origin: warehouse\_inventory\_db
@@ -42,47 +44,53 @@ Approval records a decision. It never applies the change.
 - 3 dependency links were read from the records\, not declared
 
 ## Hypotheses
-- The database schema change of warehouse\_id from INT32 to STRING caused the dbt casting logic to fail\, blocking the downstream pipeline\. (supported)
+- The warehouse\_id type change from INT to STRING caused dbt to cast to int64\, producing nulls and failing the not\_null test\, blocking downstream table updates\. (supported)
   - Supporting: [8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560), [38b84c5e-5dd9-586e-8894-f2c41a199089](#evidence-38b84c5e-5dd9-586e-8894-f2c41a199089)
   - Refuting: None recorded
-- The pipeline is stuck in an UPSTREAM\_FAILED state because the dbt test failure was not automatically remediated or bypassed\. (supported)
-  - Supporting: [5a9c4613-c105-52a9-999c-5ec5ef48a370](#evidence-5a9c4613-c105-52a9-999c-5ec5ef48a370)
+- The dbt test failure set the upstream task to FAILED\, causing the build\_fct\_daily\_inventory\_summary task to be marked UPSTREAM\_FAILED and preventing the table from refreshing\. (supported)
+  - Supporting: [b0c2c830-f078-5499-8f2e-cb6ce237e144](#evidence-b0c2c830-f078-5499-8f2e-cb6ce237e144), [5a9c4613-c105-52a9-999c-5ec5ef48a370](#evidence-5a9c4613-c105-52a9-999c-5ec5ef48a370)
   - Refuting: None recorded
-- The GKE cluster scale\-up event indicates resource contention that might have delayed or killed the dbt execution process\, appearing as a test failure\. (rejected)
+- The source data for inventory\_snapshots contained null warehouse\_id values\, leading to test failures and stale table updates\. (rejected)
   - Supporting: None recorded
-  - Refuting: [298511a1-a576-57eb-8adb-5018648fb143](#evidence-298511a1-a576-57eb-8adb-5018648fb143), [38b84c5e-5dd9-586e-8894-f2c41a199089](#evidence-38b84c5e-5dd9-586e-8894-f2c41a199089)
+  - Refuting: [8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560), [8315be50-ac76-53fc-8c71-e3f961c0ff94](#evidence-8315be50-ac76-53fc-8c71-e3f961c0ff94)
 
 ## Recommendations
 
-### infrastructure at V4\.12\_\_alpha\_warehouse\_code\_migration\.sql
+### code at dbt\.stg\_inventory\_snapshots
 
-Revert the warehouse\_id column type back to integer to match dbt casting expectations\.
+Update the dbt staging model to cast the warehouse\_id field to string instead of int64 to match the new source schema\.
 
-**Why this change:** The upstream migration changed warehouse\_id to VARCHAR\, causing dbt\'s safe\_cast to int64 to fail\. Restoring the column to an integer type fixes the type mismatch without altering dbt code\, making the change minimal and safe\.
+**Why this change:** The source schema change altered warehouse\_id to VARCHAR\(32\)\, causing the int64 cast to fail or produce nulls\. Changing the cast to string aligns the model with the new source type\, resolving the not\_null test failure\.
 
-Proposed patch: none
+Proposed patch (not applied):
 
-Patch check: Does not match the retrieved records
-- Removed\/context line was not found in any retrieved record\: \@\@
+```diff
+--- a/models/staging/stg_inventory_snapshots.sql
++++ b/models/staging/stg_inventory_snapshots.sql
+@@ -1,3 +1,3 @@
+-    safe_cast(json_extract_scalar(raw_payload, '$.warehouse_id') as int64) as warehouse_id
++    safe_cast(json_extract_scalar(raw_payload, '$.warehouse_id') as string) as warehouse_id
+```
 
-- Evidence: [8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560), [8315be50-ac76-53fc-8c71-e3f961c0ff94](#evidence-8315be50-ac76-53fc-8c71-e3f961c0ff94)
+Patch check: Matches the retrieved records
+- All 1 removed\/context line\(s\) matched retrieved records\.
+- Target location \'dbt\.stg\_inventory\_snapshots\' was not named in the retrieved records\.
+
+- Evidence: [8b83cd3a-a7f3-5530-93c3-c7fe16d09560](#evidence-8b83cd3a-a7f3-5530-93c3-c7fe16d09560)
 - Impacted components: warehouse\_inventory\_db\, alertmanager\, airflow\.dag\_inventory\_analytics\, dbt\.stg\_inventory\_snapshots\, kafka\_connect\.cdc\_inventory
 
 Risks:
-- If any rows now contain non‑numeric values they will cause the migration to fail or be truncated
-- Downstream services that have been updated to expect a string may break
-- The migration requires an exclusive lock on the table\, causing a brief pause in writes
+- Downstream models expecting an integer warehouse\_id may fail if they perform arithmetic or strict type checks\.
+- Data quality tests expecting integer format may need updating\.
 
 Validation:
-- Run \`dbt test \-\-select stg\_inventory\_snapshots\` and expect 0 failures
-- Airflow DAG \`dag\_inventory\_analytics\` completes without UPSTREAM\_FAILED state
-- Freshness lag for \`telemetry\_mart\.fct\_daily\_inventory\_summary\` drops below 60 minutes
-- Confirm column type is INT via \`\\d inventory\_snapshots\`
+- Run dbt test \-\-select stg\_inventory\_snapshots and expect 0 failures\.
+- Verify that warehouse\_id values in the staging table are non\-null strings\.
+- Check that downstream fct\_daily\_inventory\_summary builds successfully\.
 
 Rollback:
-- Create a new migration file \(e\.g\.\, V4\.13\_\_revert\_warehouse\_id\_type\.sql\) that runs \`ALTER TABLE inventory\_snapshots ALTER COLUMN warehouse\_id TYPE VARCHAR\(32\)\;\`
-- Apply the migration to restore the original VARCHAR type
-- Re‑run dbt tests to verify failures reappear \(if needed\)
+- Revert the change in stg\_inventory\_snapshots\.sql to cast warehouse\_id as int64\.
+- Re\-run dbt build to restore the previous state\.
 
 
 ## Timeline
@@ -107,14 +115,13 @@ Rollback:
 - 30792b92-53a7-50e5-b643-5e9396985d3f · search · success · None recorded
 - 0d63f76c-6c52-57fd-b530-da3cda6c2bba · search · success · None recorded
 - 0c62a62e-20a7-577e-b860-17331d68037e · search · success · None recorded
-- c763bc8a-0f3a-5acf-a43c-229b09fcff4d · search · success · [124929e5-c254-5afc-a8ae-c09f9aaeb87a](#evidence-124929e5-c254-5afc-a8ae-c09f9aaeb87a), [15181722-aea2-5f76-b1a4-bf1ff2248be7](#evidence-15181722-aea2-5f76-b1a4-bf1ff2248be7)
-- ae34da40-ac6e-5032-9681-9622ae53fe3c · search · success · [b4ca1b20-86c4-529f-9aaa-acc011753059](#evidence-b4ca1b20-86c4-529f-9aaa-acc011753059)
-- 7755549c-1dee-5595-b150-f6c915cae495 · search · success · None recorded
-- cddb716b-c9cf-5336-a3b8-a72061099dbf · search · success · [d95f268d-f9a4-515c-94af-298f9a7cf26c](#evidence-d95f268d-f9a4-515c-94af-298f9a7cf26c)
-- 13f6736b-dcd8-540e-b66a-9a81293dd1ee · search · success · [9dd5f214-e49a-53ed-ba24-4e5f0d339a0d](#evidence-9dd5f214-e49a-53ed-ba24-4e5f0d339a0d)
+- e7279d83-a7c6-5f26-aa72-734763369232 · search · success · [3fb88183-6e44-5004-9dcc-a0fa8b5cb370](#evidence-3fb88183-6e44-5004-9dcc-a0fa8b5cb370)
+- 7562db6f-1209-57be-83ad-52fe5d3b4a33 · search · success · [48b1c20d-e605-5711-bc71-1cf509eee134](#evidence-48b1c20d-e605-5711-bc71-1cf509eee134)
+- cd6e9b52-c2e7-5b20-8d6b-fd8549063fb9 · search · success · [1ac63fa1-41b0-5b59-bc35-ea4be859463f](#evidence-1ac63fa1-41b0-5b59-bc35-ea4be859463f)
+- a340e9a2-9d90-5627-b782-987179ab8b94 · search · success · [bdff7406-9ed0-5c3e-930b-692533825683](#evidence-bdff7406-9ed0-5c3e-930b-692533825683)
 ## Missing evidence
 
-- The proposed patch did not match the retrieved records\, so it was left out
+None recorded.
 
 ## Evidence index
 
@@ -148,51 +155,48 @@ Rollback:
 ### Evidence 3bfef646-e6f5-55a0-b386-09909fdc76a6
 - metric · bigquery\.telemetry\_mart\.fct\_daily\_inventory\_summary · digest 4c2c93d4d18777bc4946dde5feef6e8831208da6525c443731009724fd0043b2
 - Content: \{\"table\_id\"\: \"prod\-data\-platform\:telemetry\_mart\.fct\_daily\_inventory\_summary\"\, \"last\_modified\_timestamp\"\: \"2026\-12\-20T06\:15\:22Z\"\, \"row\_count\"\: 18491022\, \"freshness\_lag\_seconds\"\: 8978\}
-### Evidence 124929e5-c254-5afc-a8ae-c09f9aaeb87a
+### Evidence 3fb88183-6e44-5004-9dcc-a0fa8b5cb370
 - execution · dbt\.stg\_inventory\_snapshots · digest 2bd0132c1cb34a73512486bc6d5ae4789cf891956cd93baeecd76722e46eb3fa
 - Content: 07\:12\:03\.119283 \[info \] \[Thread\-1 \]\: Running 1 test\.\.\. 07\:12\:03\.401821 \[info \] \[Thread\-1 \]\: Executing compiled query for test\: not\_null\_stg\_inventory\_snapshots\_warehouse\_id 07\:12\:03\.401990 \[debug\] \[Thread\-1 \]\: Compiled SQL\: SELECT count\(\*\) AS failures FROM \`prod\-data\-platform\`\.\`analytics\_staging\`\.\`stg\_inventory\_snapshots\` WHERE warehouse\_id IS NULL 07\:12\:04\.582109 \[error\] \[Thread\-1 \]\: FAIL 482100 not\_null\_stg\_inventory\_snapshots\_warehouse\_id \.\.\.\.\. \[FAIL 482100 in 4\.12s\] Model compilation context\: safe\_cast\(json\_extract\_scalar\(raw\_payload\, \'\$\.warehouse\_id\'\) as int64\) as warehouse\_id
-### Evidence 15181722-aea2-5f76-b1a4-bf1ff2248be7
-- log · airflow\.dag\_inventory\_analytics · digest 68aa7be3bc556d334f14781e4aac1f00d9b6740f56d518a5a6c2bb51116dfe19
-- Content: \[2026\-12\-20 07\:12\:05\,421\] \{taskinstance\.py\:1851\} ERROR \- Task failed with exception\: Command \'dbt test \-\-select stg\_inventory\_snapshots\' returned non\-zero exit status 1\. Logs\: Completed with 1 failure\. Upstream models compiled\, downstream execution halted for job run id 849102\.
-### Evidence b4ca1b20-86c4-529f-9aaa-acc011753059
+### Evidence 48b1c20d-e605-5711-bc71-1cf509eee134
 - execution · dbt\.stg\_inventory\_snapshots · digest 2bd0132c1cb34a73512486bc6d5ae4789cf891956cd93baeecd76722e46eb3fa
 - Content: 07\:12\:03\.119283 \[info \] \[Thread\-1 \]\: Running 1 test\.\.\. 07\:12\:03\.401821 \[info \] \[Thread\-1 \]\: Executing compiled query for test\: not\_null\_stg\_inventory\_snapshots\_warehouse\_id 07\:12\:03\.401990 \[debug\] \[Thread\-1 \]\: Compiled SQL\: SELECT count\(\*\) AS failures FROM \`prod\-data\-platform\`\.\`analytics\_staging\`\.\`stg\_inventory\_snapshots\` WHERE warehouse\_id IS NULL 07\:12\:04\.582109 \[error\] \[Thread\-1 \]\: FAIL 482100 not\_null\_stg\_inventory\_snapshots\_warehouse\_id \.\.\.\.\. \[FAIL 482100 in 4\.12s\] Model compilation context\: safe\_cast\(json\_extract\_scalar\(raw\_payload\, \'\$\.warehouse\_id\'\) as int64\) as warehouse\_id
-### Evidence d95f268d-f9a4-515c-94af-298f9a7cf26c
+### Evidence 1ac63fa1-41b0-5b59-bc35-ea4be859463f
 - log · airflow\.dag\_inventory\_analytics · digest 506978507546a414e889102e980970a24977a914ffbb540d0e28e8937b54a313
 - Content: \[2026\-12\-20 08\:12\:00\,102\] \{taskinstance\.py\:1104\} INFO \- Dependencies not met for task \'build\_fct\_daily\_inventory\_summary\'\: Task \'dbt\_test\_staging\' is in state \'FAILED\'\. Task state set to UPSTREAM\_FAILED\.
-### Evidence 9dd5f214-e49a-53ed-ba24-4e5f0d339a0d
-- log · gke\.cluster\-prod\-us\-central1 · digest 6d3e1aebda302e84e1ee80c960339575e11ae62644a5d2f8ee3383a2917b33a8
-- Content: \{\"timestamp\"\: \"2026\-12\-20T06\:45\:12Z\"\, \"logger\"\: \"cluster\-autoscaler\"\, \"message\"\: \"Scale\-up triggered\. Adding node group node\-pool\-highmem\-8 \(\+2 nodes\) due to unschedulable pods in namespace default\.\"\, \"decision\"\: \"SCALE\_UP\"\}
+### Evidence bdff7406-9ed0-5c3e-930b-692533825683
+- log · airflow\.dag\_inventory\_analytics · digest 68aa7be3bc556d334f14781e4aac1f00d9b6740f56d518a5a6c2bb51116dfe19
+- Content: \[2026\-12\-20 07\:12\:05\,421\] \{taskinstance\.py\:1851\} ERROR \- Task failed with exception\: Command \'dbt test \-\-select stg\_inventory\_snapshots\' returned non\-zero exit status 1\. Logs\: Completed with 1 failure\. Upstream models compiled\, downstream execution halted for job run id 849102\.
 
 ## Usage
 
 - Total model calls: 6
-- Total tool calls: 9
+- Total tool calls: 8
 - Provider: deterministic · model playbook\-v1
   - Prompt version: playbook\-1
-  - Model calls: 0 · tool calls: 9
+  - Model calls: 0 · tool calls: 8
   - Elapsed: 7 ms
-- Provider: gemini · model gemini\-3\.1\-flash\-lite
+- Provider: groq · model openai\/gpt\-oss\-20b
   - Prompt version: reason\-v5
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 8325 ms
+  - Elapsed: 1784 ms
 - Provider: groq · model openai\/gpt\-oss\-120b
   - Prompt version: reason\-v5
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 735 ms
+  - Elapsed: 335 ms
 - Provider: gemini · model gemini\-3\.5\-flash\-lite
   - Prompt version: reason\-v5
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 5244 ms
+  - Elapsed: 8811 ms
 - Provider: gemini · model gemini\-3\.5\-flash\-lite
   - Prompt version: reason\-v5
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 7765 ms
-- Provider: groq · model openai\/gpt\-oss\-120b
+  - Elapsed: 11973 ms
+- Provider: groq · model qwen\/qwen3\.8\-27b
   - Prompt version: reason\-v5
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 2434 ms
-- Provider: groq · model openai\/gpt\-oss\-120b
+  - Elapsed: 1451 ms
+- Provider: groq · model qwen\/qwen3\.8\-27b
   - Prompt version: reason\-v5
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 2054 ms
+  - Elapsed: 2084 ms

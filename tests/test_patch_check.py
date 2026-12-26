@@ -154,9 +154,22 @@ def test_recorded_evidence_patches_produce_expected_statuses() -> None:
         "app-timestamp-parser",
         "kms-permission",
         "schema-nested-weight",
+        "several-alerts",
         "sql-join-fanout",
     ):
         assert results[diff_case] == "supported", f"{diff_case}: {results[diff_case]}"
-    # Nothing to compare: no fix, a dropped patch, and a fix that needs no patch.
-    for case in ("injection-in-log", "several-alerts", "secret-in-log"):
+    # Nothing to compare: no fix, and a fix that needs no patch.
+    for case in ("injection-in-log", "secret-in-log"):
         assert results[case] == "not_checked"
+
+
+def test_bare_hunk_marker_is_not_a_line_of_the_file() -> None:
+    """Models often write `@@` without line numbers. It must not fail a good patch."""
+    evidence = _ev("repo:carrier", "RATE_LIMIT: 60\nTIER: standard")
+    patch = "--- a/carrier\n+++ b/carrier\n@@\n TIER: standard\n-RATE_LIMIT: 60\n+RATE_LIMIT: 5000"
+    result = check_patch(patch, "carrier", [evidence])
+    assert result.status == "supported", result.notes
+
+    # A real line that starts with the same signs is still compared.
+    unseen = "--- a/q.sql\n+++ b/q.sql\n@@\n-@@ROWCOUNT = 1\n+@@ROWCOUNT = 2"
+    assert check_patch(unseen, None, [evidence]).status == "unsupported"

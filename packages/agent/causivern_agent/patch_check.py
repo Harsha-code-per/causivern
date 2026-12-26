@@ -77,9 +77,9 @@ _COMMON_WORDS = frozenset(
 )
 
 _IDENT_RE = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]{2,}\b")
-_DIFF_HEADER_RE = re.compile(r"^(?:diff --git |--- |\+\+\+ |@@ )")
+_DIFF_HEADER_RE = re.compile(r"^(?:diff --git |--- |\+\+\+ |@@(?: |$))")
 _META_LINE_RE = re.compile(
-    r"^(?:diff --git |index [0-9a-f]+\.\.|@@ |new file mode|deleted file mode|\\ No newline)"
+    r"^(?:diff --git |index [0-9a-f]+\.\.|@@(?: |$)|new file mode|deleted file mode|\\ No newline)"
 )
 _LOCATION_SPLIT_RE = re.compile(r"[\s(),;:]+")
 _MAX_NEW_NAMES = 10
