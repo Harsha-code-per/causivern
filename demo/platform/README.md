@@ -38,6 +38,15 @@ uv run python -m demo.platform investigate
 
 Packs the current `export/` folder into `data/demo-platform/incident.zip` and starts the existing `python -m causivern_agent` CLI on that archive. It writes `package.json`, `trace.json` and `package.md` to `data/demo-platform/report/`. Without free model keys the CLI uses its offline deterministic playbooks; set `CAUSIVERN_FREE_MODELS=1` with free provider keys to use models. The existing investigator CLI targets Linux; on Windows use WSL or Linux for `investigate`.
 
+## Install the guard and break it again
+
+```bash
+uv run python -m demo.platform install-guard
+uv run python -m demo.platform break wrong-join
+```
+
+`install-guard` copies the [guard](../../docs/guards.md) from the last report into `data/demo-platform/guards/`. Every later run checks the SQL and settings against it before anything is loaded, without a model. A stopped run exits 3. `break` keeps installed guards and `reset` removes them. A report has a guard only when free models are on and code could prove one. Do not expect one for `renamed-field`, which changes the arriving data and not a file, or for `expired-credential`, because the credentials are masked.
+
 ## Test
 
 ```bash

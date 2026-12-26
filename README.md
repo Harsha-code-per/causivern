@@ -1,6 +1,6 @@
 # Causivern
 
-**Find what broke first.** Causivern investigates data-platform incidents, traces them back to the change that started them, and shows the record behind every step. A person decides what happens next.
+**Find what broke first, and stop it from breaking again.** Causivern traces a data-platform incident back to the change that started it and shows the record behind every step. Then it leaves a guard: a small check, proven on the incident's own records, that stops the same kind of failure next time. A person decides what happens next.
 
 [![Quality](https://github.com/Harsha-code-per/causivern/actions/workflows/quality.yml/badge.svg)](https://github.com/Harsha-code-per/causivern/actions/workflows/quality.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
@@ -100,6 +100,13 @@ uv run python -m demo.platform break wrong-join
 uv run python -m demo.platform investigate
 ```
 
+Then install the guard and break it the same way again. The run stops before anything is loaded:
+
+```bash
+uv run python -m demo.platform install-guard
+uv run python -m demo.platform break wrong-join
+```
+
 The four faults make the real check fail and write an alert; the fifth, planned maintenance, is a false alarm. The investigator only receives the archive packed from `export/`, which never names the injected choice. See the [platform README](demo/platform/README.md) for every choice.
 
 ## How it works
@@ -113,7 +120,8 @@ flowchart LR
     E -->|not proven| C
     E -->|proven| H["Fix<br/>patch, reason, risks, rollback"]
     H --> I["Check the patch<br/>code compares it with the records"]
-    I --> F["Approval package<br/>cause, evidence, fix, trace"]
+    I --> J["Guard<br/>a check that code proves<br/>on the same records"]
+    J --> F["Approval package<br/>cause, evidence, fix, guard, trace"]
     F --> G["Decide<br/>a person"]
 ```
 
@@ -122,7 +130,8 @@ flowchart LR
 3. **Test.** Causivern runs those searches, and the model quotes a record for every claim it makes.
 4. **Check.** Code, not the model, confirms that each quote is really in the record. The model gets one retry. If the cause is still not proven, Causivern withholds it and says what is missing.
 5. **Fix.** A separate step reads the most relevant records at full retrieved length (up to 4,000 characters each) and writes the smallest fix, with its reason, risks, validation and rollback. Code then checks that every line the patch removes or keeps is really in the records. A patch that fails twice is dropped.
-6. **Decide.** A person approves, rejects or asks for more. Nothing is ever applied.
+6. **Guard.** Causivern writes a small check for the place that failed. Code runs it on the version that worked, the version that failed and the fix. A guard that lets the failure through, or stops a working version, is never shown. [How guards work](docs/guards.md).
+7. **Decide.** A person approves, rejects or asks for more, and accepts the guard or not. Nothing is ever applied or installed.
 
 If no model answers, nine generic playbooks and an `unknown` fallback take over, so an investigation always ends in an honest result.
 
@@ -134,6 +143,7 @@ If no model answers, nine generic playbooks and an `unknown` fallback take over,
 | Investigate | Competing hypotheses, evidence for and against, dependencies, timeline, full tool trace |
 | Diagnose | Symptom, root cause and its location, causal chain, confidence, missing evidence |
 | Recommend | Smallest proposed change with its reason, patch check, risks, validation and rollback |
+| Prevent | A guard against a repeat, with the result on each version and how long before the alert it would have stopped the failure |
 | Review | Approve, reject or request more investigation. The decision, reviewer, time and reason are in the JSON and Markdown packages |
 
 ### What goes in, and what comes out
@@ -244,9 +254,10 @@ Tests use synthetic data and block network sockets. Reproduce the results with `
 | For judges | For engineers |
 |---|---|
 | [Design document](docs/design-document.md) (4 pages) | [Architecture](docs/architecture.md) and [contracts](docs/contracts.md) |
+| [Guards](docs/guards.md) | [Free model routing](docs/model-pool.md) |
 | [Evaluation report](docs/evaluation-report.md) | [How an investigation works](docs/investigation.md), and how to extend it |
 | [Model and usage declaration](docs/usage-declaration.md) | [Incident bundle format](docs/bundles.md) |
-| [Security verification](docs/security-verification.md) | [Free model routing](docs/model-pool.md) |
+| [Security verification](docs/security-verification.md) | [Accessibility](ACCESSIBILITY.md) |
 | [Product and business model](docs/product.md) | [Deployment and recovery](docs/deployment.md) |
 | [Submission checklist](docs/level1-submission.md) | [Security policy](SECURITY.md) |
 | [Competition requirements](docs/requirements.md) | [Contributing](CONTRIBUTING.md) and [agent rules](AGENTS.md) |
@@ -258,7 +269,8 @@ Tests use synthetic data and block network sockets. Reproduce the results with `
 - Failure class is weaker than root cause: 11 of 18 on the submitted code. Several labels overlap.
 - Results move between runs: from 15 to 18 components.
 - The patch check proves that a patch fits the records. It cannot prove that the new lines are right, so a person must review them.
-- Account names are masked before a model sees them, so a fix that needs one leaves it for a person to fill in.
+- A guard watches one place for one kind of failure. Many are only partly proven, because the records hold no version from before the change.
+- People's addresses are masked before a model sees them. A service account keeps its short name, without its project.
 - Masking finds common patterns. Other sensitive content needs source-specific rules.
 - Accounts have no password reset, email check or self-service deletion yet.
 - A manual screen-reader review is still to be done. Automated accessibility checks pass.

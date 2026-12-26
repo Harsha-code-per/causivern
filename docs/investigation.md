@@ -63,13 +63,17 @@ A client that sends `Prefer: respond-async` gets `202` with the run in state `in
 
 ## Patch-to-evidence check (#115)
 
-`causivern_agent.patch_check.check_patch` compares a proposed patch and target location against the retrieved `Evidence` records without calling any model. It checks normalized text (ignoring quotes, escapes and whitespace, matching `reasoner._normal`):
+`causivern_agent.patch_check.check_patch` compares a proposed patch and target location against the retrieved `Evidence` records without calling any model. It checks normalized text (ignoring quotes, escapes and whitespace, with `normalize_for_match`, which the quote check and the guards also use):
 
 - Removed and context lines in a unified diff must each appear in at least one retrieved record; otherwise the status is `unsupported` and the missing line is named.
 - Target location absence, new identifiers in added lines, and masked values (`[REDACTED]`) produce explicit human-review notes rather than failing automatically.
 - Non-diff snippets and empty patches return `not_checked` with the reason and any notes above.
 
 What this check **cannot** catch: it never claims a patch is correct or safe. It cannot verify runtime behavior, semantic intent, syntax validity, permissions, whether a new identifier actually exists in another unretrieved file, or whether a matched line was taken from a truncated record or duplicate location. A human reviewer must always validate the change before applying anything outside Causivern.
+
+## Guard (#134)
+
+`causivern_agent.guard_writer.write_guard` runs after the fix. A model fills in one `GuardRule`, and `prove` runs it with `causivern_agent.guard.run_rule` on the versions that `versions` and `with_patch` take from the records. A new kind of guard needs one name in the contract, one branch in `run_rule` and one line in the prompt. [How guards work](guards.md).
 
 ## Dependency radius (#44)
 

@@ -6,11 +6,11 @@ Set at least one key and `CAUSIVERN_FREE_MODELS=1`. That setting is the operator
 
 | Provider | Models | Prompt version |
 |---|---|---|
-| Groq | `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-120b` | `reason-v5` |
-| Gemini | `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` | `reason-v5` |
-| OpenRouter | `nvidia/nemotron-3.5-lightning:free` | `reason-v5` |
+| Groq | `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-120b` | `reason-v6` |
+| Gemini | `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` | `reason-v6` |
+| OpenRouter | `nvidia/nemotron-3.5-lightning:free` | `reason-v6` |
 
-Limits per investigation: 16 model calls and a fixed token and time budget. Every package lists the exact models, tokens and tools it used. `gemini-3.6-flash` wrote the test incidents and never investigates.
+Limits per investigation: 24 model calls and a fixed token and time budget. Every package lists the exact models, tokens and tools it used. `gemini-3.6-flash` wrote the test incidents and never investigates.
 
 ## Measured usage
 

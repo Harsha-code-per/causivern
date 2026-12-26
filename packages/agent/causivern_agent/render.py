@@ -126,7 +126,7 @@ def _guard(package: ApprovalPackage) -> list[str]:
     )
     proven = "Proven" if guard.status == "proven" else "Partly proven"
     lines += [
-        f"**{_text(guard.title)}** Proposed only. Nothing was installed.",
+        f"**{_text(guard.title)}.** Proposed only. Nothing was installed.",
         "",
         *(f"- {name}: {_text(value)}" for name, value in facts if value),
         "",

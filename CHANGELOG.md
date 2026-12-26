@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Guards, 26 December 2026
+
+- Each solved incident leaves a guard: a small check, run by code, that stops the same kind of failure next time. It is proven on the incident's own records or not shown (#134).
+- A reviewer accepts the guard apart from the fix, and both exports record it (#134).
+- The demo platform checks installed guards before each run, so breaking it the same way twice stops the second time (#134).
+- A correct quote that spans two lines is no longer rejected (#134).
+- A service account keeps its short name after masking, so a report can say which one lost access (#134).
+
 ### Level 2 fixes and review, 26 December 2026
 
 - A separate step writes the fix after the cause is proven, with its reason, risks, validation and rollback (#114).

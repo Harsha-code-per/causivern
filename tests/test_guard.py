@@ -447,3 +447,26 @@ def test_the_markdown_package_shows_the_guard_and_the_decision_on_it() -> None:
     assert "Must be at least: 2Gi" in text
     assert "Version that failed: stops it" in text
     assert "210 minutes before the first alert" in text
+
+
+def test_the_working_version_is_found_in_another_record_of_the_same_change() -> None:
+    bundle = _bundle(
+        [
+            _rec("c1", "configuration", "orders-extract", "resources:\n  memory: 1Gi"),
+            _rec("c2", "change", "orders-extract", DIFF),
+        ]
+    )
+
+    def snapshot(prompt: str) -> dict[str, Any]:
+        lines = prompt.splitlines()
+        ref = next(
+            x.split()[2] for x in lines if x.startswith("--- record") and "config" in x
+        )
+        return _limit(prompt, change_ref=ref)
+
+    pool = ScriptedPool(
+        diagnosis, fixes=[lambda p: fix(p, proposed_patch=FIX)], guards=[snapshot]
+    )
+    package, _ = _run(bundle, pool)
+    assert package.guard is not None and package.guard.status == "proven"
+    assert len(package.guard.evidence_ids) == 2, "both records are cited"

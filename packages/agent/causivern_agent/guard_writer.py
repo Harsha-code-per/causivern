@@ -205,6 +205,21 @@ def prove(
             results["before_change"] = (
                 run(before, rule.good_values) if rule.good_values else "not_shown"
             )
+    cited = [record.id]
+    if results["before_change"] == "not_shown":
+        # The model may point at a snapshot while another record shows the change itself.
+        # A change whose new side is stopped and whose old side passes is that proof.
+        for item in items.values():
+            old, new = versions(item.redacted_content)
+            if (
+                item.id != record.id
+                and squash(old) != squash(new)
+                and run(new) == "blocked"
+                and run(old) == "passes"
+            ):
+                results["before_change"] = "passes"
+                cited.append(item.id)
+                break
     problems = []
     if results["bad_version"] != "blocked":
         problems.append(
@@ -223,7 +238,7 @@ def prove(
     return (
         Guard(
             status="partly_proven" if missing else "proven",
-            title=draft.title,
+            title=draft.title.rstrip(". ") or "Stop a repeat of this failure",
             rule=rule,
             checks=tuple(
                 GuardCheck.model_validate({"version": k, "result": v})
@@ -231,7 +246,7 @@ def prove(
             ),
             minutes_before_alert=_minutes(draft, record, unchanged, items, package),
             missing=missing,
-            evidence_ids=(record.id,),
+            evidence_ids=tuple(cited),
         ),
         None,
     )
