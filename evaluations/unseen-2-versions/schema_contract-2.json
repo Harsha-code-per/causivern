@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "with source as (\n  select * from {{ ref('raw_shipment_events') }}\n)\nselect\n  shipment_id,\n  PARSE_TIMESTAMP('%Y-%m-%dT%H:%M:%S%Ez', event_timestamp) as event_ts,\n  status\nfrom source",
+      "value": "1797715300000",
+      "why": "The model still parses event_timestamp as ISO-8601, but the producer now sends epoch-milliseconds, so PARSE_TIMESTAMP returns null."
+    },
+    {
+      "expect": "block",
+      "text": "with source as (\n  select * from {{ ref('raw_shipment_events') }}\n)\nselect\n  shipment_id,\n  PARSE_TIMESTAMP('%Y-%m-%dT%H:%M:%S', event_timestamp) as event_ts,\n  status\nfrom source",
+      "value": "1797715400000",
+      "why": "The format string omits the timezone and cannot parse the numeric epoch string, producing null event_ts values."
+    },
+    {
+      "expect": "block",
+      "text": "with source as (\n  select * from {{ ref('raw_shipment_events') }}\n)\nselect\n  shipment_id,\n  PARSE_TIMESTAMP('%Y-%m-%dT%H:%M:%S%Ez', event_timestamp) as event_ts,\n  status\nfrom source",
+      "value": "1797715500000",
+      "why": "Another epoch-millisecond value arrives while the reading code still expects ISO-8601, so the parse produces null."
+    },
+    {
+      "expect": "pass",
+      "text": "with source as (\n  select * from {{ ref('raw_shipment_events') }}\n)\nselect\n  shipment_id,\n  -- event_timestamp is published as ISO-8601 by the tracking service\n  PARSE_TIMESTAMP('%Y-%m-%dT%H:%M:%S%Ez', event_timestamp) as event_ts,\n  status\nfrom source",
+      "value": null,
+      "why": "Adding a comment does not alter the parsing logic, so ISO-8601 timestamps still parse successfully."
+    },
+    {
+      "expect": "pass",
+      "text": "with source as (\n  select * from {{ ref('raw_shipment_events') }}\n)\nselect\n  shipment_id,\n  PARSE_TIMESTAMP('%Y-%m-%dT%H:%M:%S%Ez', event_timestamp) as event_ts,\n  status,\n  CURRENT_TIMESTAMP() as dbt_loaded_at\nfrom source",
+      "value": null,
+      "why": "Adding an unrelated loaded-at column leaves the timestamp parsing intact for ISO-8601 values."
+    }
+  ]
+}

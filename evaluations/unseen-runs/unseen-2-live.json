@@ -1,0 +1,1572 @@
+{
+  "summary": {
+    "mode": "live",
+    "cases": 19,
+    "class_correct": 10,
+    "root_correct": 17,
+    "abstained": 0,
+    "confident_and_wrong": 1,
+    "median_seconds": 51.16,
+    "max_seconds": 107.63,
+    "model_calls": 201,
+    "tool_calls": 133,
+    "tokens": 375249,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "gemini/gemini-3.5-flash-lite",
+      "groq/openai/gpt-oss-120b",
+      "groq/openai/gpt-oss-20b",
+      "groq/qwen/qwen3.8-27b",
+      "openrouter/nvidia/nemotron-3.5-lightning:free"
+    ],
+    "guards": {
+      "proven": 5,
+      "partly_proven": 5
+    },
+    "fix_scoring": {}
+  },
+  "cases": [
+    {
+      "id": "api_dependency-1",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "api_dependency",
+        "delivery-eta-pipeline"
+      ],
+      "got": [
+        "infrastructure_configuration",
+        "delivery-eta-pipeline"
+      ],
+      "confidence": 0.7,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 64.08,
+      "model_calls": 19,
+      "tool_calls": 10,
+      "tokens": 25329,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Revert the delivery-eta-pipeline worker count from 32 back to its previous working value of 4 to prevent overwhelming the geo-coder-svc and external API rate limit.",
+          "location": "eta-pipeline-release.yaml",
+          "proposed_patch": "--- eta-pipeline-release.yaml\n+++ eta-pipeline-release.yaml\n@@ -18,7 +18,7 @@\n       containers:\n       - name: eta-worker\n         image: gcr.io/meridian-logistics/delivery-eta-worker:1.4.2\n         args:\n         - --runner=DataflowRunner\n         - --project=meridian-logistics\n         - --region=us-central1\n         - --input_subscription=projects/meridian-logistics/subscriptions/eta-events\n-        - --num_workers=32\n-        - --max_num_workers=32\n+        - --num_workers=4\n+        - --max_num_workers=4\n         - --temp_location=gs://meridian-logs-eta/temp",
+          "justification": "Restoring the worker count to 4 directly eliminates the surge in concurrent geocode requests that caused rate-limiting and timeouts. This is safer and smaller than scaling up downstream resources because it immediately brings the request volume back within the proven capacity of the geo-coder-svc and external API.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 11 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "Lower worker count may increase processing time for the delivery-eta-pipeline under high message volume.",
+            "Data freshness SLA might remain breached until backfill for the missing partition completes."
+          ],
+          "impacted_components": [
+            "delivery-eta-pipeline",
+            "airflow",
+            "bigquery"
+          ],
+          "validation": [
+            "Check Dataflow job metrics to confirm worker count is reduced to 4 and cpu/memory utilization stabilize.",
+            "Verify geo-coder-svc logs show zero 429 rate limit errors from the external API.",
+            "Confirm Airflow DAG eta_calculation_dag completes successfully and BigQuery partition for logistics.daily_eta is populated."
+          ],
+          "rollback": [
+            "Modify eta-pipeline-release.yaml to set --num_workers=32 and --max_num_workers=32.",
+            "Apply the deployment manifest update."
+          ],
+          "evidence_ids": [
+            "dd0f10d9-fd91-5879-99ff-d5e494ba8e1c"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "api_dependency-2",
+      "class_ok": true,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "api_dependency",
+        "carrier-auth-proxy"
+      ],
+      "got": [
+        "api_dependency",
+        "carrierhub-api"
+      ],
+      "confidence": 0.9,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 19.97,
+      "model_calls": 6,
+      "tool_calls": 10,
+      "tokens": 20210,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/qwen/qwen3.8-27b"
+      ],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Reduce request concurrency or increase backoff retry limits in the shipment-enricher service to prevent HTTP 429 rate limit errors from the CarrierHub API.",
+          "location": "shipment-enricher configuration / rate limiter",
+          "proposed_patch": null,
+          "justification": "Since no configuration file for the shipment-enricher request rate limits or retry parameters is shown in the records, a patch cannot be written as text. Adjusting the concurrency or request rate in the shipment-enricher configuration directly addresses the 429 Too Many Requests response cause by preventing overwhelming request volumes.",
+          "patch_check": {
+            "status": "not_checked",
+            "notes": [
+              "No patch text was supplied to compare against retrieved records."
+            ]
+          },
+          "risks": [
+            "Lowering request concurrency may increase the overall execution duration of the shipment_status_sync DAG.",
+            "Changes to backoff parameters could cause pipeline delays if retry windows are too long."
+          ],
+          "impacted_components": [
+            "carrierhub-api",
+            "airflow"
+          ],
+          "validation": [
+            "Monitor http_client_requests_total metric for status=\"429\" on shipment-enricher to verify rate limiting stops.",
+            "Verify Airflow DAG shipment_status_sync completes successfully without hitting CarrierAPIError."
+          ],
+          "rollback": [
+            "Revert the shipment-enricher configuration settings for request rate limits and retry parameters back to their previous values."
+          ],
+          "evidence_ids": [
+            "7a491c78-7c5f-5f00-90d4-01384a264c6d",
+            "40ffb29e-4629-52f0-a830-ad0ae75c0b8c"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "application_framework-1",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "application_framework",
+        "fleet-ingestion-api"
+      ],
+      "got": [
+        "schema_contract",
+        "fleet-ingestion-api"
+      ],
+      "confidence": 0.75,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 22.1,
+      "model_calls": 6,
+      "tool_calls": 8,
+      "tokens": 21106,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b"
+      ],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Update the telemetry-enrichment-dataflow parser dependency or code to match the new nested location schema introduced in fleet-ingestion-api version 3.8.2.",
+          "location": "telemetry-enrichment-dataflow",
+          "proposed_patch": null,
+          "justification": "Updating the Dataflow enrichment pipeline to handle the new nested location protobuf schema ensures compatibility with fleet-ingestion-api v3.8.2 without requiring a breaking rollback of the API itself. A patch cannot be directly constructed as full file contents are not provided in the records.",
+          "patch_check": {
+            "status": "not_checked",
+            "notes": [
+              "No patch text was supplied to compare against retrieved records.",
+              "Target location 'telemetry-enrichment-dataflow' was not named in the retrieved records."
+            ]
+          },
+          "risks": [
+            "Downstream analytics queries expecting flat latitude/longitude columns may fail if not updated concurrently.",
+            "Dataflow pipeline restart may briefly increase Pub/Sub backlog during deployment."
+          ],
+          "impacted_components": [
+            "fleet-ingestion-api",
+            "bigquery-freshness-monitor"
+          ],
+          "validation": [
+            "Verify that Dataflow logs no longer show UnregisteredTypeException errors.",
+            "Check that the Pub/Sub subscription backlog_bytes metric decreases steadily.",
+            "Confirm that BigQuery row_insert_count_1h metric returns to expected levels (~12000 rows/hour)."
+          ],
+          "rollback": [
+            "Revert the Dataflow pipeline code or dependency version to match the previous flat schema.",
+            "Redeploy the previous Dataflow worker version."
+          ],
+          "evidence_ids": [
+            "43444fc5-3a07-56c9-9770-f2846f0488eb",
+            "55479d0d-39e5-5ab7-a80e-084f35445d0c"
+          ]
+        }
+      ],
+      "guard": {
+        "status": "partly_proven",
+        "title": "Stops the deployment of fleet-ingestion-api when breaking changes to telemetry protobuf fields are introduced without updating consumers",
+        "rule": {
+          "kind": "forbid",
+          "place": "fleet-ingestion-api",
+          "field": null,
+          "good_values": [],
+          "bad_values": [],
+          "minimum": null,
+          "maximum": null,
+          "fragments": [
+            "Location location = 3;",
+            "message Location {"
+          ],
+          "roles": [],
+          "accounts": [],
+          "allowed": []
+        },
+        "checks": [
+          {
+            "version": "before_change",
+            "result": "passes"
+          },
+          {
+            "version": "bad_version",
+            "result": "blocked"
+          },
+          {
+            "version": "proposed_fix",
+            "result": "not_shown"
+          }
+        ],
+        "minutes_before_alert": 30,
+        "missing": [
+          "The proposed fix does not show the watched place in a form code can check"
+        ],
+        "evidence_ids": [
+          "43444fc5-3a07-56c9-9770-f2846f0488eb"
+        ]
+      }
+    },
+    {
+      "id": "application_framework-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "application_framework",
+        "dataflow-shipment-enrichment"
+      ],
+      "got": [
+        "sql_transformation",
+        "dataflow-shipment-enrichment"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 51.16,
+      "model_calls": 13,
+      "tool_calls": 6,
+      "tokens": 15486,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Remove the erroneous 'FilterProductionEvents' transform from the Dataflow pipeline to stop dropping mobile-app shipment events.",
+          "location": "pipeline/shipment_enrichment.py",
+          "proposed_patch": "--- a/pipeline/shipment_enrichment.py\n+++ b/pipeline/shipment_enrichment.py\n@@ -45,11 +45,6 @@ def run(argv=None):\n     | 'ParseMessage' >> beam.Map(parse_pubsub_message)\n-    # Only process production web events; ignore mobile test traffic\n-    | 'FilterProductionEvents' >> beam.Filter(\n-        lambda msg: msg.attributes.get('source_system') == 'web'\n-    )\n     | 'EnrichWithCarrierRef' >> beam.Map(enrich)\n     | 'WriteToBigQuery' >> beam.io.WriteToBigQuery(...)",
+          "justification": "This removes the specific filter that was proven to be dropping all events where source_system is not 'web'. It is the smallest change that restores the original data flow without altering other pipeline logic.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 7 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "If the filter was intended to block specific test traffic, that traffic will now be processed and written to BigQuery.",
+            "The row count in BigQuery will increase, which may temporarily trigger high-volume alerts if thresholds are not adjusted."
+          ],
+          "impacted_components": [
+            "dataflow-shipment-enrichment",
+            "bigquery"
+          ],
+          "validation": [
+            "Verify that the Dataflow job logs no longer contain 'Element dropped by Filter transform' for mobile-app events.",
+            "Check that the row count in logistics_warehouse.stg_shipment_events for the next partition is close to the 7-day average of 12,050.",
+            "Confirm that events with source_system='mobile-app' are present in the BigQuery table."
+          ],
+          "rollback": [
+            "Revert the change to pipeline/shipment_enrichment.py to restore the 'FilterProductionEvents' transform.",
+            "Restart the Dataflow job to apply the reverted code."
+          ],
+          "evidence_ids": [
+            "8d5bce84-1f6e-51ee-97bd-d5afaa3e0a1a"
+          ]
+        }
+      ],
+      "guard": {
+        "status": "proven",
+        "title": "Prevent accidental filter that drops mobile-app shipment events",
+        "rule": {
+          "kind": "forbid",
+          "place": "pipeline/shipment_enrichment.py",
+          "field": null,
+          "good_values": [],
+          "bad_values": [],
+          "minimum": null,
+          "maximum": null,
+          "fragments": [
+            "beam.Filter(lambda msg: msg.attributes.get('source_system') == 'web')"
+          ],
+          "roles": [],
+          "accounts": [],
+          "allowed": []
+        },
+        "checks": [
+          {
+            "version": "before_change",
+            "result": "passes"
+          },
+          {
+            "version": "bad_version",
+            "result": "blocked"
+          },
+          {
+            "version": "proposed_fix",
+            "result": "passes"
+          }
+        ],
+        "minutes_before_alert": 63,
+        "missing": [],
+        "evidence_ids": [
+          "8d5bce84-1f6e-51ee-97bd-d5afaa3e0a1a"
+        ]
+      }
+    },
+    {
+      "id": "data_quality-2",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "data_quality",
+        "pubsub"
+      ],
+      "got": [
+        "data_quality",
+        "pubsub"
+      ],
+      "confidence": 0.9,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 107.63,
+      "model_calls": 22,
+      "tool_calls": 6,
+      "tokens": 29145,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Add logic to cast hazmat string values to boolean before inserting into BigQuery.",
+          "location": "DeliveryEnricherFn.java",
+          "proposed_patch": null,
+          "justification": "The upstream publishers are sending the hazmat field as a string ('yes'/'no') instead of a boolean. By adding a type\u2011check and conversion in the enrichment job, the field will always be inserted as a BOOL, eliminating the BigQuery cast error, the DLQ enqueues, and the dbt test failures. This change is minimal, affecting only the data conversion logic, and does not alter any other processing or schema.",
+          "patch_check": {
+            "status": "not_checked",
+            "notes": [
+              "No patch text was supplied to compare against retrieved records."
+            ]
+          },
+          "risks": [
+            "Incorrect string values (e.g., 'y', 'true') may be mis\u2011interpreted as false; this could lead to false negatives in hazardous material flags.",
+            "The added type\u2011checking logic may introduce a small runtime overhead.",
+            "If the schema changes again to allow nulls, the conversion logic may need to be updated."
+          ],
+          "impacted_components": [
+            "pubsub",
+            "dbt-cloud",
+            "bigquery",
+            "dataflow"
+          ],
+          "validation": [
+            "Run the Dataflow job with a test message containing hazmat='yes' and verify that the row is inserted with hazardous_materials_flag=true.",
+            "Verify that the DLQ enqueue count for delivery-enricher remains zero after the change.",
+            "Run dbt test `accept_values_hazardous_materials_flag` and confirm it passes with zero rejected rows."
+          ],
+          "rollback": [
+            "Revert DeliveryEnricherFn.java to the previous commit (e.g., delivery-enricher-v6).",
+            "Redeploy the Dataflow job with the old image.",
+            "Verify that the DLQ count and dbt test failures return to the pre\u2011change state."
+          ],
+          "evidence_ids": [
+            "941d67cb-084f-52c6-937a-e8bbd60beaf1",
+            "4e6a1a3d-88d7-5efe-923b-2dc13acad083"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "false_alarm-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        null,
+        null
+      ],
+      "got": [
+        "false_alarm",
+        null
+      ],
+      "confidence": null,
+      "completion": "false_alarm",
+      "stopped": null,
+      "seconds": 11.04,
+      "model_calls": 2,
+      "tool_calls": 6,
+      "tokens": 10128,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite"
+      ],
+      "recommendations": [],
+      "guard": null
+    },
+    {
+      "id": "false_alarm-2",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        null,
+        null
+      ],
+      "got": [
+        "false_alarm",
+        null
+      ],
+      "confidence": null,
+      "completion": "false_alarm",
+      "stopped": null,
+      "seconds": 7.0,
+      "model_calls": 2,
+      "tool_calls": 6,
+      "tokens": 11263,
+      "models": [
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b"
+      ],
+      "recommendations": [],
+      "guard": null
+    },
+    {
+      "id": "gcp_service-1",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "gcp_service",
+        "airflow"
+      ],
+      "got": [
+        "pipeline",
+        "airflow-worker"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 57.35,
+      "model_calls": 12,
+      "tool_calls": 4,
+      "tokens": 17807,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Raise the memory limit of airflow-worker or reduce its batch size, then rerun the failed batch",
+          "location": "airflow-worker",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "Higher memory cost per run",
+            "Smaller batches run longer"
+          ],
+          "impacted_components": [
+            "airflow-worker"
+          ],
+          "validation": [
+            "Rerun the failed batch in staging and confirm a zero exit status"
+          ],
+          "rollback": [
+            "Restore the previous memory limit and batch size"
+          ],
+          "evidence_ids": [
+            "0433cb8f-2189-5559-ab97-61d905822e82"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "gcp_service-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "gcp_service",
+        "terraform-kms-key-versions"
+      ],
+      "got": [
+        "identity_connectivity",
+        "terraform-kms-key-versions"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 77.5,
+      "model_calls": 24,
+      "tool_calls": 8,
+      "tokens": 21020,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "infrastructure",
+          "status": "proposed",
+          "description": "Re-enable the disabled Cloud KMS crypto key version shipments_key_v2 via Terraform to restore BigQuery dataset encryption and decryption capabilities.",
+          "location": "google_kms_crypto_key_version.shipments_key_v2",
+          "proposed_patch": "--- a/terraform-kms-key-versions\n+++ b/terraform-kms-key-versions\n@@ -5,3 +5,3 @@\n         name           = \"projects/meridian-freight-prod/locations/us-central1/keyRings/shipments-kr/cryptoKeys/shipments-key/cryptoKeyVersions/2\"\n-      ~ state          = \"ENABLED\" -> \"DISABLED\"\n+      ~ state          = \"DISABLED\" -> \"ENABLED\"\n         # (1 unchanged attribute hidden)",
+          "justification": "Re-enabling the specific crypto key version directly reverses the disabling action, restoring the necessary encryption access for BigQuery and resolving the 403 Access Denied errors without requiring key rotation or broader permission changes.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 3 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "Brief transient errors may continue until the KMS key state fully propagates globally.",
+            "Dataflow jobs might need a manual retry if backoff limits are reached."
+          ],
+          "impacted_components": [
+            "terraform-kms-key-versions",
+            "bigquery-write-failures",
+            "bigquery-dataset-meridian_analytics",
+            "dataflow-shipment-dim-enrich"
+          ],
+          "validation": [
+            "Verify that the KMS crypto key version state returns to ENABLED.",
+            "Check that Dataflow job shipment-dim-enrich successfully writes records to BigQuery without 403 errors.",
+            "Monitor Pub/Sub subscription unacked_message_count to ensure it decreases back to normal levels."
+          ],
+          "rollback": [
+            "Run terraform apply to set the crypto key version state back to DISABLED if re-enabling causes unexpected security or compliance issues."
+          ],
+          "evidence_ids": [
+            "f9deaa93-3c8b-5b2d-8781-1c5e5d830993",
+            "5ac6884e-5217-54fd-9ae3-519243f870b6"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "identity_connectivity-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "identity_connectivity",
+        "terraform"
+      ],
+      "got": [
+        "identity_connectivity",
+        "terraform"
+      ],
+      "confidence": 0.78,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 26.35,
+      "model_calls": 5,
+      "tool_calls": 8,
+      "tokens": 16924,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "infrastructure",
+          "status": "proposed",
+          "description": "Restore the required bigquery.dataEditor and pubsub.subscriber roles to the Dataflow service account IAM configuration.",
+          "location": "./modules/gcp_service_account_iam",
+          "proposed_patch": "--- a/modules/gcp_service_account_iam\n+++ b/modules/gcp_service_account_iam\n@@ -4,6 +4,8 @@\n   service_account_email = \"swifthaul-dataflow-sa@[REDACTED]\"\n   roles = [\n+    \"roles/bigquery.dataEditor\",\n+    \"roles/pubsub.subscriber\",\n     \"roles/dataflow.worker\",\n     \"roles/storage.objectViewer\",\n   ]",
+          "justification": "Restoring the original roles re-enables the Dataflow service account to read from Pub/Sub and write to BigQuery, directly addressing the permission denied errors without introducing unnecessary privileges.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 5 removed/context line(s) matched retrieved records.",
+              "Contains a masked value ([REDACTED]); a human reviewer must fill in the actual value."
+            ]
+          },
+          "risks": [
+            "Potential temporary conflict if another automated pipeline modifies the service account permissions simultaneously."
+          ],
+          "impacted_components": [
+            "terraform",
+            "monitoring"
+          ],
+          "validation": [
+            "Check that the Pub/Sub subscription oldest unacked message age decreases below 1 hour. Expect metric value to normalize.",
+            "Verify that the Airflow DAG run succeeds and Dataflow job reaches JOB_STATE_DONE."
+          ],
+          "rollback": [
+            "Revert the Terraform module change by removing roles/bigquery.dataEditor and roles/pubsub.subscriber from the roles list."
+          ],
+          "evidence_ids": [
+            "076b88cb-4463-5322-8fa8-99bd2dd0b536"
+          ]
+        }
+      ],
+      "guard": {
+        "status": "proven",
+        "title": "Prevent removal of required IAM roles from the Dataflow service account",
+        "rule": {
+          "kind": "access",
+          "place": "./modules/gcp_service_account_iam",
+          "field": null,
+          "good_values": [],
+          "bad_values": [],
+          "minimum": null,
+          "maximum": null,
+          "fragments": [],
+          "roles": [
+            "roles/bigquery.dataEditor",
+            "roles/pubsub.subscriber"
+          ],
+          "accounts": [
+            "swifthaul-dataflow-sa@[REDACTED]"
+          ],
+          "allowed": []
+        },
+        "checks": [
+          {
+            "version": "before_change",
+            "result": "passes"
+          },
+          {
+            "version": "bad_version",
+            "result": "blocked"
+          },
+          {
+            "version": "proposed_fix",
+            "result": "passes"
+          }
+        ],
+        "minutes_before_alert": 47,
+        "missing": [],
+        "evidence_ids": [
+          "19434017-46ad-5dba-bcf2-11b7c08ef701",
+          "076b88cb-4463-5322-8fa8-99bd2dd0b536"
+        ]
+      }
+    },
+    {
+      "id": "identity_connectivity-2",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "identity_connectivity",
+        "compute"
+      ],
+      "got": [
+        "identity_connectivity",
+        "compute"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 60.17,
+      "model_calls": 15,
+      "tool_calls": 6,
+      "tokens": 19179,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "infrastructure",
+          "status": "proposed",
+          "description": "Remove the newly added deny rule or remove port 443 and destination ranges blocking traffic to BigQuery from the analytics subnet in the firewall rule.",
+          "location": "google_compute_firewall.deny-egress-analytics",
+          "proposed_patch": null,
+          "justification": "Removing the restrictive firewall rule or restoring the egress configuration on port 443 allows the dbt-runner pod to reach BigQuery again. Since the exact infrastructure code file path was not in the records, setting proposed_patch to null and specifying the exact resource ensures the infrastructure engineer applies the precise remediation.",
+          "patch_check": {
+            "status": "not_checked",
+            "notes": [
+              "No patch text was supplied to compare against retrieved records."
+            ]
+          },
+          "risks": [
+            "Temporarily allows broader egress from the analytics subnet if the rule is entirely deleted rather than surgically modified."
+          ],
+          "impacted_components": [
+            "compute",
+            "airflow",
+            "vpc"
+          ],
+          "validation": [
+            "Check VPC flow logs to confirm TCP traffic on port 443 from 10.1.2.15 to 199.36.153.40 shows action ACCEPT.",
+            "Rerun the Airflow DAG task dbt_run_transforms and verify it completes successfully."
+          ],
+          "rollback": [
+            "Re-apply the deny firewall rule via Terraform if required."
+          ],
+          "evidence_ids": [
+            "3565f4ba-a70f-57c4-979e-0f2d9e1d2fe1"
+          ]
+        }
+      ],
+      "guard": {
+        "status": "partly_proven",
+        "title": "Stop firewall rules from denying egress traffic on TCP port 443 to BigQuery",
+        "rule": {
+          "kind": "forbid",
+          "place": "google_compute_firewall.deny-egress-analytics",
+          "field": null,
+          "good_values": [],
+          "bad_values": [],
+          "minimum": null,
+          "maximum": null,
+          "fragments": [
+            "ports = [\"443\"]",
+            "protocol = \"tcp\"",
+            "destination_ranges = [\n          + \"199.36.153.32/30\",\n      ]"
+          ],
+          "roles": [],
+          "accounts": [],
+          "allowed": []
+        },
+        "checks": [
+          {
+            "version": "before_change",
+            "result": "passes"
+          },
+          {
+            "version": "bad_version",
+            "result": "blocked"
+          },
+          {
+            "version": "proposed_fix",
+            "result": "not_shown"
+          }
+        ],
+        "minutes_before_alert": 40,
+        "missing": [
+          "The proposed fix does not show the watched place in a form code can check"
+        ],
+        "evidence_ids": [
+          "3565f4ba-a70f-57c4-979e-0f2d9e1d2fe1"
+        ]
+      }
+    },
+    {
+      "id": "infrastructure_configuration-1",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "infrastructure_configuration",
+        "pubsub.subscription.orders-ingestion-sub"
+      ],
+      "got": [
+        "gcp_service",
+        "pubsub.subscription.orders-ingestion-sub"
+      ],
+      "confidence": 0.75,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 92.91,
+      "model_calls": 17,
+      "tool_calls": 8,
+      "tokens": 23441,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Restore the ack_deadline_seconds of the orders-ingestion-sub Pub/Sub subscription from 30 back to 600 seconds to prevent premature message redelivery.",
+          "location": "pubsub.subscription.orders-ingestion-sub",
+          "proposed_patch": "resource \"google_pubsub_subscription\" \"orders-ingestion-sub\" {\n  name                  = \"orders-ingestion-sub\"\n  topic                 = \"orders\"\n  ack_deadline_seconds  = 600\n  retain_acked_messages = false\n}",
+          "justification": "Restoring ack_deadline_seconds to 600 directly reverses the harmful Terraform change, stopping premature redeliveries while maintaining the existing infrastructure setup.",
+          "patch_check": {
+            "status": "not_checked",
+            "notes": [
+              "Target location 'pubsub.subscription.orders-ingestion-sub' was not named in the retrieved records.",
+              "Patch is a snippet rather than a unified diff; existing lines were not compared as removals or context.",
+              "Name(s) not seen in the retrieved records, please confirm: topic"
+            ]
+          },
+          "risks": [
+            "Messages currently in flight with shorter acks might still experience single redeliveries until the queue drains.",
+            "Higher ack deadline holds lock longer if subscriber crashes."
+          ],
+          "impacted_components": [
+            "pubsub.subscription.orders-ingestion-sub",
+            "airflow.task.logistics_dbt_daily.dbt_test",
+            "bigquery.dataset.telemetry",
+            "dataflow.job.EnrichOrdersPipeline"
+          ],
+          "validation": [
+            "Check Pub/Sub subscription configuration to confirm ack_deadline_seconds is 600.",
+            "Monitor BigQuery streaming insert error metrics for a decrease in duplicate error codes.",
+            "Verify dbt test 'unique_orders' passes successfully after pipeline stabilizes."
+          ],
+          "rollback": [
+            "Revert Terraform configuration to set ack_deadline_seconds back to 30."
+          ],
+          "evidence_ids": [
+            "c782efbf-2651-554a-a7ac-901f63a3a76f"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "infrastructure_configuration-2",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "infrastructure_configuration",
+        "terraform/bigquery-capacity"
+      ],
+      "got": [
+        "infrastructure_configuration",
+        "terraform/bigquery-capacity"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 86.72,
+      "model_calls": 14,
+      "tool_calls": 6,
+      "tokens": 17103,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Revert the BigQuery reservation assignment for logistics-data-prod back to the prod_analytics_pool reservation.",
+          "location": "terraform/modules/bq_reservations/assignments.tf",
+          "proposed_patch": "--- a/terraform/modules/bq_reservations/assignments.tf\n+++ b/terraform/modules/bq_reservations/assignments.tf\n@@\n-  reservation   = google_bigquery_reservation.batch_scavenger.id\n+  reservation   = google_bigquery_reservation.prod_analytics_pool.id",
+          "justification": "The root cause was assigning production analytics queries to the zero\u2011capacity batch\u2011scavenger reservation. Restoring the original assignment returns queries to the 2000\u2011slot prod_analytics_pool, resolving the pending state without altering slot capacities. This change is minimal and only touches the specific Terraform resource.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 1 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "If the prod_analytics_pool reservation is at capacity, queries may still queue, requiring capacity increase",
+            "Terraform apply may unintentionally modify other attributes if the state is out of sync"
+          ],
+          "impacted_components": [
+            "terraform/bigquery-capacity",
+            "airflow/dag_finance_daily_reconciliation",
+            "airflow/dag_shipment_kpis",
+            "bigquery/reservations"
+          ],
+          "validation": [
+            "Run `terraform plan` and ensure only the reservation assignment changes",
+            "After apply, verify that `bigquery/reservations` metric `queued_queries` drops to 0 for batch\u2011scavenger",
+            "Confirm Airflow DAGs complete without timeout within 1 hour"
+          ],
+          "rollback": [
+            "Re\u2011apply the previous Terraform state where `reservation = google_bigquery_reservation.batch_scavenger.id`",
+            "Or manually set the assignment back to batch_scavenger using `terraform apply` with the original diff"
+          ],
+          "evidence_ids": [
+            "9886ed8a-fa93-56ab-b2d6-614254b2db36",
+            "420723c1-9bee-5c91-bf61-b0ea93e15eed"
+          ]
+        }
+      ],
+      "guard": {
+        "status": "proven",
+        "title": "Prevent assigning production analytics queries to zero-capacity reservation",
+        "rule": {
+          "kind": "one_of",
+          "place": "terraform/modules/bq_reservations/assignments.tf",
+          "field": "reservation",
+          "good_values": [],
+          "bad_values": [],
+          "minimum": null,
+          "maximum": null,
+          "fragments": [],
+          "roles": [],
+          "accounts": [],
+          "allowed": [
+            "google_bigquery_reservation.prod_analytics_pool.id"
+          ]
+        },
+        "checks": [
+          {
+            "version": "before_change",
+            "result": "passes"
+          },
+          {
+            "version": "bad_version",
+            "result": "blocked"
+          },
+          {
+            "version": "proposed_fix",
+            "result": "passes"
+          }
+        ],
+        "minutes_before_alert": 165,
+        "missing": [],
+        "evidence_ids": [
+          "9886ed8a-fa93-56ab-b2d6-614254b2db36"
+        ]
+      }
+    },
+    {
+      "id": "pipeline-1",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "pipeline",
+        "gke-pubsub-bridge"
+      ],
+      "got": [
+        "schema_contract",
+        "gke-pubsub-bridge"
+      ],
+      "confidence": 0.75,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 48.06,
+      "model_calls": 8,
+      "tool_calls": 9,
+      "tokens": 17400,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Revert EVENT_TIME_FIELD_TYPE from STRING back to LONG in the pubsub-bridge configmap to restore timestamp compatibility with BigQuery.",
+          "location": "a/logistics/deploy/gke/pubsub-bridge/configmap.yaml",
+          "proposed_patch": "--- a/logistics/deploy/gke/pubsub-bridge/configmap.yaml\n+++ b/logistics/deploy/gke/pubsub-bridge/configmap.yaml\n@@ -14,6 +14,6 @@ data:\n   KAFKA_BOOTSTRAP_SERVERS: kafka-broker.prod.svc.cluster.local:9092\n   KAFKA_INPUT_TOPIC: carrier-shipment-events\n   PUBSUB_OUTPUT_TOPIC: shipment-events\n-  EVENT_TIME_FIELD_TYPE: STRING\n+  EVENT_TIME_FIELD_TYPE: LONG\n   EVENT_TIME_SOURCE_FIELD: event_time\n   BATCH_SIZE: 500",
+          "justification": "Setting EVENT_TIME_FIELD_TYPE back to LONG ensures event timestamps are numeric, matching the BigQuery schema and preventing invalid timestamp errors that caused downstream failures.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 6 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "Potential temporary data loss if any downstream component expects string timestamps, but BigQuery requires numeric timestamps, so this is safe.",
+            "Dataflow job may temporarily fail until the config is applied and the deployment rolls out."
+          ],
+          "impacted_components": [
+            "gke-pubsub-bridge",
+            "airflow-dag-shipment-mart",
+            "pubsub-shipment-events"
+          ],
+          "validation": [
+            "Verify the configmap shows EVENT_TIME_FIELD_TYPE: LONG via kubectl get configmap pubsub-bridge -n logistics-prod -o yaml.",
+            "Confirm Dataflow writes to BigQuery succeed and no more invalid timestamp errors in logs.",
+            "Ensure Airflow DAG dag_shipment_mart_refresh completes successfully and staging.shipment_events has rows for the partition."
+          ],
+          "rollback": [
+            "Reapply the inverse diff to set EVENT_TIME_FIELD_TYPE: STRING in the configmap.",
+            "kubectl apply -f configmap.yaml to redeploy the pubsub-bridge with the original setting."
+          ],
+          "evidence_ids": [
+            "d5c503a4-9bf7-5a3b-8d5f-cf7b150e7280"
+          ]
+        }
+      ],
+      "guard": {
+        "status": "proven",
+        "title": "Prevent EVENT_TIME_FIELD_TYPE from being set to STRING in the pubsub-bridge configmap",
+        "rule": {
+          "kind": "one_of",
+          "place": "a/logistics/deploy/gke/pubsub-bridge/configmap.yaml",
+          "field": "EVENT_TIME_FIELD_TYPE",
+          "good_values": [],
+          "bad_values": [],
+          "minimum": null,
+          "maximum": null,
+          "fragments": [],
+          "roles": [],
+          "accounts": [],
+          "allowed": [
+            "LONG"
+          ]
+        },
+        "checks": [
+          {
+            "version": "before_change",
+            "result": "passes"
+          },
+          {
+            "version": "bad_version",
+            "result": "blocked"
+          },
+          {
+            "version": "proposed_fix",
+            "result": "passes"
+          }
+        ],
+        "minutes_before_alert": 75,
+        "missing": [],
+        "evidence_ids": [
+          "d5c503a4-9bf7-5a3b-8d5f-cf7b150e7280"
+        ]
+      }
+    },
+    {
+      "id": "pipeline-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "pipeline",
+        "gps-ingestor"
+      ],
+      "got": [
+        "schema_contract",
+        "gps-ingestor"
+      ],
+      "confidence": 0.9,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 36.53,
+      "model_calls": 8,
+      "tool_calls": 6,
+      "tokens": 22772,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b"
+      ],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Disable the message envelope wrapper in the gps-ingestor deployment configuration to restore the flat schema expected by Kafka Connect.",
+          "location": "gps-ingestor",
+          "proposed_patch": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: gps-ingestor\n  namespace: logistics-ingress\n  generation: 7\nspec:\n  replicas: 6\n  template:\n    spec:\n      containers:\n      - name: ingestor\n        image: gcr.io/fictional-logistics/gps-ingestor:v2.4.1@sha256:8f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a\n        args:\n        - --schema-version=v2\n        - --enable-geo-interpolation\n        - --message-envelope=disabled\n        env:\n        - name: KAFKA_TOPIC\n          value: shipment.gps.raw\nstatus:\n  availableReplicas: 6\n  conditions:\n  - type: Available\n    status: \"True\"\n    lastTransitionTime: \"2026-12-20T07:45:33Z\"",
+          "justification": "Reverting the message-envelope setting back to disabled resolves the deserialization error in Kafka Connect by outputting the flat schema structure immediately. This is safer and faster than modifying Kafka Connect parser transformations.",
+          "patch_check": {
+            "status": "not_checked",
+            "notes": [
+              "Patch is a snippet rather than a unified diff; existing lines were not compared as removals or context.",
+              "Name(s) not seen in the retrieved records, please confirm: disabled"
+            ]
+          },
+          "risks": [
+            "Downstream consumers expecting an envelope wrapper would fail, though none exist since ingestion is currently halted."
+          ],
+          "impacted_components": [
+            "gps-ingestor",
+            "analytics.delivery_eta_sla",
+            "kafka-connect",
+            "shipment.gps.raw"
+          ],
+          "validation": [
+            "Verify kafka-connect logs no longer show DataException errors: expected 0 errors.",
+            "Check pubsub subscription num_undelivered_messages metric: expected return to baseline of 1200-1800 messages per minute."
+          ],
+          "rollback": [
+            "Update the gps-ingestor deployment configuration to set --message-envelope=enabled again."
+          ],
+          "evidence_ids": [
+            "2c2cd101-5fc4-54d6-8b86-a02bc6bcffd2",
+            "b0cfe25d-cb1d-57f3-920e-f2df0a9773fd"
+          ]
+        }
+      ],
+      "guard": {
+        "status": "partly_proven",
+        "title": "Prevent enabling message envelope in gps\u2011ingestor deployment",
+        "rule": {
+          "kind": "forbid",
+          "place": "spec.template.spec.containers[0].args",
+          "field": null,
+          "good_values": [],
+          "bad_values": [],
+          "minimum": null,
+          "maximum": null,
+          "fragments": [
+            "--message-envelope=enabled"
+          ],
+          "roles": [],
+          "accounts": [],
+          "allowed": []
+        },
+        "checks": [
+          {
+            "version": "before_change",
+            "result": "not_shown"
+          },
+          {
+            "version": "bad_version",
+            "result": "blocked"
+          },
+          {
+            "version": "proposed_fix",
+            "result": "passes"
+          }
+        ],
+        "minutes_before_alert": 20,
+        "missing": [
+          "No record shows the watched place in a version that worked"
+        ],
+        "evidence_ids": [
+          "2c2cd101-5fc4-54d6-8b86-a02bc6bcffd2"
+        ]
+      }
+    },
+    {
+      "id": "schema_contract-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "schema_contract",
+        "delivery-confirmation-service"
+      ],
+      "got": [
+        "schema_contract",
+        "delivery-confirmation-service"
+      ],
+      "confidence": 0.9,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 34.21,
+      "model_calls": 7,
+      "tool_calls": 6,
+      "tokens": 20404,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b"
+      ],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Revert the Avro schema change for confirmed_at in delivery-confirmation-service back to string to align with the Dataflow pipeline and BigQuery expectations.",
+          "location": "avro/delivery-confirmation.avsc",
+          "proposed_patch": "--- a/avro/delivery-confirmation.avsc\n+++ b/avro/delivery-confirmation.avsc\n@@ -12,7 +12,7 @@\n     \"fields\": [\n       {\"name\": \"confirmation_id\", \"type\": \"string\"},\n       {\"name\": \"shipment_id\", \"type\": \"string\"},\n-      {\"name\": \"confirmed_at\", \"type\": {\"type\": \"long\", \"logicalType\": \"timestamp-millis\"}},\n+      {\"name\": \"confirmed_at\", \"type\": \"string\"},\n       {\"name\": \"confirmed_by\", \"type\": \"string\"},\n       {\"name\": \"location_code\", \"type\": \"string\"}\n     ]",
+          "justification": "Restoring confirmed_at to a string type matches the previous working schema and resolves the Dataflow type conversion error and subsequent dbt timestamp mismatch. This is safer than modifying the downstream ingestion pipeline and warehouse schema to handle long timestamps immediately under incident pressure.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 7 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "Producers sending long timestamps instead of strings will continue to fail until they also revert their payload serialization.",
+            "Temporary schema registry version bump required."
+          ],
+          "impacted_components": [
+            "delivery-confirmation-service",
+            "airflow"
+          ],
+          "validation": [
+            "Verify Dataflow job processes incoming Kafka messages without SchemaUtil IncompatibleSchemaException errors.",
+            "Run dbt test 'not_null_fct_delivery_latency_confirmed_at' and expect 0 row violations."
+          ],
+          "rollback": [
+            "Re-apply the Avro schema change to use long timestamp-millis for confirmed_at if downstream pipelines are updated to natively support timestamps."
+          ],
+          "evidence_ids": [
+            "6b9a151a-e452-5870-8128-fb396c0f8e30",
+            "5e4ad90f-03d8-519b-95d5-7cd96ba8333a"
+          ]
+        }
+      ],
+      "guard": {
+        "status": "proven",
+        "title": "Block Avro schema change that sets confirmed_at to long timestamp-millis",
+        "rule": {
+          "kind": "forbid",
+          "place": "avro/delivery-confirmation.avsc",
+          "field": null,
+          "good_values": [],
+          "bad_values": [],
+          "minimum": null,
+          "maximum": null,
+          "fragments": [
+            "{\"name\":\"confirmed_at\",\"type\":{\"type\":\"long\",\"logicalType\":\"timestamp-millis\"}}"
+          ],
+          "roles": [],
+          "accounts": [],
+          "allowed": []
+        },
+        "checks": [
+          {
+            "version": "before_change",
+            "result": "passes"
+          },
+          {
+            "version": "bad_version",
+            "result": "blocked"
+          },
+          {
+            "version": "proposed_fix",
+            "result": "passes"
+          }
+        ],
+        "minutes_before_alert": 47,
+        "missing": [],
+        "evidence_ids": [
+          "6b9a151a-e452-5870-8128-fb396c0f8e30"
+        ]
+      }
+    },
+    {
+      "id": "schema_contract-2",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "schema_contract",
+        "shipment-tracking-service"
+      ],
+      "got": [
+        "schema_contract",
+        "shipment-tracking-service"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 57.64,
+      "model_calls": 8,
+      "tool_calls": 6,
+      "tokens": 18653,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b"
+      ],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Revert the shipment-tracking-service publisher change so that event_timestamp is published as an ISO-8601 string instead of a Unix epoch millisecond integer, restoring compatibility with downstream schema expectations.",
+          "location": "src/shipment/event_publisher.py",
+          "proposed_patch": "--- a/src/shipment/event_publisher.py\n+++ b/src/shipment/event_publisher.py\n@@ -19,7 +19,7 @@ class EventPublisher:\n     def publish_shipment_event(self, event):\n         payload = {\n             'event_id': event.id,\n-            'event_timestamp': int(event.occurred_at.timestamp() * 1000),\n+            'event_timestamp': event.occurred_at.isoformat(),\n             'shipment_id': event.shipment_id,\n         }\n         self.producer.send('shipment.events', value=payload)",
+          "justification": "Restoring the original ISO-8601 string format in the publisher addresses the root cause at its source. This prevents the BigQuery staging model's PARSE_TIMESTAMP function from returning NULL for numeric string timestamps, avoiding downstream test failures without requiring widespread changes to data ingestion or transformation pipelines.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 7 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "Downstream consumers or producers relying on epoch millisecond integers for event_timestamp might be affected if any were introduced.",
+            "Brief deployment window during which mixed formats could temporarily appear in the stream."
+          ],
+          "impacted_components": [
+            "shipment-tracking-service",
+            "dbt_cloud"
+          ],
+          "validation": [
+            "Verify that new messages published to the shipment.events topic contain event_timestamp as an ISO-8601 string.",
+            "Run the dbt test 'not_null_stg_shipments_event_timestamp' and confirm it passes with 0 null rows."
+          ],
+          "rollback": [
+            "Revert the commit in shipment-tracking-service that restores the ISO-8601 string formatting.",
+            "Redieploy shipment-tracking-service to resume publishing epoch millisecond integers if required."
+          ],
+          "evidence_ids": [
+            "9322ba2e-5c5a-5157-85b1-0fab41925c3d"
+          ]
+        }
+      ],
+      "guard": {
+        "status": "partly_proven",
+        "title": "Prevent event_timestamp from being parsed with an incorrect format string that returns null for ISO-8601 timestamps",
+        "rule": {
+          "kind": "value_fits",
+          "place": "models/staging/stg_shipments.sql",
+          "field": "event_timestamp",
+          "good_values": [
+            "2026-12-20T01:00:02Z"
+          ],
+          "bad_values": [
+            "1797715202000"
+          ],
+          "minimum": null,
+          "maximum": null,
+          "fragments": [],
+          "roles": [],
+          "accounts": [],
+          "allowed": []
+        },
+        "checks": [
+          {
+            "version": "before_change",
+            "result": "passes"
+          },
+          {
+            "version": "bad_version",
+            "result": "blocked"
+          },
+          {
+            "version": "proposed_fix",
+            "result": "not_shown"
+          }
+        ],
+        "minutes_before_alert": 135,
+        "missing": [
+          "The proposed fix does not show the watched place in a form code can check"
+        ],
+        "evidence_ids": [
+          "49b754ce-bd02-5ec6-94d6-9de1cde1b3c0"
+        ]
+      }
+    },
+    {
+      "id": "sql_transformation-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "sql_transformation",
+        "analytics-dbt"
+      ],
+      "got": [
+        "sql_transformation",
+        "analytics-dbt"
+      ],
+      "confidence": 0.75,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 50.33,
+      "model_calls": 7,
+      "tool_calls": 8,
+      "tokens": 23765,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/qwen/qwen3.8-27b"
+      ],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Fix the column reference in the dynamic sandbox carrier filter within the fct_freight_manifests dbt model.",
+          "location": "models/marts/logistics/fct_freight_manifests.sql",
+          "proposed_patch": "--- a/models/marts/logistics/fct_freight_manifests.sql\n+++ b/models/marts/logistics/fct_freight_manifests.sql\n@@ -34,7 +34,7 @@\n     m.created_at,\n     m.total_pallets\n from {{ ref('stg_freight_manifests') }} m\n-where m.carrier_account_id not in (\n+where m.account_id not in (\n     select carrier_account_id from {{ ref('stg_internal_sandbox_accounts') }}\n )\n   and m.manifest_date = current_date() - 1",
+          "justification": "Corrects the mismatched column name in the subquery filter so that records are not incorrectly filtered out, restoring the expected row count above the minimum threshold.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 7 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "Sandbox accounts might not be properly excluded if the column mapping is still incorrect.",
+            "Potential downstream impact if expectations on carrier account filtering change."
+          ],
+          "impacted_components": [
+            "analytics-dbt",
+            "airflow"
+          ],
+          "validation": [
+            "Run `dbt run --select fct_freight_manifests` and verify it processes greater than 0 rows.",
+            "Run `dbt test --select fct_freight_manifests` and verify the row count test passes."
+          ],
+          "rollback": [
+            "Revert the model change in `models/marts/logistics/fct_freight_manifests.sql` to the previous commit using git revert or checkout."
+          ],
+          "evidence_ids": [
+            "f9764674-d436-575a-ba71-cad1601fe2f7"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "sql_transformation-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "sql_transformation",
+        "dbt.model.stg_billing_events"
+      ],
+      "got": [
+        "schema_contract",
+        "gke.deployment.billing-events-producer"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 51.6,
+      "model_calls": 6,
+      "tool_calls": 6,
+      "tokens": 24114,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/qwen/qwen3.8-27b"
+      ],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Update the JSON extraction path in stg_billing_events.sql from '$.charge.amount' to '$.amount' to match the new schema promoted by the billing-events-producer deployment.",
+          "location": "dbt.model.stg_billing_events",
+          "proposed_patch": "--- a/models/staging/stg_billing_events.sql\n+++ b/models/staging/stg_billing_events.sql\n@@ -18,6 +18,6 @@\n   SELECT\n     event_id,\n     event_type,\n-    JSON_EXTRACT_SCALAR(raw_payload, '$.charge.amount') AS charge_amount_cents,\n+    JSON_EXTRACT_SCALAR(raw_payload, '$.amount') AS charge_amount_cents,\n     JSON_EXTRACT_SCALAR(raw_payload, '$.occurred_at') AS occurred_at\n   FROM logistics_raw.raw_billing_events",
+          "justification": "Updating the extraction path to '$.amount' directly aligns with the new upstream payload structure where 'amount' was promoted to a top-level field. This is safer and more direct than attempting to roll back the producer deployment, preserving the upstream schema improvements while fixing downstream data extraction.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 6 removed/context line(s) matched retrieved records.",
+              "Target location 'dbt.model.stg_billing_events' was not named in the retrieved records."
+            ]
+          },
+          "risks": [
+            "Historical data ingested before the producer update may still use the nested '$.charge.amount' path and could return NULL under the new extraction path.",
+            "Downstream models dependent on staging might need a full refresh to recompute with the corrected column values."
+          ],
+          "impacted_components": [
+            "gke.deployment.billing-events-producer",
+            "bigquery.mart.billing_revenue_daily",
+            "bigquery.metric.fct_billing_revenue_null_rate"
+          ],
+          "validation": [
+            "Run a test query on logistics_raw.raw_billing_events using JSON_EXTRACT_SCALAR(raw_payload, '$.amount') for recent events and verify non-null values are returned.",
+            "Execute the dbt model stg_billing_events and check that charge_amount_cents contains expected integer values for new partitions.",
+            "Verify the fct_billing_revenue_daily model null rate metric returns to baseline levels (< 0.02) for events after 08:00 UTC."
+          ],
+          "rollback": [
+            "Revert the change in models/staging/stg_billing_events.sql back to '$.charge.amount'.",
+            "Trigger a re-run of the stg_billing_events dbt model."
+          ],
+          "evidence_ids": [
+            "8b96ede3-7055-5c59-b4cb-ed38880c745b"
+          ]
+        }
+      ],
+      "guard": {
+        "status": "partly_proven",
+        "title": "Stops extraction of billing event amount from old nested JSON path that no longer exists",
+        "rule": {
+          "kind": "forbid",
+          "place": "dbt.model.stg_billing_events",
+          "field": null,
+          "good_values": [],
+          "bad_values": [],
+          "minimum": null,
+          "maximum": null,
+          "fragments": [
+            "JSON_EXTRACT_SCALAR(raw_payload, '$.charge.amount')"
+          ],
+          "roles": [],
+          "accounts": [],
+          "allowed": []
+        },
+        "checks": [
+          {
+            "version": "before_change",
+            "result": "not_shown"
+          },
+          {
+            "version": "bad_version",
+            "result": "blocked"
+          },
+          {
+            "version": "proposed_fix",
+            "result": "passes"
+          }
+        ],
+        "minutes_before_alert": 32,
+        "missing": [
+          "No record shows the watched place in a version that worked"
+        ],
+        "evidence_ids": [
+          "4e5bf1b1-9852-51b6-baca-81ee4d2d6ed2"
+        ]
+      }
+    }
+  ]
+}

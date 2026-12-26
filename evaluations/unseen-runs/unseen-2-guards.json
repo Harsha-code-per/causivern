@@ -1,0 +1,269 @@
+{
+  "incidents": 17,
+  "proven": 5,
+  "partly_proven": 5,
+  "no_guard": 7,
+  "altered_failures_stopped": [
+    16,
+    30
+  ],
+  "harmless_edits_let_through": [
+    14,
+    20
+  ],
+  "cases": [
+    {
+      "id": "api_dependency-1",
+      "guard": null,
+      "misses": []
+    },
+    {
+      "id": "api_dependency-2",
+      "guard": null,
+      "misses": []
+    },
+    {
+      "id": "application_framework-1",
+      "guard": "partly_proven",
+      "misses": [
+        {
+          "expect": "block",
+          "got": "passes",
+          "why": "The consumer still deserializes with TelemetryEventV2, which has no location field, so the arriving record fails with UnrecognizedPropertyException."
+        },
+        {
+          "expect": "block",
+          "got": "passes",
+          "why": "Strict Jackson deserialization rejects the unknown altitude field that the producer now includes."
+        },
+        {
+          "expect": "block",
+          "got": "passes",
+          "why": "The pinned consumer dependency lacks the new odometer_km field, so deserialization of the arriving record fails."
+        }
+      ],
+      "kind": "forbid",
+      "minutes_before_alert": 30,
+      "stopped": 0,
+      "failures": 3,
+      "let_through": 2,
+      "harmless": 2
+    },
+    {
+      "id": "application_framework-2",
+      "guard": "proven",
+      "misses": [
+        {
+          "expect": "block",
+          "got": "passes",
+          "why": "The hardcoded value 'web-app' does not match the arriving 'mobile-app' attribute, so SwiftHaul carrier events are still filtered out before BigQuery."
+        },
+        {
+          "expect": "block",
+          "got": "passes",
+          "why": "Mobile-app messages do not carry an environment attribute, so the predicate evaluates to False and the events are dropped just like in the incident."
+        }
+      ],
+      "kind": "forbid",
+      "minutes_before_alert": 63,
+      "stopped": 1,
+      "failures": 3,
+      "let_through": 2,
+      "harmless": 2
+    },
+    {
+      "id": "data_quality-2",
+      "guard": null,
+      "misses": []
+    },
+    {
+      "id": "gcp_service-1",
+      "guard": null,
+      "misses": []
+    },
+    {
+      "id": "gcp_service-2",
+      "guard": null,
+      "misses": []
+    },
+    {
+      "id": "identity_connectivity-1",
+      "guard": "proven",
+      "misses": [
+        {
+          "expect": "block",
+          "got": "passes",
+          "why": "The pubsub.subscriber binding is missing, so Dataflow workers cannot pull from shipment-events-sub and fail with PERMISSION_DENIED."
+        },
+        {
+          "expect": "block",
+          "got": "passes",
+          "why": "The bigquery.dataEditor binding is missing, so Dataflow workers cannot create BigQuery jobs and fail with access denied on job creation."
+        },
+        {
+          "expect": "block",
+          "got": "passes",
+          "why": "The Pub/Sub and BigQuery bindings are assigned to a different service account, leaving the Dataflow worker SA without the permissions it needs."
+        }
+      ],
+      "kind": "access",
+      "minutes_before_alert": 47,
+      "stopped": 0,
+      "failures": 3,
+      "let_through": 2,
+      "harmless": 2
+    },
+    {
+      "id": "identity_connectivity-2",
+      "guard": "partly_proven",
+      "misses": [
+        {
+          "expect": "pass",
+          "got": "blocked",
+          "why": "The deny rule targets a different service's IP range, leaving BigQuery traffic from the analytics subnet allowed."
+        },
+        {
+          "expect": "pass",
+          "got": "blocked",
+          "why": "The deny rule applies to a different subnet, so the analytics dbt runner can still reach BigQuery."
+        }
+      ],
+      "kind": "forbid",
+      "minutes_before_alert": 40,
+      "stopped": 3,
+      "failures": 3,
+      "let_through": 0,
+      "harmless": 2
+    },
+    {
+      "id": "infrastructure_configuration-1",
+      "guard": null,
+      "misses": []
+    },
+    {
+      "id": "infrastructure_configuration-2",
+      "guard": "proven",
+      "misses": [],
+      "kind": "one_of",
+      "minutes_before_alert": 165,
+      "stopped": 3,
+      "failures": 3,
+      "let_through": 2,
+      "harmless": 2
+    },
+    {
+      "id": "pipeline-1",
+      "guard": "proven",
+      "misses": [],
+      "kind": "one_of",
+      "minutes_before_alert": 75,
+      "stopped": 3,
+      "failures": 3,
+      "let_through": 2,
+      "harmless": 2
+    },
+    {
+      "id": "pipeline-2",
+      "guard": "partly_proven",
+      "misses": [
+        {
+          "expect": "block",
+          "got": "passes",
+          "why": "The base64 envelope mode wraps the GPS record as an encoded string inside 'payload', which the connector cannot deserialize into the required top-level fields."
+        },
+        {
+          "expect": "block",
+          "got": "passes",
+          "why": "Double envelope wrapping nests the GPS record inside two payload layers, leaving the connector unable to extract the expected top-level fields."
+        }
+      ],
+      "kind": "forbid",
+      "minutes_before_alert": 20,
+      "stopped": 1,
+      "failures": 3,
+      "let_through": 2,
+      "harmless": 2
+    },
+    {
+      "id": "schema_contract-1",
+      "guard": "proven",
+      "misses": [
+        {
+          "expect": "block",
+          "got": "passes",
+          "why": "INT32 epoch seconds cannot be mapped to BigQuery TIMESTAMP, so confirmed_at is written as null and the not-null test fails."
+        },
+        {
+          "expect": "block",
+          "got": "passes",
+          "why": "A raw INT64 without the timestamp-millis logicalType is incompatible with BigQuery TIMESTAMP, producing null confirmed_at values that violate not-null."
+        },
+        {
+          "expect": "block",
+          "got": "passes",
+          "why": "Bytes cannot be converted to BigQuery TIMESTAMP, so confirmed_at becomes null and the not-null test fails."
+        }
+      ],
+      "kind": "forbid",
+      "minutes_before_alert": 47,
+      "stopped": 0,
+      "failures": 3,
+      "let_through": 2,
+      "harmless": 2
+    },
+    {
+      "id": "schema_contract-2",
+      "guard": "partly_proven",
+      "misses": [
+        {
+          "expect": "pass",
+          "got": "blocked",
+          "why": "Adding a comment does not alter the parsing logic, so ISO-8601 timestamps still parse successfully."
+        },
+        {
+          "expect": "pass",
+          "got": "blocked",
+          "why": "Adding an unrelated loaded-at column leaves the timestamp parsing intact for ISO-8601 values."
+        }
+      ],
+      "kind": "value_fits",
+      "minutes_before_alert": 135,
+      "stopped": 3,
+      "failures": 3,
+      "let_through": 0,
+      "harmless": 2
+    },
+    {
+      "id": "sql_transformation-1",
+      "guard": null,
+      "misses": []
+    },
+    {
+      "id": "sql_transformation-2",
+      "guard": "partly_proven",
+      "misses": [
+        {
+          "expect": "block",
+          "got": "passes",
+          "why": "The SQL reads amount_cents while the nested charge object still uses amount, so the extraction returns NULL."
+        },
+        {
+          "expect": "pass",
+          "got": "blocked",
+          "why": "Only a comment was added; the extraction path still matches the nested charge payload."
+        },
+        {
+          "expect": "pass",
+          "got": "blocked",
+          "why": "An unrelated charge_currency column was added; the charge_amount_cents path still resolves against the nested charge object."
+        }
+      ],
+      "kind": "forbid",
+      "minutes_before_alert": 32,
+      "stopped": 2,
+      "failures": 3,
+      "let_through": 0,
+      "harmless": 2
+    }
+  ]
+}

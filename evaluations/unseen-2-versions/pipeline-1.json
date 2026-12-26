@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "data:\n  KAFKA_BOOTSTRAP_SERVERS: kafka-broker.prod.svc.cluster.local:9092\n  KAFKA_INPUT_TOPIC: carrier-shipment-events\n  PUBSUB_OUTPUT_TOPIC: shipment-events\n  EVENT_TIME_FIELD_TYPE: ISO8601\n  EVENT_TIME_SOURCE_FIELD: event_time\n  BATCH_SIZE: 500",
+      "value": null,
+      "why": "The bridge serializes event_time as an ISO-8601 string, which BigQuery rejects for the TIMESTAMP column."
+    },
+    {
+      "expect": "block",
+      "text": "data:\n  KAFKA_BOOTSTRAP_SERVERS: kafka-broker.prod.svc.cluster.local:9092\n  KAFKA_INPUT_TOPIC: carrier-shipment-events\n  PUBSUB_OUTPUT_TOPIC: shipment-events\n  EVENT_TIME_FIELD_TYPE: EPOCH_SECONDS\n  EVENT_TIME_SOURCE_FIELD: event_time\n  BATCH_SIZE: 500",
+      "value": null,
+      "why": "The unrecognized type falls back to string output, producing an unparseable timestamp for BigQuery."
+    },
+    {
+      "expect": "block",
+      "text": "data:\n  KAFKA_BOOTSTRAP_SERVERS: kafka-broker.prod.svc.cluster.local:9092\n  KAFKA_INPUT_TOPIC: carrier-shipment-events\n  PUBSUB_OUTPUT_TOPIC: shipment-events\n  EVENT_TIME_FIELD_TYPE: RFC3339\n  EVENT_TIME_SOURCE_FIELD: event_time\n  BATCH_SIZE: 500",
+      "value": null,
+      "why": "The config value is not understood, so the bridge emits a string timestamp that BigQuery cannot insert."
+    },
+    {
+      "expect": "pass",
+      "text": "data:\n  KAFKA_BOOTSTRAP_SERVERS: kafka-broker.prod.svc.cluster.local:9092\n  KAFKA_INPUT_TOPIC: carrier-shipment-events\n  PUBSUB_OUTPUT_TOPIC: shipment-events\n  EVENT_TIME_FIELD_TYPE: LONG\n  EVENT_TIME_SOURCE_FIELD: event_time\n  BATCH_SIZE: 1000",
+      "value": null,
+      "why": "Adjusting the unrelated batch size leaves the LONG timestamp type and data flow unchanged."
+    },
+    {
+      "expect": "pass",
+      "text": "data:\n  # Shipment event timestamp source\n  KAFKA_BOOTSTRAP_SERVERS: kafka-broker.prod.svc.cluster.local:9092\n  KAFKA_INPUT_TOPIC: carrier-shipment-events\n  PUBSUB_OUTPUT_TOPIC: shipment-events\n  EVENT_TIME_FIELD_TYPE: LONG\n  EVENT_TIME_SOURCE_FIELD: event_time\n  BATCH_SIZE: 500",
+      "value": null,
+      "why": "Adding a comment is a documentation-only change that preserves the working configuration."
+    }
+  ]
+}

@@ -419,6 +419,181 @@
       }
     ]
   },
+  "guards": {
+    "run": {
+      "cases": 19,
+      "root_correct": 17,
+      "class_correct": 10,
+      "median_seconds": 51.16
+    },
+    "incidents": 17,
+    "proven": 5,
+    "partly_proven": 5,
+    "no_guard": 7,
+    "altered_failures_stopped": [
+      16,
+      30
+    ],
+    "harmless_edits_let_through": [
+      14,
+      20
+    ],
+    "results": [
+      {
+        "id": "api_dependency-1",
+        "guard": null,
+        "kind": null,
+        "stopped": null,
+        "failures": null,
+        "let_through": null,
+        "harmless": null
+      },
+      {
+        "id": "api_dependency-2",
+        "guard": null,
+        "kind": null,
+        "stopped": null,
+        "failures": null,
+        "let_through": null,
+        "harmless": null
+      },
+      {
+        "id": "application_framework-1",
+        "guard": "partly_proven",
+        "kind": "forbid",
+        "stopped": 0,
+        "failures": 3,
+        "let_through": 2,
+        "harmless": 2
+      },
+      {
+        "id": "application_framework-2",
+        "guard": "proven",
+        "kind": "forbid",
+        "stopped": 1,
+        "failures": 3,
+        "let_through": 2,
+        "harmless": 2
+      },
+      {
+        "id": "data_quality-2",
+        "guard": null,
+        "kind": null,
+        "stopped": null,
+        "failures": null,
+        "let_through": null,
+        "harmless": null
+      },
+      {
+        "id": "gcp_service-1",
+        "guard": null,
+        "kind": null,
+        "stopped": null,
+        "failures": null,
+        "let_through": null,
+        "harmless": null
+      },
+      {
+        "id": "gcp_service-2",
+        "guard": null,
+        "kind": null,
+        "stopped": null,
+        "failures": null,
+        "let_through": null,
+        "harmless": null
+      },
+      {
+        "id": "identity_connectivity-1",
+        "guard": "proven",
+        "kind": "access",
+        "stopped": 0,
+        "failures": 3,
+        "let_through": 2,
+        "harmless": 2
+      },
+      {
+        "id": "identity_connectivity-2",
+        "guard": "partly_proven",
+        "kind": "forbid",
+        "stopped": 3,
+        "failures": 3,
+        "let_through": 0,
+        "harmless": 2
+      },
+      {
+        "id": "infrastructure_configuration-1",
+        "guard": null,
+        "kind": null,
+        "stopped": null,
+        "failures": null,
+        "let_through": null,
+        "harmless": null
+      },
+      {
+        "id": "infrastructure_configuration-2",
+        "guard": "proven",
+        "kind": "one_of",
+        "stopped": 3,
+        "failures": 3,
+        "let_through": 2,
+        "harmless": 2
+      },
+      {
+        "id": "pipeline-1",
+        "guard": "proven",
+        "kind": "one_of",
+        "stopped": 3,
+        "failures": 3,
+        "let_through": 2,
+        "harmless": 2
+      },
+      {
+        "id": "pipeline-2",
+        "guard": "partly_proven",
+        "kind": "forbid",
+        "stopped": 1,
+        "failures": 3,
+        "let_through": 2,
+        "harmless": 2
+      },
+      {
+        "id": "schema_contract-1",
+        "guard": "proven",
+        "kind": "forbid",
+        "stopped": 0,
+        "failures": 3,
+        "let_through": 2,
+        "harmless": 2
+      },
+      {
+        "id": "schema_contract-2",
+        "guard": "partly_proven",
+        "kind": "value_fits",
+        "stopped": 3,
+        "failures": 3,
+        "let_through": 0,
+        "harmless": 2
+      },
+      {
+        "id": "sql_transformation-1",
+        "guard": null,
+        "kind": null,
+        "stopped": null,
+        "failures": null,
+        "let_through": null,
+        "harmless": null
+      },
+      {
+        "id": "sql_transformation-2",
+        "guard": "partly_proven",
+        "kind": "forbid",
+        "stopped": 2,
+        "failures": 3,
+        "let_through": 0,
+        "harmless": 2
+      }
+    ]
+  },
   "results": [
     {
       "scenario": "ambiguous-two-candidates",

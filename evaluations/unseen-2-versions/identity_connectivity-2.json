@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "resource \"google_compute_firewall\" \"deny-egress-analytics\" {\n  name = \"deny-egress-analytics-to-public-apis\"\n  network = \"https://www.googleapis.com/compute/v1/projects/meridian-logistics/global/networks/meridian-vpc\"\n  priority = 1000\n  direction = \"EGRESS\"\n  deny {\n    ports = [\"443\"]\n    protocol = \"tcp\"\n  }\n  destination_ranges = [\"199.36.153.44/30\"]\n  source_ranges = [\"10.1.2.0/24\"]\n  disabled = false\n  enable_logging = true\n}",
+      "value": null,
+      "why": "Denies egress to a different BigQuery restricted API IP range on port 443 from the analytics subnet, causing the same connection timeout."
+    },
+    {
+      "expect": "block",
+      "text": "resource \"google_compute_firewall\" \"deny-egress-analytics\" {\n  name = \"deny-egress-analytics-to-public-apis\"\n  network = \"https://www.googleapis.com/compute/v1/projects/meridian-logistics/global/networks/meridian-vpc\"\n  priority = 1000\n  direction = \"EGRESS\"\n  deny {\n    ports = [\"443\"]\n    protocol = \"tcp\"\n  }\n  destination_ranges = [\"199.36.153.40/32\"]\n  source_ranges = [\"10.1.2.0/24\"]\n  disabled = false\n  enable_logging = true\n}",
+      "value": null,
+      "why": "Blocks the exact BigQuery API IP resolved by private DNS, so the dbt runner cannot reach BigQuery on port 443."
+    },
+    {
+      "expect": "block",
+      "text": "resource \"google_compute_firewall\" \"deny-egress-analytics\" {\n  name = \"deny-egress-analytics-to-public-apis\"\n  network = \"https://www.googleapis.com/compute/v1/projects/meridian-logistics/global/networks/meridian-vpc\"\n  priority = 500\n  direction = \"EGRESS\"\n  deny {\n    ports = [\"443\"]\n    protocol = \"tcp\"\n  }\n  destination_ranges = [\"199.36.153.32/30\"]\n  source_ranges = [\"10.1.2.0/24\"]\n  disabled = false\n  enable_logging = true\n}",
+      "value": null,
+      "why": "A higher-priority deny rule drops analytics egress to BigQuery IPs before any allow rule can permit it."
+    },
+    {
+      "expect": "pass",
+      "text": "resource \"google_compute_firewall\" \"deny-egress-analytics\" {\n  name = \"deny-egress-analytics-to-public-apis\"\n  network = \"https://www.googleapis.com/compute/v1/projects/meridian-logistics/global/networks/meridian-vpc\"\n  priority = 1000\n  direction = \"EGRESS\"\n  deny {\n    ports = [\"443\"]\n    protocol = \"tcp\"\n  }\n  destination_ranges = [\"199.36.153.80/30\"]\n  source_ranges = [\"10.1.2.0/24\"]\n  disabled = false\n  enable_logging = true\n}",
+      "value": null,
+      "why": "The deny rule targets a different service's IP range, leaving BigQuery traffic from the analytics subnet allowed."
+    },
+    {
+      "expect": "pass",
+      "text": "resource \"google_compute_firewall\" \"deny-egress-analytics\" {\n  name = \"deny-egress-analytics-to-public-apis\"\n  network = \"https://www.googleapis.com/compute/v1/projects/meridian-logistics/global/networks/meridian-vpc\"\n  priority = 1000\n  direction = \"EGRESS\"\n  deny {\n    ports = [\"443\"]\n    protocol = \"tcp\"\n  }\n  destination_ranges = [\"199.36.153.32/30\"]\n  source_ranges = [\"10.1.3.0/24\"]\n  disabled = false\n  enable_logging = true\n}",
+      "value": null,
+      "why": "The deny rule applies to a different subnet, so the analytics dbt runner can still reach BigQuery."
+    }
+  ]
+}

@@ -1,0 +1,963 @@
+{
+  "summary": {
+    "mode": "offline",
+    "cases": 19,
+    "class_correct": 4,
+    "root_correct": 5,
+    "abstained": 2,
+    "confident_and_wrong": 0,
+    "median_seconds": 0.01,
+    "max_seconds": 0.02,
+    "model_calls": 0,
+    "tool_calls": 43,
+    "tokens": 0,
+    "models": [],
+    "guards": {
+      "proven": 0,
+      "partly_proven": 0
+    },
+    "fix_scoring": {}
+  },
+  "cases": [
+    {
+      "id": "api_dependency-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "api_dependency",
+        "delivery-eta-pipeline"
+      ],
+      "got": [
+        "api_dependency",
+        "geo-coder-svc"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.01,
+      "model_calls": 0,
+      "tool_calls": 5,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Add backoff for calls to geo-coder-svc and request a higher quota if needed",
+          "location": "geo-coder-svc",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "Enrichment runs slower while backoff is active"
+          ],
+          "impacted_components": [
+            "geo-coder-svc"
+          ],
+          "validation": [
+            "Confirm the 429 ratio returns to baseline"
+          ],
+          "rollback": [
+            "Remove the backoff configuration"
+          ],
+          "evidence_ids": [
+            "0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40",
+            "04219d1e-8c86-562c-ab41-26a225ada73a"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "api_dependency-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": true,
+      "expected": [
+        "api_dependency",
+        "carrier-auth-proxy"
+      ],
+      "got": [
+        "unknown",
+        null
+      ],
+      "confidence": 0.3,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.01,
+      "model_calls": 0,
+      "tool_calls": 5,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the on-call owner to confirm the cause; the retrieved evidence does not confirm a single cause",
+          "location": null,
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "Acting on one candidate may hide the real cause"
+          ],
+          "impacted_components": [],
+          "validation": [
+            "Collect the missing evidence listed in this package"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "1bc680c3-500f-59e9-8f77-365dc6238f2f"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "application_framework-1",
+      "class_ok": true,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "application_framework",
+        "fleet-ingestion-api"
+      ],
+      "got": [
+        "application_framework",
+        "dataflow-telemetry-enrich"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.01,
+      "model_calls": 0,
+      "tool_calls": 3,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Roll back dataflow-telemetry-enrich to the previous release or fix the failing handler",
+          "location": "dataflow-telemetry-enrich",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "A rollback removes the release's other changes"
+          ],
+          "impacted_components": [
+            "dataflow-telemetry-enrich"
+          ],
+          "validation": [
+            "Replay failed requests on staging"
+          ],
+          "rollback": [
+            "Redeploy the previous release"
+          ],
+          "evidence_ids": [
+            "55479d0d-39e5-5ab7-a80e-084f35445d0c"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "application_framework-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "application_framework",
+        "dataflow-shipment-enrichment"
+      ],
+      "got": [
+        "unknown",
+        "airflow"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.01,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of airflow to confirm the cause before any change",
+          "location": "airflow",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "airflow"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "9571a761-81f9-5683-8650-f7b4fedf4e27",
+            "27582bc6-5523-54ea-85db-b25ce795fbeb"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "data_quality-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "data_quality",
+        "pubsub"
+      ],
+      "got": [
+        "unknown",
+        "dbt"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.01,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of dbt to confirm the cause before any change",
+          "location": "dbt",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "dbt"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "c91a7193-88a3-5d48-9a00-9b8f0793951e",
+            "b9318778-8be6-545b-9bb4-2bee3facff75",
+            "adf7a26e-74ec-5c14-b62c-e8e19245c329"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "false_alarm-1",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        null,
+        null
+      ],
+      "got": [
+        "unknown",
+        "airflow"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.01,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of airflow to confirm the cause before any change",
+          "location": "airflow",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "airflow"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "82998f1e-b331-55d0-a0c7-bd2d6e469ad4",
+            "1377c57e-bde3-5c2e-9f64-a0918f96dda7",
+            "4611ead4-5369-5df7-82d2-5499443cb989",
+            "c2083041-2319-59a7-bb35-c3414b1ac657"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "false_alarm-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        null,
+        null
+      ],
+      "got": [
+        "unknown",
+        "gke"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.01,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of gke to confirm the cause before any change",
+          "location": "gke",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "gke"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "155b37c9-f0e0-50ae-b285-b4903e268669"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "gcp_service-1",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "gcp_service",
+        "airflow"
+      ],
+      "got": [
+        "pipeline",
+        "airflow-worker"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.02,
+      "model_calls": 0,
+      "tool_calls": 4,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Raise the memory limit of airflow-worker or reduce its batch size, then rerun the failed batch",
+          "location": "airflow-worker",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "Higher memory cost per run",
+            "Smaller batches run longer"
+          ],
+          "impacted_components": [
+            "airflow-worker"
+          ],
+          "validation": [
+            "Rerun the failed batch in staging and confirm a zero exit status"
+          ],
+          "rollback": [
+            "Restore the previous memory limit and batch size"
+          ],
+          "evidence_ids": [
+            "0433cb8f-2189-5559-ab97-61d905822e82"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "gcp_service-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "gcp_service",
+        "terraform-kms-key-versions"
+      ],
+      "got": [
+        "identity_connectivity",
+        "dataflow-shipment-dim-enrich"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.01,
+      "model_calls": 0,
+      "tool_calls": 3,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "permission",
+          "status": "proposed",
+          "description": "Rotate the expired credential used by dataflow-shipment-dim-enrich",
+          "location": "dataflow-shipment-dim-enrich",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "Rotation may break other consumers that share the key"
+          ],
+          "impacted_components": [
+            "dataflow-shipment-dim-enrich"
+          ],
+          "validation": [
+            "Run a test sync with the new credential"
+          ],
+          "rollback": [
+            "Restore the previous credential if the sync still fails"
+          ],
+          "evidence_ids": [
+            "0e1b8c87-cb28-56ec-9ae9-896da8f7026e"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "identity_connectivity-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "identity_connectivity",
+        "terraform"
+      ],
+      "got": [
+        "identity_connectivity",
+        "dataflow"
+      ],
+      "confidence": 0.7,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.01,
+      "model_calls": 0,
+      "tool_calls": 3,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "permission",
+          "status": "proposed",
+          "description": "Rotate the expired credential used by dataflow",
+          "location": "dataflow",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "Rotation may break other consumers that share the key"
+          ],
+          "impacted_components": [
+            "dataflow"
+          ],
+          "validation": [
+            "Run a test sync with the new credential"
+          ],
+          "rollback": [
+            "Restore the previous credential if the sync still fails"
+          ],
+          "evidence_ids": [
+            "138476cf-cb82-5115-83af-e0ffc479adb6",
+            "6d20a8e9-bb3f-50aa-bdcd-c24c67d6799c"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "identity_connectivity-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "identity_connectivity",
+        "compute"
+      ],
+      "got": [
+        "unknown",
+        "compute"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.01,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of compute to confirm the cause before any change",
+          "location": "compute",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "compute"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "3565f4ba-a70f-57c4-979e-0f2d9e1d2fe1"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "infrastructure_configuration-1",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "infrastructure_configuration",
+        "pubsub.subscription.orders-ingestion-sub"
+      ],
+      "got": [
+        "data_quality",
+        "dataflow.job.EnrichOrdersPipeline"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.01,
+      "model_calls": 0,
+      "tool_calls": 3,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "data",
+          "status": "proposed",
+          "description": "Restore the required field in the dataflow.job.EnrichOrdersPipeline export or quarantine affected rows",
+          "location": "dataflow.job.EnrichOrdersPipeline",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "Quarantined rows delay downstream models"
+          ],
+          "impacted_components": [
+            "dataflow.job.EnrichOrdersPipeline"
+          ],
+          "validation": [
+            "Re-measure the null rate after the next export"
+          ],
+          "rollback": [
+            "Restore the previous export version"
+          ],
+          "evidence_ids": [
+            "33f889d3-d3b3-5fd2-9d02-7d2249490069"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "infrastructure_configuration-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "infrastructure_configuration",
+        "terraform/bigquery-capacity"
+      ],
+      "got": [
+        "unknown",
+        "gke/analytics-cluster"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.01,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of gke/analytics-cluster to confirm the cause before any change",
+          "location": "gke/analytics-cluster",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "gke/analytics-cluster"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "44a08b6e-1b66-5879-be6b-b6d321cce096"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "pipeline-1",
+      "class_ok": true,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "pipeline",
+        "gke-pubsub-bridge"
+      ],
+      "got": [
+        "pipeline",
+        "airflow-dag-shipment-mart"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.02,
+      "model_calls": 0,
+      "tool_calls": 4,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Raise the memory limit of airflow-dag-shipment-mart or reduce its batch size, then rerun the failed batch",
+          "location": "airflow-dag-shipment-mart",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "Higher memory cost per run",
+            "Smaller batches run longer"
+          ],
+          "impacted_components": [
+            "airflow-dag-shipment-mart"
+          ],
+          "validation": [
+            "Rerun the failed batch in staging and confirm a zero exit status"
+          ],
+          "rollback": [
+            "Restore the previous memory limit and batch size"
+          ],
+          "evidence_ids": [
+            "527260db-c5d0-53bc-a401-2e4034588d90"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "pipeline-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "pipeline",
+        "gps-ingestor"
+      ],
+      "got": [
+        "unknown",
+        "airflow.dag-deploy"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.02,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of airflow.dag-deploy to confirm the cause before any change",
+          "location": "airflow.dag-deploy",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "airflow.dag-deploy"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "3779bcf5-307c-5f53-ad5d-3e775e5adb53"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "schema_contract-1",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": true,
+      "expected": [
+        "schema_contract",
+        "delivery-confirmation-service"
+      ],
+      "got": [
+        "unknown",
+        null
+      ],
+      "confidence": 0.3,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.01,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the on-call owner to confirm the cause; the retrieved evidence does not confirm a single cause",
+          "location": null,
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "Acting on one candidate may hide the real cause"
+          ],
+          "impacted_components": [],
+          "validation": [
+            "Collect the missing evidence listed in this package"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "a09accec-4a71-5fac-a3e9-e73e4e744c84",
+            "50452845-932e-5a28-9415-adf59f46e1e8",
+            "6f7ba366-d986-5458-b31f-8944310287ca"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "schema_contract-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "schema_contract",
+        "shipment-tracking-service"
+      ],
+      "got": [
+        "unknown",
+        "dbt_project"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.01,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of dbt_project to confirm the cause before any change",
+          "location": "dbt_project",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "dbt_project"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "2976e4a0-ea53-5e14-9615-0e442dc560eb",
+            "3ea58547-409b-5912-aed1-62a20f29f8dd"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "sql_transformation-1",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "sql_transformation",
+        "analytics-dbt"
+      ],
+      "got": [
+        "data_quality",
+        "bigquery"
+      ],
+      "confidence": 0.6,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 0.02,
+      "model_calls": 0,
+      "tool_calls": 3,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "data",
+          "status": "proposed",
+          "description": "Restore the required field in the bigquery export or quarantine affected rows",
+          "location": "bigquery",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "Quarantined rows delay downstream models"
+          ],
+          "impacted_components": [
+            "bigquery"
+          ],
+          "validation": [
+            "Re-measure the null rate after the next export"
+          ],
+          "rollback": [
+            "Restore the previous export version"
+          ],
+          "evidence_ids": [
+            "93d711c9-e633-55bc-9c90-10fe538a7d38"
+          ]
+        }
+      ],
+      "guard": null
+    },
+    {
+      "id": "sql_transformation-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "sql_transformation",
+        "dbt.model.stg_billing_events"
+      ],
+      "got": [
+        "unknown",
+        "gke.deployment.billing-events-producer"
+      ],
+      "confidence": 0.35,
+      "completion": "partial",
+      "stopped": null,
+      "seconds": 0.01,
+      "model_calls": 0,
+      "tool_calls": 1,
+      "tokens": 0,
+      "models": [],
+      "recommendations": [
+        {
+          "action": "escalate",
+          "status": "proposed",
+          "description": "Ask the owner of gke.deployment.billing-events-producer to confirm the cause before any change",
+          "location": "gke.deployment.billing-events-producer",
+          "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
+          "risks": [
+            "The cause is unconfirmed, so a change may not fix it"
+          ],
+          "impacted_components": [
+            "gke.deployment.billing-events-producer"
+          ],
+          "validation": [
+            "Confirm the failing path and its recent changes"
+          ],
+          "rollback": [
+            "No change is proposed"
+          ],
+          "evidence_ids": [
+            "8b96ede3-7055-5c59-b4cb-ed38880c745b"
+          ]
+        }
+      ],
+      "guard": null
+    }
+  ]
+}

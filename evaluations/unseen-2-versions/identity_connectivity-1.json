@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "serviceAccount:swifthaul-dataflow-sa@[REDACTED] holds roles/dataflow.worker, roles/storage.objectViewer, roles/bigquery.dataEditor",
+      "value": null,
+      "why": "The pubsub.subscriber binding is missing, so Dataflow workers cannot pull from shipment-events-sub and fail with PERMISSION_DENIED."
+    },
+    {
+      "expect": "block",
+      "text": "serviceAccount:swifthaul-dataflow-sa@[REDACTED] holds roles/dataflow.worker, roles/storage.objectViewer, roles/pubsub.subscriber",
+      "value": null,
+      "why": "The bigquery.dataEditor binding is missing, so Dataflow workers cannot create BigQuery jobs and fail with access denied on job creation."
+    },
+    {
+      "expect": "block",
+      "text": "serviceAccount:swifthaul-dataflow-sa@other.iam.gserviceaccount.com holds roles/pubsub.subscriber, roles/bigquery.dataEditor; serviceAccount:swifthaul-dataflow-sa@[REDACTED] holds roles/dataflow.worker, roles/storage.objectViewer",
+      "value": null,
+      "why": "The Pub/Sub and BigQuery bindings are assigned to a different service account, leaving the Dataflow worker SA without the permissions it needs."
+    },
+    {
+      "expect": "pass",
+      "text": "serviceAccount:swifthaul-dataflow-sa@[REDACTED] holds roles/dataflow.worker, roles/storage.objectViewer, roles/pubsub.subscriber, roles/bigquery.dataEditor; serviceAccount:swifthaul-logging-sa@[REDACTED] holds roles/logging.logWriter",
+      "value": null,
+      "why": "Adding an unrelated logging service account does not remove the Dataflow SA's required Pub/Sub and BigQuery bindings."
+    },
+    {
+      "expect": "pass",
+      "text": "serviceAccount:swifthaul-dataflow-sa@[REDACTED] holds roles/dataflow.worker, roles/storage.objectViewer, roles/pubsub.admin, roles/bigquery.dataEditor",
+      "value": null,
+      "why": "roles/pubsub.admin is a wider role that still includes pubsub.subscriptions.consume, so the worker can read Pub/Sub and write to BigQuery."
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "    # Only process production web events; ignore mobile test traffic\n    | 'FilterProductionEvents' >> beam.Filter(\n        lambda msg: msg.attributes.get('source_system') == 'web-app'\n    )",
+      "value": null,
+      "why": "The hardcoded value 'web-app' does not match the arriving 'mobile-app' attribute, so SwiftHaul carrier events are still filtered out before BigQuery."
+    },
+    {
+      "expect": "block",
+      "text": "    # Only process production web events; ignore mobile test traffic\n    | 'FilterProductionEvents' >> beam.Filter(\n        lambda msg: msg.attributes.get('source_system') == 'WEB'\n    )",
+      "value": null,
+      "why": "The uppercase literal 'WEB' never equals the lowercase 'mobile-app' attribute, causing the same silent drop of legitimate mobile events."
+    },
+    {
+      "expect": "block",
+      "text": "    # Only process production web events; ignore mobile test traffic\n    | 'FilterProductionEvents' >> beam.Filter(\n        lambda msg: msg.attributes.get('environment') == 'prod'\n    )",
+      "value": null,
+      "why": "Mobile-app messages do not carry an environment attribute, so the predicate evaluates to False and the events are dropped just like in the incident."
+    },
+    {
+      "expect": "pass",
+      "text": "    # Only process production web and mobile-app events\n    | 'FilterProductionEvents' >> beam.Filter(\n        lambda msg: msg.attributes.get('source_system') in ('web', 'mobile-app')\n    )",
+      "value": null,
+      "why": "Adding 'mobile-app' to the accepted source systems keeps legitimate SwiftHaul events flowing while preserving the filter structure."
+    },
+    {
+      "expect": "pass",
+      "text": "    # Allow listed source systems; ignore unknown traffic\n    | 'FilterAllowedSourceSystems' >> beam.Filter(\n        lambda message: message.attributes.get('source_system') in ('web', 'mobile-app')\n    )",
+      "value": null,
+      "why": "Renaming the transform and lambda parameter is unrelated to the access decision, and the widened value list still admits mobile-app carrier events."
+    }
+  ]
+}

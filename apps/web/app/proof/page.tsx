@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { AppShell } from "../../components/AppShell";
-import { failureClassLabel } from "../../lib/view";
+import { failureClassLabel, GUARD_KIND } from "../../lib/view";
 import proof from "../../lib/proof.json";
 
 export const metadata: Metadata = { title: "Results | Causivern" };
@@ -10,6 +10,7 @@ const pct = (value: number) => `${Math.round(value * 100)}%`;
 
 export default function ProofPage() {
   const { offline, live, runs, fixes } = proof.unseen;
+  const guards = proof.guards;
   const outOf = (count: number) => `${count} of ${fixes.now.incidents}`;
   const fixRows = [
     { check: "Average score", values: [fixes.playbooks, fixes.before, fixes.now].map((f) => pct(f.mean_score)) },
@@ -37,8 +38,8 @@ export default function ProofPage() {
       <main id="main" className="page page-narrow" tabIndex={-1}>
         <h1 className="page-title">How Causivern is measured</h1>
         <p className="prose">
-          Two sets of synthetic incidents. The first was written by another model and is investigated live with free
-          models. The second is our own regression set, scored offline on every change.
+          All incidents are synthetic. Other models wrote two sets, which are investigated live with free models. A
+          third set is our own, scored offline on every change.
         </p>
 
         <section aria-labelledby="unseen-title" className="panel">
@@ -132,6 +133,51 @@ export default function ProofPage() {
             masked, the fix cannot name it and a person must fill it in.
             {fixes.now.rated_by_a_person === 0 && " No person has rated these fixes yet."}
           </p>
+        </section>
+
+        <section aria-labelledby="guards-title" className="panel">
+          <h2 id="guards-title" className="panel-title">The guards it left behind</h2>
+          <p className="prose">
+            A guard is a small check that stops the same failure next time. Other models wrote {guards.run.cases} new
+            incidents after we had finished the guard code. Then they wrote later versions of each place that failed:
+            some that fail again in a new form, and some harmless edits. The guard sees none of them in advance.
+          </p>
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr><th scope="col">Check</th><th scope="col">Result</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Component where the incident began, first try</td><td><strong>{guards.run.root_correct} of {guards.run.cases}</strong></td></tr>
+                <tr><td>Incidents with a guard proven on every version</td><td><strong>{guards.proven} of {guards.incidents}</strong></td></tr>
+                <tr><td>Incidents with a partly proven guard</td><td>{guards.partly_proven} of {guards.incidents}</td></tr>
+                <tr><td>Incidents with no guard</td><td>{guards.no_guard} of {guards.incidents}</td></tr>
+                <tr><td>New forms of the failure stopped</td><td><strong>{guards.altered_failures_stopped[0]} of {guards.altered_failures_stopped[1]}</strong></td></tr>
+                <tr><td>Harmless edits let through</td><td><strong>{guards.harmless_edits_let_through[0]} of {guards.harmless_edits_let_through[1]}</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <details className="cases">
+            <summary>Every guard</summary>
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Every guard">
+              <table className="data-table">
+                <thead>
+                  <tr><th scope="col">Incident</th><th scope="col">Guard</th><th scope="col">What it checks</th><th scope="col">Failures stopped</th><th scope="col">Harmless edits let through</th></tr>
+                </thead>
+                <tbody>
+                  {guards.results.map((row) => (
+                    <tr key={row.id}>
+                      <td><code>{row.id}</code></td>
+                      <td>{row.guard === "proven" ? "Proven" : row.guard ? "Partly proven" : "None"}</td>
+                      <td>{row.kind ? GUARD_KIND[row.kind as keyof typeof GUARD_KIND] : ""}</td>
+                      <td>{row.guard ? `${row.stopped} of ${row.failures}` : ""}</td>
+                      <td>{row.guard ? `${row.let_through} of ${row.harmless}` : ""}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
         </section>
 
         <h2 className="page-title">Our regression set</h2>

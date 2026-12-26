@@ -40,6 +40,38 @@ RUNS = [
 ]
 
 
+# The second set was written after the guard code was frozen (#134).
+BLIND_RUN = SAVED / "unseen-2-live.json"
+BLIND_GUARDS = SAVED / "unseen-2-guards.json"
+
+
+def guards() -> dict[str, Any]:
+    run = json.loads(BLIND_RUN.read_text())["summary"]
+    score = json.loads(BLIND_GUARDS.read_text())
+    return {
+        "run": {
+            key: run[key]
+            for key in ("cases", "root_correct", "class_correct", "median_seconds")
+        },
+        **{key: value for key, value in score.items() if key != "cases"},
+        "results": [
+            {
+                key: case.get(key)
+                for key in (
+                    "id",
+                    "guard",
+                    "kind",
+                    "stopped",
+                    "failures",
+                    "let_through",
+                    "harmless",
+                )
+            }
+            for case in score["cases"]
+        ],
+    }
+
+
 def fixes(path: Path) -> dict[str, Any]:
     scoring = json.loads(path.read_text())["summary"]["fix_scoring"]
     metrics = scoring["incident_metrics"]
@@ -142,6 +174,7 @@ def render() -> str:
             "passed": adversarial["passed"],
         },
         "unseen": asyncio.run(unseen()),
+        "guards": guards(),
         "results": [
             {
                 "scenario": name,

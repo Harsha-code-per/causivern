@@ -234,6 +234,16 @@ export const GUARD_RESULT: Record<GuardCheck["result"], { icon: string; label: s
   not_shown: { icon: "?", label: "Not shown in the records" },
 };
 
+export const GUARD_KIND: Record<GuardRule["kind"], string> = {
+  value_fits: "Arriving values can be read",
+  limit: "A setting stays in bounds",
+  one_of: "A setting has a good value",
+  not_expired: "A date has not passed",
+  keep: "Needed lines are there",
+  forbid: "Harmful lines are absent",
+  access: "An account keeps its role",
+};
+
 /** The rule in plain words. The Markdown package uses the same wording. */
 export function guardFacts(rule: GuardRule): [string, string][] {
   const list = (values: readonly string[] | undefined) => (values ?? []).join(", ");
