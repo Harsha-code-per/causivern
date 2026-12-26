@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-worker
+  namespace: orders
+  creationTimestamp: "2026-12-01T04:00:00Z"
+  labels:
+    app: orders-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orders-worker
+  template:
+    metadata:
+      labels:
+        app: orders-worker
+    spec:
+      containers:
+        - name: worker
+          image: ghcr.io/example/orders-worker:1.4.2
+          env:
+            - name: MEMORY_LIMIT_MB
+              value: "256"
+          resources:
+            limits:
+              memory: 256Mi

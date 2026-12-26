@@ -1,0 +1,22 @@
+{
+  "status": "success",
+  "data": {
+    "alerts": [
+      {
+        "labels": {
+          "alertname": "OrdersWorkerCrashLoop",
+          "service": "orders-worker",
+          "pod": "orders-worker-0",
+          "severity": "critical"
+        },
+        "annotations": {
+          "summary": "orders-worker-0 is restarting repeatedly",
+          "description": "Back-off restarting failed container"
+        },
+        "state": "firing",
+        "activeAt": "2026-12-01T06:00:02Z",
+        "value": "1e+00"
+      }
+    ]
+  }
+}

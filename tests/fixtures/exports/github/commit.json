@@ -1,0 +1,31 @@
+{
+  "sha": "9f2c1d4b7a6e5f40312233445566778899aabbcc",
+  "url": "https://api.github.com/repos/octo-org/orders/commits/9f2c1d4b7a6e5f40312233445566778899aabbcc",
+  "html_url": "https://github.com/octo-org/orders/commit/9f2c1d4b7a6e5f40312233445566778899aabbcc",
+  "commit": {
+    "author": {
+      "name": "Synthetic Developer",
+      "email": "dev@example.invalid",
+      "date": "2026-12-01T05:00:05Z"
+    },
+    "committer": {
+      "name": "Synthetic Developer",
+      "email": "dev@example.invalid",
+      "date": "2026-12-01T05:00:05Z"
+    },
+    "message": "Cap API retries to zero\n\nRaise an explicit error when quota is exhausted.",
+    "tree": {
+      "sha": "1111111111111111111111111111111111111111"
+    }
+  },
+  "files": [
+    {
+      "filename": "services/orders-api/client.py",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1,
+      "changes": 2,
+      "patch": "@@ -10,3 +10,3 @@\n MAX_RETRIES = 3\n-TIMEOUT_SECONDS = 30\n+TIMEOUT_SECONDS = 1"
+    }
+  ]
+}

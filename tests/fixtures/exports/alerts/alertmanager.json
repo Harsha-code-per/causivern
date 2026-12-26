@@ -1,0 +1,49 @@
+{
+  "receiver": "orders-oncall",
+  "status": "firing",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "OrdersDailyStale",
+        "service": "orders-daily",
+        "severity": "critical"
+      },
+      "annotations": {
+        "summary": "orders_daily is stale",
+        "description": "Last successful load was 93 minutes ago"
+      },
+      "startsAt": "2026-12-01T06:00:00Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.invalid/graph?g0.expr=orders_stale",
+      "fingerprint": "abc123def456"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "OrdersApiLatency",
+        "service": "orders-api",
+        "severity": "warning"
+      },
+      "annotations": {
+        "summary": "orders-api p99 latency is high"
+      },
+      "startsAt": "2026-12-01T06:00:01Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "fingerprint": "def456abc789"
+    }
+  ],
+  "groupLabels": {
+    "alertname": "OrdersDailyStale"
+  },
+  "commonLabels": {
+    "service": "orders-daily"
+  },
+  "commonAnnotations": {
+    "summary": "orders_daily is stale"
+  },
+  "externalURL": "http://alertmanager.example.invalid",
+  "version": "4",
+  "groupKey": "{}:{alertname=\"OrdersDailyStale\"}",
+  "truncatedAlerts": 0
+}

@@ -5,6 +5,7 @@
 *.pem
 *.key
 *.log
+!tests/fixtures/exports/**/*.log
 __pycache__/
 .pytest_cache/
 .ruff_cache/
@@ -31,3 +32,4 @@ evaluations/.dataset-previous/
 /data/*.db*
 
 /data/demo-replay/
+/data/demo-platform/

@@ -1,0 +1,16 @@
+{
+  "task_id": "extract_orders",
+  "dag_id": "orders_daily",
+  "dag_run_id": "manual__2026-12-01T05:00:00+00:00",
+  "run_id": "manual__2026-12-01T05:00:00+00:00",
+  "state": "failed",
+  "try_number": 1,
+  "start_date": "2026-12-01T05:00:00+00:00",
+  "end_date": "2026-12-01T05:00:10+00:00",
+  "duration": 10.2,
+  "hostname": "worker-1",
+  "unixname": "airflow",
+  "queue": "default",
+  "pool": "default_pool",
+  "operator": "BashOperator"
+}
