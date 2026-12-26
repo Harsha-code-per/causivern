@@ -1,7 +1,43 @@
 # Evaluation
 
-- `unseen/`: 18 incidents that another model wrote from the problem statement (`author_unseen.py`). `run_unseen.py` scores them with the playbooks only, or with free models using `--live`. Results are in `unseen-runs/` and `unseen-results-live.json`, and the [evaluation report](../docs/evaluation-report.md) explains them.
+- `unseen/`: 18 incidents that another model wrote from the problem statement (`author_unseen.py`). `run_unseen.py` scores them with the playbooks only, or with free models using `--live`. It saves each case's proposed recommendations and fix score alongside the cause metrics. Results are in `unseen-runs/` and `unseen-results-live.json`, and the [evaluation report](../docs/evaluation-report.md) explains them.
 - `dataset/`: our own 15-case regression set, described below.
+
+## Fix scoring on the unseen incidents (#118)
+
+- `unseen-expected-fixes.json`: evaluator-only expected fixes for the 18 unseen cases. Each incident lists allowed actions, accepted targets/settings and `must_change` phrase groups; false alarms require `no_patch: true` with no fix. These were written from each incident and its existing label before inspecting the run output. The original labels under `unseen/` are unchanged. Product code under `apps/` and `packages/` must never read or mention this file (tested).
+- `fix_scoring.py`: deterministic scorer. For each incident it checks the right action, right target, required change description, patch-check result, changed-line count, and presence of justification, risks, validation and rollback. False alarms are reported separately: the right answer is no proposed patch. It validates malformed expected-fix and rating files instead of scoring them.
+- `unseen-fix-ratings.json`: human rating template. A person other than the #114 author fills it after #114 merges, rating every incident fix `would fix it`, `partly` or `would not`, each with a one-line reason:
+
+```json
+{
+  "rater": "name or handle",
+  "run": "fix-live.json",
+  "ratings": {
+    "api_dependency-1": {
+      "rating": "would fix it",
+      "reason": "One-line reason."
+    }
+  }
+}
+```
+
+`run` names the results file that was rated, so an old rating never attaches to a new fix. After rating, run `uv run python evaluations/run_unseen.py --rescore evaluations/unseen-runs/FILE` to add the ratings to that file.
+
+False alarms are not human-rated as fixes; their no-patch result is scored separately. The report shows the rater, rated and unrated case IDs, counts, and one-line reasons, and keeps `pending`/`partial` status visible instead of hiding gaps.
+- `unseen-runs/fix-baseline-offline.json`: offline playbook-only baseline recorded before #114 and #115 merge. It includes each case's saved recommendations, per-case fix result, all misses, and the pending human-ratings block.
+
+Run the offline baseline (no credentials or network calls):
+
+```bash
+uv run python evaluations/run_unseen.py --out FILE
+```
+
+Live run with free models (post-#114 comparison is still pending):
+
+```bash
+CAUSIVERN_FREE_MODELS=1 uv run python evaluations/run_unseen.py --live --out FILE
+```
 
 ## Regression set (#14)
 

@@ -37,6 +37,35 @@ Reproduce it with `uv run python evaluations/run_unseen.py`, and add `--live` wi
 
 Nine complete runs, each with its approval package, Markdown report and reasoning trace, are in [docs/evidence](evidence/README.md).
 
+## Fix quality on the unseen incidents (#118)
+
+Recorded on the code **before** the fix step (#114) and the patch check (#115), so we can say what they changed. The expected fixes are in an evaluator-only file, `evaluations/unseen-expected-fixes.json`, written from each incident and its label. The original incidents and labels are unchanged. `evaluations/fix_scoring.py` does the scoring by code.
+
+Sample: **18 cases, of which 16 are incidents and 2 are false alarms**. The score of a fix is the share of eight checks it passes. False alarms are reported separately, because the right answer there is no patch.
+
+| Baseline | Playbooks only | Live, free models |
+|---|---:|---:|
+| Mean fix score | 0.48 | **0.70** |
+| Right action | 10 / 16 | 16 / 16 |
+| Right target | 3 / 16 | 13 / 16 |
+| Required change described or added | 0 / 16 | 12 / 16 |
+| Patch checked against the records | 0 / 16 | 0 / 16 |
+| Justification | 0 / 16 | 0 / 16 |
+| Risks, validation and rollback | 16 / 16 | 16 / 16 |
+| Fixes with a patch | 0 / 16 | 16 / 16 |
+| False alarms left without a patch | 2 / 2 | 1 / 2 |
+
+Results and every saved fix: [offline](../evaluations/unseen-runs/fix-baseline-offline.json), [live](../evaluations/unseen-runs/fix-baseline-live.json). The same live run named the root component correctly in 17 of 18 cases.
+
+What the live baseline got wrong:
+
+- `false_alarm-1`: planned maintenance was called an incident with confidence 0.85, and got a patch.
+- `gcp_service-1`, `gcp_service-2`, `identity_connectivity-1`: no exact target, and the account name is missing. The account is masked before a model sees it, so a person must fill it in.
+- `infrastructure_configuration-2`: right target, but the account name is masked here too.
+- `sql_transformation-1`: passes the code checks, but the patch is broken. The model saw only the first 700 characters of the file. The score cannot see this, which is why a person also rates each fix.
+
+**Ratings by a person: pending, 0 of 16.** Someone who did not write the fix step fills [unseen-fix-ratings.json](../evaluations/unseen-fix-ratings.json) for the final run.
+
 ## Offline regression set
 
 Measured on `main` (`c5591f0`) in offline mode: each case runs through `run_resumable_investigation`, the same orchestrator the API uses, with the deterministic playbook registry `playbook-v1`, fixed clock `2026-12-18T07:00:00Z` and zero external model or network calls.
