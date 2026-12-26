@@ -1145,6 +1145,12 @@ def create_scoped_app(
             raise HTTPException(404, "revision not found")
         return result
 
+    def package_for(record: RunRecord, revision: int | None) -> ApprovalPackage:
+        package = record.package_for(revision)
+        if package is None:
+            raise HTTPException(404, "revision not found")
+        return package
+
     @app.get("/runs/{run_id}/trace", response_model=RunTrace)
     def get_trace(
         run_id: UUID,
@@ -1203,7 +1209,7 @@ def create_scoped_app(
             raise HTTPException(404, "run not found")
         if found[1].state == RunState.INVESTIGATING and revision is None:
             raise HTTPException(409, "the investigation is still running")
-        return result_for(found[1], revision).package
+        return package_for(found[1], revision)
 
     class MarkdownResponse(PlainTextResponse):
         media_type = "text/markdown"
@@ -1218,7 +1224,7 @@ def create_scoped_app(
         if found is None:
             raise HTTPException(404, "run not found")
         return PlainTextResponse(
-            render_markdown(result_for(found[1], revision).package),
+            render_markdown(package_for(found[1], revision)),
             media_type="text/markdown",
             headers={"Cache-Control": "no-store"},
         )

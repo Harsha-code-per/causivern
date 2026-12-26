@@ -1,10 +1,14 @@
 # Approval package for run b72aaad2-0d7f-5d47-8ac0-db49e9f2b2f0
 
+## Decision
+
+**Pending human approval.**
+Approval records a decision. It never applies the change.
+
 ## Summary
 
 - Incident: 60fca595-2e76-50dc-bffd-afe727ad0425
 - Revision: 1
-- Run state: awaiting_review
 - Completion: complete
 - Outcome: incident
 - Failure class: application_framework
@@ -55,9 +59,21 @@
 ### code at src\/parsers\/carrier\_payloads\.py
 
 Update the carrier payload timestamp parser to support ISO 8601 strings with optional fractional seconds \(milliseconds\)\.
-Evidence: [8278840e-f62b-56e7-8f10-7f8e0391f717](#evidence-8278840e-f62b-56e7-8f10-7f8e0391f717)
-Impacted components: carrier\-ingestion\-service\, dbt
-Proposed patch: diff \-\-git a\/src\/parsers\/carrier\_payloads\.py b\/src\/parsers\/carrier\_payloads\.py index f39210c\.\.a81920b 10064 \-\-\- a\/src\/parsers\/carrier\_payloads\.py \+\+\+ b\/src\/parsers\/carrier\_payloads\.py \@\@ \-18\,7 \+18\,7 \@\@ def parse\_event\_timestamp\(ts\_str\: str\) \-\> datetime\: \- return datetime\.strptime\(ts\_str\, \"\%Y\-\%m\-\%dT\%H\:\%M\:\%S\"\) \+ return datetime\.fromisoformat\(ts\_str\.replace\(\'Z\'\, \'\+00\:00\'\)\)
+
+Proposed patch (not applied):
+
+```diff
+diff --git a/src/parsers/carrier_payloads.py b/src/parsers/carrier_payloads.py
+index f39210c..a81920b 10064
+--- a/src/parsers/carrier_payloads.py
++++ b/src/parsers/carrier_payloads.py
+@@ -18,7 +18,7 @@ def parse_event_timestamp(ts_str: str) -> datetime:
+-    return datetime.strptime(ts_str, "%Y-%m-%dT%H:%M:%S")
++    return datetime.fromisoformat(ts_str.replace('Z', '+00:00'))
+```
+
+- Evidence: [8278840e-f62b-56e7-8f10-7f8e0391f717](#evidence-8278840e-f62b-56e7-8f10-7f8e0391f717)
+- Impacted components: carrier\-ingestion\-service\, dbt
 
 Risks:
 - Ensure fromisoformat handles all expected variant timestamp strings from carriers\.

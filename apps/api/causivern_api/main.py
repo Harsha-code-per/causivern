@@ -237,6 +237,13 @@ def _revision_or_404(record: RunRecord, revision: int | None) -> InvestigationRe
     return found
 
 
+def _package_or_404(record: RunRecord, revision: int | None) -> ApprovalPackage:
+    package = record.package_for(revision)
+    if package is None:
+        raise HTTPException(404, "revision not found")
+    return package
+
+
 def _canonical_digest(body: bytes, storage: Storage) -> str:
     """Digest of the parsed bundle, so equivalent JSON (whitespace, key order) matches."""
     canonical = simplejson.dumps(
@@ -418,9 +425,10 @@ def get_run(run_id: UUID, _: Auth) -> Run:
 
 @app.get("/runs/{run_id}/package", response_model=ApprovalPackage)
 def get_package(
-    run_id: UUID, _: Auth, revision: RevisionQuery = None
+    run_id: UUID, response: Response, _: Auth, revision: RevisionQuery = None
 ) -> ApprovalPackage:
-    return _revision_or_404(_run_or_404(run_id), revision).package
+    response.headers["Cache-Control"] = "no-store"
+    return _package_or_404(_run_or_404(run_id), revision)
 
 
 class MarkdownResponse(PlainTextResponse):
@@ -431,9 +439,9 @@ class MarkdownResponse(PlainTextResponse):
 def get_package_markdown(
     run_id: UUID, _: Auth, revision: RevisionQuery = None
 ) -> PlainTextResponse:
-    result = _revision_or_404(_run_or_404(run_id), revision)
+    package = _package_or_404(_run_or_404(run_id), revision)
     return MarkdownResponse(
-        render_markdown(result.package), headers={"Cache-Control": "no-store"}
+        render_markdown(package), headers={"Cache-Control": "no-store"}
     )
 
 

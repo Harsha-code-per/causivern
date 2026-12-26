@@ -1,10 +1,14 @@
 # Approval package for run d304e03d-c4fb-59e4-9dbb-ba1a9d2221ba
 
+## Decision
+
+**Pending human approval.**
+Approval records a decision. It never applies the change.
+
 ## Summary
 
 - Incident: 5e5c8c09-09d7-52a9-8ed1-890f711241da
 - Revision: 1
-- Run state: awaiting_review
 - Completion: complete
 - Outcome: incident
 - Failure class: infrastructure_configuration
@@ -55,9 +59,22 @@
 ### configuration at ConfigMap\/carrier\-integration\-config
 
 Revert the carrier\-integration\-service configuration to restore enterprise tier settings and the higher rate limit\.
-Evidence: [40c831ee-9d9e-5c73-b933-724f4cad7b01](#evidence-40c831ee-9d9e-5c73-b933-724f4cad7b01)
-Impacted components: carrier\-integration\-service\, Airflow\:dag\_carrier\_rate\_ingest
-Proposed patch: \-\-\- ConfigMap\/carrier\-integration\-config \(active\) \+\+\+ ConfigMap\/carrier\-integration\-config \(corrected\) \@\@ \-8\,4 \+8\,4 \@\@ TARGET\_ENDPOINT\: \"https\:​\/\/api\.apex\-logistics\-partner\.net\/v2\/rates\" \- RATE\_LIMIT\_REQUESTS\_PER\_MIN\: \"60\" \+ RATE\_LIMIT\_REQUESTS\_PER\_MIN\: \"5000\" \- API\_TIER\_KEY\: \"prod\_tier\_standard\" \+ API\_TIER\_KEY\: \"prod\_tier\_enterprise\"
+
+Proposed patch (not applied):
+
+```diff
+--- ConfigMap/carrier-integration-config (active)
++++ ConfigMap/carrier-integration-config (corrected)
+@@ -8,4 +8,4 @@
+   TARGET_ENDPOINT: "https://api.apex-logistics-partner.net/v2/rates"
+- RATE_LIMIT_REQUESTS_PER_MIN: "60"
++ RATE_LIMIT_REQUESTS_PER_MIN: "5000"
+- API_TIER_KEY: "prod_tier_standard"
++ API_TIER_KEY: "prod_tier_enterprise"
+```
+
+- Evidence: [40c831ee-9d9e-5c73-b933-724f4cad7b01](#evidence-40c831ee-9d9e-5c73-b933-724f4cad7b01)
+- Impacted components: carrier\-integration\-service\, Airflow\:dag\_carrier\_rate\_ingest
 
 Risks:
 - Exceeding external API quotas if partner side limits are strict\.

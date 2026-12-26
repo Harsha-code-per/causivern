@@ -1,10 +1,14 @@
 # Approval package for run b7207f45-dbf0-5331-8534-18bb20096209
 
+## Decision
+
+**Pending human approval.**
+Approval records a decision. It never applies the change.
+
 ## Summary
 
 - Incident: 9fa82a5a-809b-5cca-b8ca-1abc6d879900
 - Revision: 1
-- Run state: awaiting_review
 - Completion: complete
 - Outcome: incident
 - Failure class: schema_contract
@@ -58,9 +62,22 @@
 ### code at models\/staging\/stg\_warehouse\_events\.sql
 
 Update the dbt staging model to correctly extract the numerical value from the new nested package\_weight dictionary structure\.
-Evidence: [32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333)
-Impacted components: warehouse\-fulfillment\-service\, airflow
-Proposed patch: \-\-\- a\/models\/staging\/stg\_warehouse\_events\.sql \+\+\+ b\/models\/staging\/stg\_warehouse\_events\.sql \@\@ \-6\,3 \+6\,3 \@\@ JSON\_VALUE\(payload\_json\, \'\$\.event\_id\'\) AS event\_id\, JSON\_VALUE\(payload\_json\, \'\$\.package\_id\'\) AS package\_id\, \- SAFE\_CAST\(JSON\_VALUE\(payload\_json\, \'\$\.package\_weight\'\) AS FLOAT64\) AS package\_weight\_kg\, \+ SAFE\_CAST\(JSON\_VALUE\(payload\_json\, \'\$\.package\_weight\.val\'\) AS FLOAT64\) AS package\_weight\_kg\, ingested\_at
+
+Proposed patch (not applied):
+
+```diff
+--- a/models/staging/stg_warehouse_events.sql
++++ b/models/staging/stg_warehouse_events.sql
+@@ -6,3 +6,3 @@
+   JSON_VALUE(payload_json, '$.event_id') AS event_id,
+   JSON_VALUE(payload_json, '$.package_id') AS package_id,
+-  SAFE_CAST(JSON_VALUE(payload_json, '$.package_weight') AS FLOAT64) AS package_weight_kg,
++  SAFE_CAST(JSON_VALUE(payload_json, '$.package_weight.val') AS FLOAT64) AS package_weight_kg,
+   ingested_at
+```
+
+- Evidence: [32ea3432-d795-5bd8-b7aa-ed96501fe333](#evidence-32ea3432-d795-5bd8-b7aa-ed96501fe333)
+- Impacted components: warehouse\-fulfillment\-service\, airflow
 
 Risks:
 - Historical data before the schema change might have float values instead of dictionaries\, requiring conditional parsing or backfilling\.
