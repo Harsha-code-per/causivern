@@ -31,6 +31,8 @@ Records with instruction-like text are never sent to the model. All text is reda
 
 `causivern_connectors.normalize.load_incident` turns a folder, a zip or any JSON export into a v1 bundle. File and field names choose the source kind. Each record keeps a locator such as `logs/loader.log#L2`. Links, hidden files and binary files are skipped, and size limits apply before reading. `python -m causivern_agent INCIDENT --out DIR` runs it end to end.
 
+Tested export shapes live in `tests/fixtures/exports`: Airflow task logs and task-instance JSON; dbt `run_results.json` and `manifest.json`; Google Cloud Logging JSON with nested `protoPayload`/`jsonPayload`; Kubernetes events and deployment YAML; `git log -p` text and GitHub commit JSON; Terraform plan output; Prometheus and Alertmanager alert JSON; and a mixed zip of them. Nested component names and timestamps (including Airflow's `[2026-12-01, 05:00:09]` and Git's `Date:` format) become record metadata. Text over `MAX_CONTENT` (3,800 characters, just under what the evidence tools show of one record) is split at line ends into ordered records rather than cut. A private key block is never split, and one very long line stays whole, so masking always sees the full secret. Input that yields no readable records raises a clear `BundleError`.
+
 ## Live progress (#85)
 
 A client that sends `Prefer: respond-async` gets `202` with the run in state `investigating`. The run continues in the background, `GET /runs/{id}/events` shows each step as it happens, and the package becomes available when the state changes. If the process stops, the next read of that run resumes it from its last checkpoint. Without the header the request still waits for the result.
@@ -54,6 +56,16 @@ A client that sends `Prefer: respond-async` gets `202` with the run in state `in
 - Negation is checked across the current clause, which is conservative: an ambiguous earlier negation leaves the contradiction unconfirmed.
 - Each search returns at most 50 records, and a class stops searching after its first confirmed refutation. Reaching the cap without a confirmed refutation marks the search incomplete.
 - Supporting signatures are still negation-blind, so a record such as "schema unchanged" can match a class as support. The refutation phrases avoid signature tokens and a record cannot both support and refute.
+
+## Patch-to-evidence check (#115)
+
+`causivern_agent.patch_check.check_patch` compares a proposed patch and target location against the retrieved `Evidence` records without calling any model. It checks normalized text (ignoring quotes, escapes and whitespace, matching `reasoner._normal`):
+
+- Removed and context lines in a unified diff must each appear in at least one retrieved record; otherwise the status is `unsupported` and the missing line is named.
+- Target location absence, new identifiers in added lines, and masked values (`[REDACTED]`) produce explicit human-review notes rather than failing automatically.
+- Non-diff snippets and empty patches return `not_checked` with the reason and any notes above.
+
+What this check **cannot** catch: it never claims a patch is correct or safe. It cannot verify runtime behavior, semantic intent, syntax validity, permissions, whether a new identifier actually exists in another unretrieved file, or whether a matched line was taken from a truncated record or duplicate location. A human reviewer must always validate the change before applying anything outside Causivern.
 
 ## Dependency radius (#44)
 

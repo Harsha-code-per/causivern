@@ -5,6 +5,7 @@
 *.pem
 *.key
 *.log
+!tests/fixtures/exports/**/*.log
 __pycache__/
 .pytest_cache/
 .ruff_cache/

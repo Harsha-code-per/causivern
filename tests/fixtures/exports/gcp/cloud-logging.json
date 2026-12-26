@@ -1,0 +1,48 @@
+[
+  {
+    "insertId": "abc123",
+    "logName": "projects/demo-project/logs/cloudaudit.googleapis.com%2Factivity",
+    "resource": {
+      "type": "cloud_run_revision",
+      "labels": {
+        "service_name": "orders-api",
+        "revision_name": "orders-api-00042",
+        "location": "us-central1"
+      }
+    },
+    "timestamp": "2026-12-01T05:00:07.123456Z",
+    "severity": "ERROR",
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "methodName": "google.cloud.run.v1.Services.ReplaceService",
+      "authenticationInfo": {
+        "principalEmail": "deploy-bot@example.invalid"
+      },
+      "status": {
+        "code": 7,
+        "message": "quota exceeded for orders-api"
+      }
+    }
+  },
+  {
+    "insertId": "def456",
+    "logName": "projects/demo-project/logs/run.googleapis.com%2Fstderr",
+    "resource": {
+      "type": "cloud_run_revision",
+      "labels": {
+        "service_name": "orders-api",
+        "revision_name": "orders-api-00042"
+      }
+    },
+    "timestamp": "2026-12-01T05:00:09.500000Z",
+    "severity": "ERROR",
+    "jsonPayload": {
+      "message": "upstream timeout after 3000 ms",
+      "service": "orders-api",
+      "nested": {
+        "retry": 0,
+        "status_code": 504
+      }
+    }
+  }
+]
