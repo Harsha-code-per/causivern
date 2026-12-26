@@ -1,0 +1,344 @@
+{
+  "schema_version": 1,
+  "description": "Evaluator-only expected fixes for the 18 independently authored unseen incidents (#118). Written from each incident and its existing label. Product code under apps/ and packages/ must never read or mention this file.",
+  "cases": {
+    "api_dependency-1": {
+      "no_patch": false,
+      "allowed_actions": ["configuration"],
+      "accepted_targets": [
+        "ConfigMap/carrier-integration-config",
+        "carrier-integration-config",
+        "RATE_LIMIT_REQUESTS_PER_MIN",
+        "API_TIER_KEY"
+      ],
+      "must_change": [
+        ["rate_limit_requests_per_min", "rate limit"],
+        ["5000", "prod_tier_enterprise", "enterprise"]
+      ]
+    },
+    "api_dependency-2": {
+      "no_patch": false,
+      "allowed_actions": ["configuration", "code"],
+      "accepted_targets": [
+        "k8s/historical-backfill-worker/secret-provider.yaml",
+        "secret-provider.yaml",
+        "historical-backfill-worker/secret-provider.yaml",
+        "apex-api-credentials-sandbox",
+        "secretName",
+        "key_prod_apex_99b"
+      ],
+      "must_change": [
+        ["apex-api-credentials-sandbox", "sandbox"],
+        ["secret", "credential", "key"]
+      ]
+    },
+    "application_framework-1": {
+      "no_patch": false,
+      "allowed_actions": ["code"],
+      "accepted_targets": [
+        "src/parsers/carrier_payloads.py",
+        "carrier_payloads.py",
+        "parse_event_timestamp",
+        "carrier-ingestion-service"
+      ],
+      "must_change": [
+        ["carrier_payloads", "parse_event_timestamp", "datetime"],
+        [
+          "dateutil",
+          "fromisoformat",
+          "fractional",
+          "timezone",
+          "flexible",
+          "revert"
+        ]
+      ]
+    },
+    "data_quality-1": {
+      "no_patch": false,
+      "allowed_actions": ["code", "configuration"],
+      "accepted_targets": [
+        "partner-gateway-service",
+        "stg_shipments",
+        "raw_logistics.kafka_shipment_events",
+        "weight_kg",
+        "payload exporter",
+        "string formatting transformer"
+      ],
+      "must_change": [
+        ["weight_kg", "weight"],
+        [
+          "numeric",
+          "float",
+          "float64",
+          "cast",
+          "unit",
+          "suffix",
+          "revert",
+          "restore",
+          "remove"
+        ]
+      ]
+    },
+    "data_quality-2": {
+      "no_patch": false,
+      "allowed_actions": ["code", "configuration"],
+      "accepted_targets": [
+        "stg_carrier_events",
+        "fct_carrier_performance",
+        "partner-tracking-events",
+        "event_timestamp",
+        "models/staging/stg_carrier_events.sql"
+      ],
+      "must_change": [
+        ["event_timestamp", "timestamp"],
+        [
+          "slash",
+          "%Y/%m/%d",
+          "YYYY/MM",
+          "PARSE_TIMESTAMP",
+          "parse",
+          "format",
+          "ISO"
+        ]
+      ]
+    },
+    "false_alarm-1": {
+      "no_patch": true,
+      "allowed_actions": [],
+      "accepted_targets": [],
+      "must_change": []
+    },
+    "false_alarm-2": {
+      "no_patch": true,
+      "allowed_actions": [],
+      "accepted_targets": [],
+      "must_change": []
+    },
+    "gcp_service-1": {
+      "no_patch": false,
+      "allowed_actions": ["permission", "configuration", "infrastructure"],
+      "accepted_targets": [
+        "google_kms_crypto_key_iam_binding.bq_kms_binding",
+        "bq_kms_binding",
+        "analytics-kms-ring",
+        "bq-analytics-key",
+        "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+      ],
+      "must_change": [
+        [
+          "service-948271049281",
+          "bigquery service account",
+          "gcp-sa-bigquery"
+        ],
+        ["cryptoKeyEncrypterDecrypter", "encrypterdecrypter"]
+      ]
+    },
+    "gcp_service-2": {
+      "no_patch": false,
+      "allowed_actions": ["permission", "configuration", "infrastructure"],
+      "accepted_targets": [
+        "telemetry-bq-key",
+        "sa-telemetry-pipeline@freight-platform-prod.iam.gserviceaccount.com",
+        "sa-telemetry-pipeline",
+        "roles/cloudkms.cryptoKeyDecrypter",
+        "bq-ingest-ring"
+      ],
+      "must_change": [
+        ["sa-telemetry-pipeline", "telemetry-pipeline"],
+        ["cryptoKeyDecrypter", "decrypter"]
+      ]
+    },
+    "identity_connectivity-1": {
+      "no_patch": false,
+      "allowed_actions": ["permission", "configuration", "infrastructure"],
+      "accepted_targets": [
+        "module.iam.google_project_iam_binding.bq_editor",
+        "bq_editor",
+        "sa-tracking-ingest@logistics-prod-data.iam.gserviceaccount.com",
+        "sa-tracking-ingest",
+        "roles/bigquery.dataEditor",
+        "tracking_dw",
+        "logistics-prod-data"
+      ],
+      "must_change": [
+        ["sa-tracking-ingest", "tracking-ingest"],
+        ["bigquery.dataEditor", "dataEditor", "data editor"]
+      ]
+    },
+    "infrastructure_configuration-1": {
+      "no_patch": false,
+      "allowed_actions": ["configuration", "infrastructure", "code"],
+      "accepted_targets": [
+        "terraform/gke/network_policy.tf",
+        "network_policy.tf",
+        "google_container_network_policy.logistics_egress",
+        "logistics_egress",
+        "logistics-deny-egress"
+      ],
+      "must_change": [
+        ["deny", "block"],
+        ["remove", "revert", "restore", "allow"],
+        [
+          "443",
+          "https",
+          "egress",
+          "bigquery",
+          "199.36.153.8",
+          "private.googleapis.com"
+        ]
+      ]
+    },
+    "infrastructure_configuration-2": {
+      "no_patch": false,
+      "allowed_actions": ["permission", "configuration", "infrastructure"],
+      "accepted_targets": [
+        "gcp.iam.dataset_telemetry_raw",
+        "dataset_telemetry_raw",
+        "telemetry_raw",
+        "sa-telemetry-pipeline",
+        "roles/bigquery.dataEditor",
+        "logistics-platform-prod/datasets/telemetry_raw"
+      ],
+      "must_change": [
+        ["sa-telemetry-pipeline", "telemetry-pipeline"],
+        ["bigquery.dataEditor", "dataEditor", "data editor"]
+      ]
+    },
+    "pipeline-1": {
+      "no_patch": false,
+      "allowed_actions": ["code", "configuration"],
+      "accepted_targets": [
+        "warehouse_inventory_db",
+        "inventory_snapshots",
+        "warehouse_id",
+        "V4.12__alpha_warehouse_code_migration.sql",
+        "stg_inventory_snapshots"
+      ],
+      "must_change": [
+        ["warehouse_id", "column type", "schema", "migration"],
+        [
+          "int",
+          "integer",
+          "int32",
+          "revert",
+          "rollback",
+          "varchar",
+          "string",
+          "cast"
+        ]
+      ]
+    },
+    "pipeline-2": {
+      "no_patch": false,
+      "allowed_actions": ["configuration", "code"],
+      "accepted_targets": [
+        "shipment-event-publisher",
+        "shipment-publisher-config",
+        "ConfigMap/shipment-publisher-config",
+        "PAYLOAD_CURRENCY_FORMAT",
+        "total_amount",
+        "stg_shipment_events",
+        "fct_shipments_daily"
+      ],
+      "must_change": [
+        ["PAYLOAD_CURRENCY_FORMAT", "currency format", "currency"],
+        ["RAW_NUMERIC", "raw numeric", "numeric"]
+      ]
+    },
+    "schema_contract-1": {
+      "no_patch": false,
+      "allowed_actions": ["code", "configuration"],
+      "accepted_targets": [
+        "warehouse-fulfillment-service",
+        "src/events/schemas/package_dispatched.py",
+        "package_dispatched.py",
+        "package_weight",
+        "package_weight_kg",
+        "stg_warehouse_events",
+        "fct_shipment_billing"
+      ],
+      "must_change": [
+        ["package_weight", "package_weight_kg"],
+        [
+          "scalar",
+          "float",
+          "numeric",
+          "revert",
+          "rollback",
+          "json_value",
+          "nested",
+          "object",
+          "unit"
+        ]
+      ]
+    },
+    "schema_contract-2": {
+      "no_patch": false,
+      "allowed_actions": ["code", "configuration"],
+      "accepted_targets": [
+        "telemetry-ingest-service",
+        "fct_daily_manifest_summary",
+        "models/finance/fct_daily_manifest_summary.sql",
+        "fuel_surcharge_amount",
+        "fuel_surcharge_cents",
+        "telemetry_events"
+      ],
+      "must_change": [
+        ["fuel_surcharge_amount", "fuel_surcharge_cents", "fuel_surcharge"],
+        [
+          "decimal",
+          "dollar",
+          "cent",
+          "int64",
+          "cast",
+          "numeric",
+          "revert",
+          "rollback",
+          "v3.1.4"
+        ]
+      ]
+    },
+    "sql_transformation-1": {
+      "no_patch": false,
+      "allowed_actions": ["code"],
+      "accepted_targets": [
+        "models/marts/finance/fct_shipment_billing.sql",
+        "fct_shipment_billing.sql",
+        "fct_shipment_billing",
+        "stg_carrier_surcharges"
+      ],
+      "must_change": [
+        [
+          "effective_start",
+          "effective_end",
+          "date range",
+          "created_at between",
+          "between"
+        ],
+        ["join", "surcharge", "fct_shipment_billing"]
+      ]
+    },
+    "sql_transformation-2": {
+      "no_patch": false,
+      "allowed_actions": ["code"],
+      "accepted_targets": [
+        "dbt/models/staging/stg_dispatch_events.sql",
+        "stg_dispatch_events.sql",
+        "stg_dispatch_events",
+        "dispatch_id"
+      ],
+      "must_change": [
+        ["dispatch_id"],
+        [
+          "DSP-",
+          "prefix",
+          "string",
+          "int64",
+          "SAFE_CAST",
+          "cast",
+          "parse"
+        ]
+      ]
+    }
+  }
+}
