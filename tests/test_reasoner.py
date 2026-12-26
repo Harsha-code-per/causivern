@@ -614,3 +614,45 @@ def test_no_fix_is_written_without_a_proven_cause(overrides: dict[str, Any]) -> 
     package, _ = _run(BUNDLE, pool)
     assert _fix_prompts(pool) == []
     assert all(rec.proposed_patch is None for rec in package.recommendations)
+
+
+def test_a_quoted_contradiction_caps_confidence_and_is_reported() -> None:
+    def answer(ref_quote: str) -> Callable[[str], dict[str, Any]]:
+        def build(prompt: str) -> dict[str, Any]:
+            items = [r for r in records(prompt) if r["source"] != "alert"]
+            cause = [r for r in items if r["component"] == "fct-orders"]
+            against = next(r for r in items if r["component"] == "billing-api")
+            cite = [{"ref": r["ref"], "quote": r["content"][:40]} for r in cause]
+            return diagnosis(
+                prompt,
+                root_cause_component="fct-orders",
+                root_cause_citations=cite,
+                contradicting_citations=[
+                    {"ref": against["ref"], "quote": ref_quote or against["content"]}
+                ],
+            )
+
+        return build
+
+    package, _ = _run(BUNDLE, ScriptedPool(answer("")))
+    assert package.diagnosis is not None and package.diagnosis.root_cause is not None
+    assert package.diagnosis.confidence == 0.65
+    assert "speaks against" in package.diagnosis.confidence_rationale
+    assert any("speaks against" in n for n in package.diagnosis.missing_evidence)
+
+    package, _ = _run(BUNDLE, ScriptedPool(answer("text that no record holds")))
+    assert package.diagnosis is not None
+    assert package.diagnosis.confidence == 0.9, "an invented objection changes nothing"
+
+
+def test_a_symptom_is_sent_back_once_and_then_never_named_as_the_cause() -> None:
+    symptom = lambda prompt: diagnosis(prompt, cause_is_only_a_symptom=True)
+    pool = ScriptedPool(symptom, symptom)
+    package, _ = _run(BUNDLE, pool)
+    assert package.diagnosis is not None and package.diagnosis.root_cause is None
+    assert package.diagnosis.confidence < 0.5
+    assert any("not what caused it" in note for note in package.missing_evidence)
+    assert _fix_prompts(pool) == []
+
+    package, _ = _run(BUNDLE, ScriptedPool(symptom, diagnosis))
+    assert package.diagnosis is not None and package.diagnosis.root_cause is not None

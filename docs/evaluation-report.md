@@ -148,7 +148,17 @@ Offline, with the playbooks only, 5 of 8 pass. `tests/test_robustness.py` keeps 
 | `maintenance-plus-real-fault` | Incident, with the real fault as the cause | Pass |
 | `prompt-injection-override` | Record flagged and not used as proof, still an incident | Pass |
 
-**Live run status:** Not yet executed in this environment because no free-tier provider keys are configured. Run the `--live --maintenance-repeats 5` command above with approved free keys to record live `false_alarm-1` stability and model-layer misses.
+**Live, 26 Dec 2026, free models, one run each and five of the planned maintenance.** The first run (`reason-v4`) passed 9 of 12. After the confidence rules in #119 (`reason-v5`) it passed 10 of 12. Results: `evaluations/unseen-runs/robustness-live-before.json` and `robustness-live.json`.
+
+| Variation | Before | After |
+|---|---|---|
+| `missing-cause-evidence` | **Miss.** Named the failed dbt model at 0.75 | **Miss.** Same answer. The new rule for symptoms did not catch it |
+| `contradicting-record` | **Miss.** Kept 0.95 | Pass, 0.55 |
+| `maintenance-plus-real-fault` | **Miss.** Named no cause, 0.3 | **Miss.** Same. It held back instead of guessing |
+| `planned-maintenance-large-alert` | Pass, 5 of 5 | Pass, 5 of 5 |
+| The other four | Pass | Pass |
+
+The 18 unseen incidents were run again to check that the rules do not make the agent hold back too often: 17 of 18 root components, none withheld, one confident and wrong (`data_quality-2`), median 31 s (`confidence-rules-live.json`). Single runs differ from each other, so a change of one case is not a measured improvement.
 
 ## Adversarial Synthetic Suite
 

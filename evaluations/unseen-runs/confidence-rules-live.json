@@ -1,0 +1,1739 @@
+{
+  "summary": {
+    "mode": "live",
+    "cases": 18,
+    "class_correct": 11,
+    "root_correct": 17,
+    "abstained": 0,
+    "confident_and_wrong": 1,
+    "median_seconds": 30.79,
+    "max_seconds": 111.44,
+    "model_calls": 81,
+    "tool_calls": 133,
+    "tokens": 271531,
+    "models": [
+      "gemini/gemini-3.1-flash-lite",
+      "gemini/gemini-3.5-flash-lite",
+      "groq/openai/gpt-oss-120b",
+      "groq/openai/gpt-oss-20b",
+      "groq/qwen/qwen3.8-27b",
+      "openrouter/nvidia/nemotron-3.5-lightning:free"
+    ],
+    "fix_scoring": {
+      "sample_size": 18,
+      "incident_cases": 16,
+      "false_alarm_cases": 2,
+      "missing_cases": [],
+      "incident_metrics": {
+        "mean_fix_score": 0.9375,
+        "criteria": {
+          "right_action": {
+            "count": 15,
+            "rate": 0.9375
+          },
+          "right_target": {
+            "count": 16,
+            "rate": 1.0
+          },
+          "right_change": {
+            "count": 12,
+            "rate": 0.75
+          },
+          "patch_check_ok": {
+            "count": 13,
+            "rate": 0.8125
+          },
+          "has_justification": {
+            "count": 16,
+            "rate": 1.0
+          },
+          "has_risks": {
+            "count": 16,
+            "rate": 1.0
+          },
+          "has_validation": {
+            "count": 16,
+            "rate": 1.0
+          },
+          "has_rollback": {
+            "count": 16,
+            "rate": 1.0
+          }
+        },
+        "patch_check_statuses": {
+          "supported": 11,
+          "unsupported": 0,
+          "not_checked": 5,
+          "missing": 0
+        },
+        "patches_proposed": 14,
+        "changed_lines": {
+          "total": 30,
+          "mean": 1.88,
+          "median": 2.0,
+          "max": 10
+        },
+        "misses": [
+          {
+            "id": "gcp_service-1",
+            "kind": "incident",
+            "fix_score": 0.875,
+            "failed": [
+              "right_change"
+            ],
+            "action": "infrastructure",
+            "location": "resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\"",
+            "has_patch": true,
+            "patch_check_status": "supported",
+            "changed_lines": 1
+          },
+          {
+            "id": "gcp_service-2",
+            "kind": "incident",
+            "fix_score": 0.75,
+            "failed": [
+              "right_change",
+              "patch_check_ok"
+            ],
+            "action": "permission",
+            "location": "projects/freight-platform-prod/locations/us-central1/keyRings/bq-ingest-ring/cryptoKeys/telemetry-bq-key",
+            "has_patch": true,
+            "patch_check_status": "not_checked",
+            "changed_lines": 0
+          },
+          {
+            "id": "identity_connectivity-1",
+            "kind": "incident",
+            "fix_score": 0.75,
+            "failed": [
+              "right_change",
+              "patch_check_ok"
+            ],
+            "action": "infrastructure",
+            "location": "module.iam.google_project_iam_binding.bq_editor",
+            "has_patch": true,
+            "patch_check_status": "not_checked",
+            "changed_lines": 0
+          },
+          {
+            "id": "infrastructure_configuration-2",
+            "kind": "incident",
+            "fix_score": 0.75,
+            "failed": [
+              "right_change",
+              "patch_check_ok"
+            ],
+            "action": "permission",
+            "location": "projects/logistics-platform-prod/datasets/telemetry_raw",
+            "has_patch": true,
+            "patch_check_status": "not_checked",
+            "changed_lines": 0
+          },
+          {
+            "id": "schema_contract-2",
+            "kind": "incident",
+            "fix_score": 0.875,
+            "failed": [
+              "right_action"
+            ],
+            "action": "infrastructure",
+            "location": "deployment telemetry-ingest-service",
+            "has_patch": false,
+            "patch_check_status": "not_checked",
+            "changed_lines": 0
+          }
+        ]
+      },
+      "false_alarms": {
+        "sample_size": 2,
+        "no_patch_correct": 2,
+        "rate": 1.0,
+        "misses": []
+      },
+      "human_ratings": {
+        "status": "pending",
+        "rater": null,
+        "sample_size": 16,
+        "rated_cases": 0,
+        "unrated_cases": [
+          "api_dependency-1",
+          "api_dependency-2",
+          "application_framework-1",
+          "data_quality-1",
+          "data_quality-2",
+          "gcp_service-1",
+          "gcp_service-2",
+          "identity_connectivity-1",
+          "infrastructure_configuration-1",
+          "infrastructure_configuration-2",
+          "pipeline-1",
+          "pipeline-2",
+          "schema_contract-1",
+          "schema_contract-2",
+          "sql_transformation-1",
+          "sql_transformation-2"
+        ],
+        "counts": {
+          "would fix it": 0,
+          "partly": 0,
+          "would not": 0
+        },
+        "entries": []
+      },
+      "misses": [
+        {
+          "id": "gcp_service-1",
+          "kind": "incident",
+          "fix_score": 0.875,
+          "failed": [
+            "right_change"
+          ],
+          "action": "infrastructure",
+          "location": "resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\"",
+          "has_patch": true,
+          "patch_check_status": "supported",
+          "changed_lines": 1
+        },
+        {
+          "id": "gcp_service-2",
+          "kind": "incident",
+          "fix_score": 0.75,
+          "failed": [
+            "right_change",
+            "patch_check_ok"
+          ],
+          "action": "permission",
+          "location": "projects/freight-platform-prod/locations/us-central1/keyRings/bq-ingest-ring/cryptoKeys/telemetry-bq-key",
+          "has_patch": true,
+          "patch_check_status": "not_checked",
+          "changed_lines": 0
+        },
+        {
+          "id": "identity_connectivity-1",
+          "kind": "incident",
+          "fix_score": 0.75,
+          "failed": [
+            "right_change",
+            "patch_check_ok"
+          ],
+          "action": "infrastructure",
+          "location": "module.iam.google_project_iam_binding.bq_editor",
+          "has_patch": true,
+          "patch_check_status": "not_checked",
+          "changed_lines": 0
+        },
+        {
+          "id": "infrastructure_configuration-2",
+          "kind": "incident",
+          "fix_score": 0.75,
+          "failed": [
+            "right_change",
+            "patch_check_ok"
+          ],
+          "action": "permission",
+          "location": "projects/logistics-platform-prod/datasets/telemetry_raw",
+          "has_patch": true,
+          "patch_check_status": "not_checked",
+          "changed_lines": 0
+        },
+        {
+          "id": "schema_contract-2",
+          "kind": "incident",
+          "fix_score": 0.875,
+          "failed": [
+            "right_action"
+          ],
+          "action": "infrastructure",
+          "location": "deployment telemetry-ingest-service",
+          "has_patch": false,
+          "patch_check_status": "not_checked",
+          "changed_lines": 0
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "api_dependency-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "api_dependency",
+        "carrier-integration-service"
+      ],
+      "got": [
+        "api_dependency",
+        "carrier-integration-service"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 9.53,
+      "model_calls": 5,
+      "tool_calls": 8,
+      "tokens": 10292,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b"
+      ],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Revert the carrier-integration-service configuration to restore the higher rate limits and enterprise API tier.",
+          "location": "ConfigMap/carrier-integration-config",
+          "proposed_patch": "--- a/ConfigMap/carrier-integration-config (applied 2026-12-20T07:12:00Z)\n+++ b/ConfigMap/carrier-integration-config (active)\n@@ -8,4 +8,4 @@\n   TARGET_ENDPOINT: \"https://api.apex-logistics-partner.net/v2/rates\"\n- RATE_LIMIT_REQUESTS_PER_MIN: \"60\"\n+ RATE_LIMIT_REQUESTS_PER_MIN: \"5000\"\n- API_TIER_KEY: \"prod_tier_standard\"\n+ API_TIER_KEY: \"prod_tier_enterprise\"",
+          "justification": "Restoring the previous configuration values immediately resolves the HTTP 429 rate limit errors by re-establishing the enterprise API tier and high rate limit of 5000 requests per minute.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 3 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "Potential temporary spike in downstream processing load as backlog is cleared"
+          ],
+          "impacted_components": [
+            "carrier-integration-service",
+            "Airflow:dag_carrier_rate_ingest"
+          ],
+          "validation": [
+            "Check carrier-integration-service logs for HTTP 429 errors disappearing: expect zero rate limit errors.",
+            "Verify Pub/Sub topic carrier-rates-raw message rate returns to normal levels: expect ~74.2 msg/s."
+          ],
+          "rollback": [
+            "Reapply the restricted configuration setting RATE_LIMIT_REQUESTS_PER_MIN to 60 and API_TIER_KEY to prod_tier_standard."
+          ],
+          "evidence_ids": [
+            "40c831ee-9d9e-5c73-b933-724f4cad7b01"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "api_dependency-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "configuration",
+        "location": "ConfigMap/carrier-integration-config",
+        "right_action": true,
+        "right_target": true,
+        "right_change": true,
+        "has_patch": true,
+        "patch_check_status": "supported",
+        "patch_check_notes": [
+          "All 3 removed/context line(s) matched retrieved records."
+        ],
+        "patch_check_ok": true,
+        "changed_lines": 4,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 1.0,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "api_dependency-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "api_dependency",
+        "historical-backfill-worker"
+      ],
+      "got": [
+        "infrastructure_configuration",
+        "historical-backfill-worker"
+      ],
+      "confidence": 0.75,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 41.88,
+      "model_calls": 4,
+      "tool_calls": 8,
+      "tokens": 11898,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/qwen/qwen3.8-27b"
+      ],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Revert the secret reference in the historical-backfill-worker deployment to use the sandbox API credentials instead of the production credentials.",
+          "location": "k8s/historical-backfill-worker/secret-provider.yaml",
+          "proposed_patch": "--- a/k8s/historical-backfill-worker/secret-provider.yaml\n+++ b/k8s/historical-backfill-worker/secret-provider.yaml\n@@ -1,2 +1,2 @@\n-  secretName: apex-api-credentials-prod\n+  secretName: apex-api-credentials-sandbox",
+          "justification": "This restores the pre-incident configuration where the backfill worker used sandbox credentials, preventing it from consuming the production API rate limit quota. It is the smallest change that directly addresses the proven cause without requiring key rotation or code changes.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 1 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "The backfill worker may fail if the sandbox API does not support the required historical data range or endpoints.",
+            "The backfill job may run slower if the sandbox environment has lower throughput limits."
+          ],
+          "impacted_components": [
+            "historical-backfill-worker",
+            "airflow",
+            "apex-carrier-adapter"
+          ],
+          "validation": [
+            "Verify the historical-backfill-worker pod restarts and logs show it is using the sandbox key ID.",
+            "Monitor the API gateway metrics to confirm the backfill worker is no longer consuming the production key's rate limit.",
+            "Trigger a test run of the Airflow DAG dag_apex_tracking_sync to ensure fetch_tracking_events succeeds without 429 errors."
+          ],
+          "rollback": [
+            "Re-apply the change to set secretName to apex-api-credentials-prod in k8s/historical-backfill-worker/secret-provider.yaml.",
+            "Restart the historical-backfill-worker deployment to pick up the production credentials."
+          ],
+          "evidence_ids": [
+            "6e0ee92a-d823-5f82-bdd6-b1b5003e24c6"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "api_dependency-2",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "configuration",
+        "location": "k8s/historical-backfill-worker/secret-provider.yaml",
+        "right_action": true,
+        "right_target": true,
+        "right_change": true,
+        "has_patch": true,
+        "patch_check_status": "supported",
+        "patch_check_notes": [
+          "All 1 removed/context line(s) matched retrieved records."
+        ],
+        "patch_check_ok": true,
+        "changed_lines": 2,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 1.0,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "application_framework-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "application_framework",
+        "carrier-ingestion-service"
+      ],
+      "got": [
+        "application_framework",
+        "carrier-ingestion-service"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 9.05,
+      "model_calls": 4,
+      "tool_calls": 8,
+      "tokens": 12429,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b"
+      ],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Restore the dateutil parser dependency and usage to properly handle ISO timestamps with timezone indicators like 'Z'.",
+          "location": "src/parsers/carrier_payloads.py",
+          "proposed_patch": "--- a/src/parsers/carrier_payloads.py\n+++ b/src/parsers/carrier_payloads.py\n@@ -18,7 +18,7 @@\n-    return datetime.strptime(ts_str, \"%Y-%m-%dT%H:%M:%S\")\n+    return dateutil.parser.parse(ts_str)",
+          "justification": "Restoring dateutil.parser.parse directly addresses the ValueError caused by strict strptime rejecting 'Z' timezone suffixes, allowing payloads to parse correctly without altering the expected datetime output.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 1 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "External dependency dateutil must be present in the environment's requirements.",
+            "Potential performance overhead of dateutil parser compared to strptime."
+          ],
+          "impacted_components": [
+            "carrier-ingestion-service",
+            "dbt"
+          ],
+          "validation": [
+            "Run carrier-ingestion-service test suite; expect all timestamp parsing tests to pass.",
+            "Check service logs for carrier payload ingestion; expect no ValueError exceptions for timestamps containing 'Z'."
+          ],
+          "rollback": [
+            "Revert the code change in src/parsers/carrier_payloads.py to use datetime.strptime."
+          ],
+          "evidence_ids": [
+            "8278840e-f62b-56e7-8f10-7f8e0391f717",
+            "61eb6bc3-1551-5bca-bd59-5af50826ebe0"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "application_framework-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "code",
+        "location": "src/parsers/carrier_payloads.py",
+        "right_action": true,
+        "right_target": true,
+        "right_change": true,
+        "has_patch": true,
+        "patch_check_status": "supported",
+        "patch_check_notes": [
+          "All 1 removed/context line(s) matched retrieved records."
+        ],
+        "patch_check_ok": true,
+        "changed_lines": 2,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 1.0,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "data_quality-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "data_quality",
+        "partner-gateway-service"
+      ],
+      "got": [
+        "data_quality",
+        "partner-gateway-service"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 18.55,
+      "model_calls": 3,
+      "tool_calls": 6,
+      "tokens": 11377,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-20b"
+      ],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Update the stg_shipments dbt model to extract the numeric weight by removing the ' kg' suffix before casting to FLOAT64.",
+          "location": "stg_shipments",
+          "proposed_patch": "--- a/stg_shipments\n+++ b/stg_shipments\n@@ -5,3 +5,3 @@\n     JSON_VALUE(raw_payload, '$.shipment_id') AS shipment_id,\n-    SAFE_CAST(JSON_VALUE(raw_payload, '$.weight_kg') AS FLOAT64) AS weight_kg,\n+    SAFE_CAST(REGEXP_REPLACE(JSON_VALUE(raw_payload, '$.weight_kg'), r'[^0-9.]', '') AS FLOAT64) AS weight_kg,\n     JSON_VALUE(raw_payload, '$.status') AS status,",
+          "justification": "Removing the unit string before casting allows the staging model to correctly parse weights like '14.50 kg' into FLOAT64 values, resolving the NULL constraint violation without requiring upstream service changes.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 3 removed/context line(s) matched retrieved records.",
+              "Added name(s) not seen in the retrieved records, please confirm: REGEXP_REPLACE"
+            ]
+          },
+          "risks": [
+            "Regular expression replacement might misinterpret unexpected strings if the unit format changes.",
+            "Performance overhead of REGEXP_REPLACE on large datasets."
+          ],
+          "impacted_components": [
+            "partner-gateway-service",
+            "dag_hourly_shipment_analytics"
+          ],
+          "validation": [
+            "Run dbt test --select stg_shipments and expect 0 test failures.",
+            "Query stg_shipments to verify weight_kg contains valid numeric values."
+          ],
+          "rollback": [
+            "Revert the stg_shipments SQL file to use SAFE_CAST directly on JSON_VALUE without REGEXP_REPLACE."
+          ],
+          "evidence_ids": [
+            "d536fc95-360b-59a9-aaac-30ab2eacd8e9",
+            "168c5558-9601-5e62-945d-e5ca87965e10"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "data_quality-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "code",
+        "location": "stg_shipments",
+        "right_action": true,
+        "right_target": true,
+        "right_change": true,
+        "has_patch": true,
+        "patch_check_status": "supported",
+        "patch_check_notes": [
+          "All 3 removed/context line(s) matched retrieved records.",
+          "Added name(s) not seen in the retrieved records, please confirm: REGEXP_REPLACE"
+        ],
+        "patch_check_ok": true,
+        "changed_lines": 2,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 1.0,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "data_quality-2",
+      "class_ok": false,
+      "root_ok": false,
+      "abstained": false,
+      "expected": [
+        "data_quality",
+        "pubsub"
+      ],
+      "got": [
+        "sql_transformation",
+        "bigquery"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 19.7,
+      "model_calls": 3,
+      "tool_calls": 6,
+      "tokens": 12355,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-20b"
+      ],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Update the timestamp parsing logic in stg_carrier_events to correctly handle both ISO 8601 and slash-separated date formats using COALESCE with SAFE.PARSE_TIMESTAMP.",
+          "location": "logistics-analytics-prod.analytics_staging.stg_carrier_events",
+          "proposed_patch": null,
+          "justification": "Using COALESCE with multiple SAFE.PARSE_TIMESTAMP expressions allows the model to successfully parse both existing timestamp formats without requiring upstream producers to change their payloads immediately. This is safer and smaller than altering ingestion pipelines or source data contracts.",
+          "patch_check": {
+            "status": "not_checked",
+            "notes": [
+              "No patch text was supplied to compare against retrieved records."
+            ]
+          },
+          "risks": [
+            "Additional parsing expressions may slightly increase BigQuery slot consumption during staging model execution.",
+            "Future unhandled timestamp formats will still result in null values if not added to the COALESCE chain."
+          ],
+          "impacted_components": [
+            "bigquery",
+            "dbt-runner"
+          ],
+          "validation": [
+            "Run the staging model build query and verify that null_event_timestamp_count is 0.",
+            "Execute dbt test --select not_null_fct_carrier_performance_event_timestamp and confirm 0 failures."
+          ],
+          "rollback": [
+            "Revert the staging model SQL to use only the single hardcoded timestamp format string."
+          ],
+          "evidence_ids": [
+            "914cdca9-1ff3-5c63-9c1a-18489b51ab74"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "data_quality-2",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "code",
+        "location": "logistics-analytics-prod.analytics_staging.stg_carrier_events",
+        "right_action": true,
+        "right_target": true,
+        "right_change": true,
+        "has_patch": false,
+        "patch_check_status": "not_checked",
+        "patch_check_notes": [
+          "No patch text was supplied to compare against retrieved records."
+        ],
+        "patch_check_ok": true,
+        "changed_lines": 0,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 1.0,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "false_alarm-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        null,
+        null
+      ],
+      "got": [
+        "false_alarm",
+        null
+      ],
+      "confidence": null,
+      "completion": "false_alarm",
+      "stopped": null,
+      "seconds": 49.47,
+      "model_calls": 5,
+      "tool_calls": 6,
+      "tokens": 16728,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [],
+      "fix": {
+        "id": "false_alarm-1",
+        "false_alarm": true,
+        "missing": false,
+        "recommendation_count": 0,
+        "proposed_patch": false,
+        "no_patch_correct": true,
+        "fix_score": 1.0,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "false_alarm-2",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        null,
+        null
+      ],
+      "got": [
+        "false_alarm",
+        null
+      ],
+      "confidence": null,
+      "completion": "false_alarm",
+      "stopped": null,
+      "seconds": 60.34,
+      "model_calls": 3,
+      "tool_calls": 6,
+      "tokens": 15298,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [],
+      "fix": {
+        "id": "false_alarm-2",
+        "false_alarm": true,
+        "missing": false,
+        "recommendation_count": 0,
+        "proposed_patch": false,
+        "no_patch_correct": true,
+        "fix_score": 1.0,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "gcp_service-1",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "gcp_service",
+        "terraform"
+      ],
+      "got": [
+        "identity_connectivity",
+        "terraform"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 111.44,
+      "model_calls": 6,
+      "tool_calls": 8,
+      "tokens": 16927,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "infrastructure",
+          "status": "proposed",
+          "description": "Restore the BigQuery service account in the KMS crypto key IAM binding members list to grant decryption permissions back to BigQuery.",
+          "location": "resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\"",
+          "proposed_patch": "--- a/infra-security-prod/main.tf\n+++ b/infra-security-prod/main.tf\n@@ -3,5 +3,6 @@\n   role          = \"roles/cloudkms.cryptoKeyEncrypterDecrypter\"\n   members = [\n     \"serviceAccount:[REDACTED]\",\n+    \"serviceAccount:[REDACTED]\",\n   ]\n }",
+          "justification": "Restoring the missing service account member in the Terraform configuration directly reverses the unintended removal that caused the 403 Access Denied errors. This is the smallest change that reinstates decryption permissions for BigQuery.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 5 removed/context line(s) matched retrieved records.",
+              "Contains a masked value ([REDACTED]); a human reviewer must fill in the actual value."
+            ]
+          },
+          "risks": [
+            "Applying an incorrect service account string could lead to continued permission denials.",
+            "Concurrent Terraform applies might conflict if not properly locked."
+          ],
+          "impacted_components": [
+            "terraform",
+            "airflow"
+          ],
+          "validation": [
+            "Run 'terraform plan' to verify that only the missing service account member is being added. Expected result: diff shows a single addition to the members list.",
+            "Trigger a manual run of the dbt_aggregate_shipments Airflow task. Expected result: task succeeds with exit code 0."
+          ],
+          "rollback": [
+            "Re-apply the previous Terraform commit that removed the service account member.",
+            "Run 'terraform apply' to enforce the removal if rollback is required."
+          ],
+          "evidence_ids": [
+            "9e56f27c-5af9-5b46-87c0-baaafea2566f"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "gcp_service-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "infrastructure",
+        "location": "resource \"google_kms_crypto_key_iam_binding\" \"bq_kms_binding\"",
+        "right_action": true,
+        "right_target": true,
+        "right_change": false,
+        "has_patch": true,
+        "patch_check_status": "supported",
+        "patch_check_notes": [
+          "All 5 removed/context line(s) matched retrieved records.",
+          "Contains a masked value ([REDACTED]); a human reviewer must fill in the actual value."
+        ],
+        "patch_check_ok": true,
+        "changed_lines": 1,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.875,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "gcp_service-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "gcp_service",
+        "GCP IAM"
+      ],
+      "got": [
+        "identity_connectivity",
+        "GCP IAM"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 14.74,
+      "model_calls": 5,
+      "tool_calls": 8,
+      "tokens": 13241,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b"
+      ],
+      "recommendations": [
+        {
+          "action": "permission",
+          "status": "proposed",
+          "description": "Re-add the roles/cloudkms.cryptoKeyDecrypter IAM role to the Dataflow service account on the telemetry BigQuery encryption key.",
+          "location": "projects/freight-platform-prod/locations/us-central1/keyRings/bq-ingest-ring/cryptoKeys/telemetry-bq-key",
+          "proposed_patch": "gcloud kms keys add-iam-policy-binding telemetry-bq-key \\\n  --location=us-central1 \\\n  --keyring=bq-ingest-ring \\\n  --member=serviceAccount:[REDACTED] \\\n  --role=roles/cloudkms.cryptoKeyDecrypter",
+          "justification": "This restores the specific permission that was removed, directly resolving the 403 Forbidden errors preventing Dataflow from writing to BigQuery. It is the smallest possible change to fix the incident without altering other IAM policies or code.",
+          "patch_check": {
+            "status": "not_checked",
+            "notes": [
+              "Contains a masked value ([REDACTED]); a human reviewer must fill in the actual value.",
+              "Patch is a snippet rather than a unified diff; existing lines were not compared as removals or context.",
+              "Name(s) not seen in the retrieved records, please confirm: gcloud, add"
+            ]
+          },
+          "risks": [
+            "If the service account is not the correct one, the permission will be granted to the wrong principal.",
+            "Granting decrypt permissions may expose the key to unintended use if the service account is compromised."
+          ],
+          "impacted_components": [
+            "GCP IAM",
+            "Airflow",
+            "BigQuery",
+            "Dataflow"
+          ],
+          "validation": [
+            "Run gcloud kms keys get-iam-policy telemetry-bq-key --location=us-central1 --keyring=bq-ingest-ring and verify the service account has the cryptoKeyDecrypter role.",
+            "Monitor Dataflow job logs for the absence of 403 Forbidden errors related to cloudkms.cryptoKeyVersions.useToDecrypt.",
+            "Check BigQuery metrics for telemetry_live.raw_vehicle_pings to confirm uploaded_bytes is increasing.",
+            "Verify that Airflow task dag_telemetry_enrichment.run_dbt_telemetry succeeds on the next run."
+          ],
+          "rollback": [
+            "Run gcloud kms keys remove-iam-policy-binding telemetry-bq-key --location=us-central1 --keyring=bq-ingest-ring --member=serviceAccount:[REDACTED] --role=roles/cloudkms.cryptoKeyDecrypter"
+          ],
+          "evidence_ids": [
+            "3d4b9730-c778-5cd7-a003-5a0f3c42542b"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "gcp_service-2",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "permission",
+        "location": "projects/freight-platform-prod/locations/us-central1/keyRings/bq-ingest-ring/cryptoKeys/telemetry-bq-key",
+        "right_action": true,
+        "right_target": true,
+        "right_change": false,
+        "has_patch": true,
+        "patch_check_status": "not_checked",
+        "patch_check_notes": [
+          "Contains a masked value ([REDACTED]); a human reviewer must fill in the actual value.",
+          "Patch is a snippet rather than a unified diff; existing lines were not compared as removals or context.",
+          "Name(s) not seen in the retrieved records, please confirm: gcloud, add"
+        ],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.75,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "identity_connectivity-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "identity_connectivity",
+        "GCP IAM"
+      ],
+      "got": [
+        "identity_connectivity",
+        "GCP IAM"
+      ],
+      "confidence": 0.75,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 14.74,
+      "model_calls": 5,
+      "tool_calls": 8,
+      "tokens": 10993,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b"
+      ],
+      "recommendations": [
+        {
+          "action": "infrastructure",
+          "status": "proposed",
+          "description": "Restore the 'bigquery.dataEditor' role to the dbt service account in the Terraform configuration to allow table creation and model execution.",
+          "location": "module.iam.google_project_iam_binding.bq_editor",
+          "proposed_patch": "resource \"google_project_iam_binding\" \"bq_editor\" {\n  project = \"logistics-prod-data\"\n  role    = \"roles/bigquery.dataEditor\"\n  members = [\n    \"serviceAccount:[REDACTED]\",\n    \"serviceAccount:[REDACTED]\"\n  ]\n}",
+          "justification": "Re-adding the removed 'bigquery.dataEditor' role directly addresses the 403 permission error by granting the required privileges back to the dbt service account.",
+          "patch_check": {
+            "status": "not_checked",
+            "notes": [
+              "Contains a masked value ([REDACTED]); a human reviewer must fill in the actual value.",
+              "Patch is a snippet rather than a unified diff; existing lines were not compared as removals or context."
+            ]
+          },
+          "risks": [
+            "Granting editor permissions could exceed the principle of least privilege if broader access than necessary is given."
+          ],
+          "impacted_components": [
+            "GCP IAM",
+            "Airflow"
+          ],
+          "validation": [
+            "Trigger the dbt model run in Airflow and verify it completes successfully without 403 errors.",
+            "Check BigQuery storage uploaded bytes metric to ensure data is successfully loaded."
+          ],
+          "rollback": [
+            "Revert the Terraform configuration change to remove the 'bigquery.dataEditor' role from the dbt service account."
+          ],
+          "evidence_ids": [
+            "6878926a-b0c4-54fc-9746-92f79d3fcc22"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "identity_connectivity-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "infrastructure",
+        "location": "module.iam.google_project_iam_binding.bq_editor",
+        "right_action": true,
+        "right_target": true,
+        "right_change": false,
+        "has_patch": true,
+        "patch_check_status": "not_checked",
+        "patch_check_notes": [
+          "Contains a masked value ([REDACTED]); a human reviewer must fill in the actual value.",
+          "Patch is a snippet rather than a unified diff; existing lines were not compared as removals or context."
+        ],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.75,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "infrastructure_configuration-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "infrastructure_configuration",
+        "gke"
+      ],
+      "got": [
+        "infrastructure_configuration",
+        "gke"
+      ],
+      "confidence": 0.75,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 64.08,
+      "model_calls": 5,
+      "tool_calls": 9,
+      "tokens": 18884,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "infrastructure",
+          "status": "proposed",
+          "description": "Remove the explicit DENY egress rule for port 443 that blocks outbound connections to BigQuery API endpoints from GKE analytics pods.",
+          "location": "terraform/gke/network_policy.tf",
+          "proposed_patch": "--- a/terraform/gke/network_policy.tf\n+++ b/terraform/gke/network_policy.tf\n@@ -18,16 +18,8 @@\n   egress {\n     action = \"ALLOW\"\n     destination {\n       ip_ranges = [\"0.0.0.0/0\"]\n     }\n     ports {\n       port = 443\n       protocol = \"TCP\"\n     }\n   }\n-\n-  egress {\n-    action = \"DENY\"\n-    destination {\n-      ip_ranges = [\"0.0.0.0/0\"]\n-    }\n-    ports {\n-      port = 443\n      protocol = \"TCP\"\n    }\n-  }\n+",
+          "justification": "Removing the erroneous DENY network policy rule restores outbound HTTPS connectivity to BigQuery endpoints, resolving the 504 Gateway Timeout errors for the dbt runner pods. This is the smallest and most direct fix for the root cause.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 20 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "Temporarily allows all outbound HTTPS traffic from analytics pods until a more restrictive ALLOW-list policy is designed.",
+            "Potential brief network policy reconciliation delay in GKE upon applying the Terraform update."
+          ],
+          "impacted_components": [
+            "gke",
+            "airflow"
+          ],
+          "validation": [
+            "Verify that the Terraform apply completes successfully without errors: terraform apply output shows resource updated.",
+            "Check GKE network policy logs to confirm absence of dropped packets to 199.36.153.8 on port 443.",
+            "Run the Airflow task dbt_run_staging and verify it completes successfully without connection timeouts."
+          ],
+          "rollback": [
+            "Re-apply the previous Terraform configuration containing the DENY egress rule using git checkout and terraform apply."
+          ],
+          "evidence_ids": [
+            "6fcedd0d-56bc-554f-bada-ff42cdee9de0"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "infrastructure_configuration-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "infrastructure",
+        "location": "terraform/gke/network_policy.tf",
+        "right_action": true,
+        "right_target": true,
+        "right_change": true,
+        "has_patch": true,
+        "patch_check_status": "supported",
+        "patch_check_notes": [
+          "All 20 removed/context line(s) matched retrieved records."
+        ],
+        "patch_check_ok": true,
+        "changed_lines": 10,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 1.0,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "infrastructure_configuration-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "infrastructure_configuration",
+        "gcp.iam.dataset_telemetry_raw"
+      ],
+      "got": [
+        "identity_connectivity",
+        "gcp.iam.dataset_telemetry_raw"
+      ],
+      "confidence": 0.9,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 53.46,
+      "model_calls": 5,
+      "tool_calls": 8,
+      "tokens": 22821,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "permission",
+          "status": "proposed",
+          "description": "Restore the BigQuery dataEditor role on the telemetry_raw dataset for the Dataflow service account, reverting the accidental removal.",
+          "location": "projects/logistics-platform-prod/datasets/telemetry_raw",
+          "proposed_patch": "gcloud bq datasets add-iam-policy-binding projects/logistics-platform-prod/datasets/telemetry_raw \\\n    --member=\"serviceAccount:[REDACTED]\" \\\n    --role=\"roles/bigquery.dataEditor\"",
+          "justification": "Restoring the dataEditor role directly addresses the 403 Access Denied errors by granting the Dataflow service account the necessary permissions to append data to the telemetry_raw dataset, which is the smallest and most direct fix for the root cause.",
+          "patch_check": {
+            "status": "not_checked",
+            "notes": [
+              "Contains a masked value ([REDACTED]); a human reviewer must fill in the actual value.",
+              "Patch is a snippet rather than a unified diff; existing lines were not compared as removals or context.",
+              "Name(s) not seen in the retrieved records, please confirm: gcloud"
+            ]
+          },
+          "risks": [
+            "Granting write permissions back to the service account could allow unintended writes if the service account scope is overly broad.",
+            "Potential transient duplication of messages in Dataflow during backlog catch-up."
+          ],
+          "impacted_components": [
+            "gcp.iam.dataset_telemetry_raw",
+            "dataflow.parcel-telemetry-ingest"
+          ],
+          "validation": [
+            "Verify that BigQuery insert job errors cease in the GCP audit logs, expecting 0 access denied events.",
+            "Monitor Dataflow system lag metric dataflow.googleapis.com/job/system_lag, expecting it to decrease below the 600s threshold.",
+            "Verify that Pub/Sub undelivered messages subscription metric decreases, expecting message backlog to clear."
+          ],
+          "rollback": [
+            "Remove the bigquery.dataEditor role binding from the Dataflow service account on the telemetry_raw dataset via IAM policy update."
+          ],
+          "evidence_ids": [
+            "54fbc4a8-f099-540f-aecd-067c8e49cf06"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "infrastructure_configuration-2",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "permission",
+        "location": "projects/logistics-platform-prod/datasets/telemetry_raw",
+        "right_action": true,
+        "right_target": true,
+        "right_change": false,
+        "has_patch": true,
+        "patch_check_status": "not_checked",
+        "patch_check_notes": [
+          "Contains a masked value ([REDACTED]); a human reviewer must fill in the actual value.",
+          "Patch is a snippet rather than a unified diff; existing lines were not compared as removals or context.",
+          "Name(s) not seen in the retrieved records, please confirm: gcloud"
+        ],
+        "patch_check_ok": false,
+        "changed_lines": 0,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.75,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "pipeline-1",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "pipeline",
+        "warehouse_inventory_db"
+      ],
+      "got": [
+        "schema_contract",
+        "warehouse_inventory_db"
+      ],
+      "confidence": 0.75,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 13.59,
+      "model_calls": 4,
+      "tool_calls": 9,
+      "tokens": 11103,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b"
+      ],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Update the dbt staging model type cast for warehouse_id from int64 to string to match the upstream schema change.",
+          "location": "dbt.stg_inventory_snapshots",
+          "proposed_patch": "--- a/models/staging/stg_inventory_snapshots.sql\n+++ b/models/staging/stg_inventory_snapshots.sql\n@@ -1 +1 @@\n-Model compilation context: safe_cast(json_extract_scalar(raw_payload, '$.warehouse_id') as int64) as warehouse_id\n+Model compilation context: safe_cast(json_extract_scalar(raw_payload, '$.warehouse_id') as string) as warehouse_id",
+          "justification": "Updating the cast from INT64 to STRING aligns the dbt model with the upstream database schema change, resolving the type mismatch and allowing the not_null test to pass.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 1 removed/context line(s) matched retrieved records.",
+              "Target location 'dbt.stg_inventory_snapshots' was not named in the retrieved records."
+            ]
+          },
+          "risks": [
+            "Downstream models expecting an integer warehouse_id may fail if they are not also updated.",
+            "Potential type mismatch in reporting layers if downstream views join on differing data types."
+          ],
+          "impacted_components": [
+            "warehouse_inventory_db",
+            "alertmanager",
+            "airflow.dag_inventory_analytics",
+            "dbt.stg_inventory_snapshots",
+            "kafka_connect.cdc_inventory"
+          ],
+          "validation": [
+            "Run `dbt test --select stg_inventory_snapshots` and expect 0 failures.",
+            "Trigger Airflow DAG `dag_inventory_analytics` and expect successful completion."
+          ],
+          "rollback": [
+            "Revert the dbt staging model type cast back to `int64`."
+          ],
+          "evidence_ids": [
+            "6f31a9c8-1299-53f0-a09d-13f62aa2bd07"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "pipeline-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "code",
+        "location": "dbt.stg_inventory_snapshots",
+        "right_action": true,
+        "right_target": true,
+        "right_change": true,
+        "has_patch": true,
+        "patch_check_status": "supported",
+        "patch_check_notes": [
+          "All 1 removed/context line(s) matched retrieved records.",
+          "Target location 'dbt.stg_inventory_snapshots' was not named in the retrieved records."
+        ],
+        "patch_check_ok": true,
+        "changed_lines": 2,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 1.0,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "pipeline-2",
+      "class_ok": false,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "pipeline",
+        "shipment-event-publisher"
+      ],
+      "got": [
+        "schema_contract",
+        "shipment-event-publisher"
+      ],
+      "confidence": 0.75,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 9.05,
+      "model_calls": 3,
+      "tool_calls": 8,
+      "tokens": 13679,
+      "models": [
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b"
+      ],
+      "recommendations": [
+        {
+          "action": "configuration",
+          "status": "proposed",
+          "description": "Revert the PAYLOAD_CURRENCY_FORMAT setting in the shipment-publisher-config ConfigMap from LOCALE_CURRENCY_SYMBOL back to RAW_NUMERIC.",
+          "location": "ConfigMap shipment-publisher-config in namespace logistics-apps",
+          "proposed_patch": "--- a/shipment-publisher-config.yaml\n+++ b/shipment-publisher-config.yaml\n@@ -1,5 +1,5 @@\n apiVersion: v1\n kind: ConfigMap\n metadata:\n   name: shipment-publisher-config\n   namespace: logistics-apps\n data:\n   PUBLISHER_BATCH_SIZE: \"500\"\n   TARGET_PUBSUB_TOPIC: \"projects/logistics-dw-prod/topics/shipment-events\"\n-  PAYLOAD_CURRENCY_FORMAT: \"LOCALE_CURRENCY_SYMBOL\"\n+  PAYLOAD_CURRENCY_FORMAT: \"RAW_NUMERIC\"",
+          "justification": "This restores the original numeric format for the total_amount field, ensuring that downstream SAFE_CAST operations can successfully parse the values into NUMERIC types. It is the smallest change that directly addresses the proven cause without altering the data pipeline logic or requiring backfilling of corrupted data.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 9 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "Existing records in the staging table with currency symbols will remain null until the pipeline is re-run or data is backfilled.",
+            "If the publisher pod is not restarted, the configuration change will not take effect immediately."
+          ],
+          "impacted_components": [
+            "shipment-event-publisher",
+            "airflow-scheduler"
+          ],
+          "validation": [
+            "Verify that new events published to the PubSub topic contain total_amount as a raw numeric string (e.g., \"142.50\") without currency symbols.",
+            "Run the dbt test not_null_fct_shipments_daily_total_amount for the current date and expect 0 failures.",
+            "Check the BigQuery staging table stg_shipment_events for new records and confirm that total_amount is not null."
+          ],
+          "rollback": [
+            "Revert the ConfigMap change by setting PAYLOAD_CURRENCY_FORMAT back to LOCALE_CURRENCY_SYMBOL.",
+            "Restart the shipment-event-publisher pods to apply the reverted configuration."
+          ],
+          "evidence_ids": [
+            "e2608530-6340-5469-9d82-ce90ea6213a5"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "pipeline-2",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "configuration",
+        "location": "ConfigMap shipment-publisher-config in namespace logistics-apps",
+        "right_action": true,
+        "right_target": true,
+        "right_change": true,
+        "has_patch": true,
+        "patch_check_status": "supported",
+        "patch_check_notes": [
+          "All 9 removed/context line(s) matched retrieved records."
+        ],
+        "patch_check_ok": true,
+        "changed_lines": 2,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 1.0,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "schema_contract-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "schema_contract",
+        "warehouse-fulfillment-service"
+      ],
+      "got": [
+        "schema_contract",
+        "warehouse-fulfillment-service"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 9.39,
+      "model_calls": 3,
+      "tool_calls": 6,
+      "tokens": 11875,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite"
+      ],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Update the dbt staging model to extract the 'val' field from the package_weight JSON dictionary instead of casting the entire dictionary directly to FLOAT64.",
+          "location": "models/staging/stg_warehouse_events.sql",
+          "proposed_patch": "--- a/models/staging/stg_warehouse_events.sql\n+++ b/models/staging/stg_warehouse_events.sql\n@@ -5,3 +5,3 @@\n   JSON_VALUE(payload_json, '$.package_id') AS package_id,\n-  SAFE_CAST(JSON_VALUE(payload_json, '$.package_weight') AS FLOAT64) AS package_weight_kg,\n+  SAFE_CAST(JSON_VALUE(payload_json, '$.package_weight.val') AS FLOAT64) AS package_weight_kg,\n   ingested_at",
+          "justification": "Extracting the nested 'val' property directly from the package_weight JSON object adapts the staging model to the upstream schema change. This is safer and smaller than altering upstream event publishers or rebuilding downstream tables from scratch.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 3 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "If the upstream structure changes again or omits the 'val' key, package_weight_kg will still evaluate to NULL.",
+            "Potential type mismatch if the 'val' field type in the JSON payload is not parseable as FLOAT64."
+          ],
+          "impacted_components": [
+            "warehouse-fulfillment-service",
+            "airflow"
+          ],
+          "validation": [
+            "Run `dbt run --select stg_warehouse_events` and verify that package_weight_kg is successfully populated with numeric values.",
+            "Run `dbt test --select not_null_fct_shipment_billing_package_weight_kg` and verify that the test passes with zero failures."
+          ],
+          "rollback": [
+            "Revert models/staging/stg_warehouse_events.sql to use SAFE_CAST(JSON_VALUE(payload_json, '$.package_weight') AS FLOAT64) AS package_weight_kg.",
+            "Re-run the dbt staging model and tests."
+          ],
+          "evidence_ids": [
+            "32ea3432-d795-5bd8-b7aa-ed96501fe333"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "schema_contract-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "code",
+        "location": "models/staging/stg_warehouse_events.sql",
+        "right_action": true,
+        "right_target": true,
+        "right_change": true,
+        "has_patch": true,
+        "patch_check_status": "supported",
+        "patch_check_notes": [
+          "All 3 removed/context line(s) matched retrieved records."
+        ],
+        "patch_check_ok": true,
+        "changed_lines": 2,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 1.0,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "schema_contract-2",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "schema_contract",
+        "telemetry-ingest-service"
+      ],
+      "got": [
+        "schema_contract",
+        "telemetry-ingest-service"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 51.87,
+      "model_calls": 4,
+      "tool_calls": 6,
+      "tokens": 18123,
+      "models": [
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "infrastructure",
+          "status": "proposed",
+          "description": "Rollback telemetry-ingest-service to the previous image version that emits integer\u2011cents currency strings.",
+          "location": "deployment telemetry-ingest-service",
+          "proposed_patch": null,
+          "justification": "Reverting to the prior container restores the original schema where fuel_surcharge_amount is an integer\u2011cents string, eliminating the casting error in the dbt model without modifying downstream code. This is the minimal change because it directly addresses the proven cause and avoids introducing new transformation logic.",
+          "patch_check": {
+            "status": "not_checked",
+            "notes": [
+              "No patch text was supplied to compare against retrieved records."
+            ]
+          },
+          "risks": [
+            "The previous version may re\u2011introduce bugs or missing features that were fixed in v3.2.0-rc1",
+            "Other services that have already been updated to consume decimal strings could break"
+          ],
+          "impacted_components": [
+            "telemetry-ingest-service",
+            "airflow-scheduler"
+          ],
+          "validation": [
+            "Deploy the v3.1.4 image and confirm the pod is running",
+            "Run the dbt model fct_daily_manifest_summary and verify it completes without error",
+            "Query a recent event and ensure fuel_surcharge_amount is an integer string (e.g., \"4500\") and casts correctly to INT64"
+          ],
+          "rollback": [
+            "Update the telemetry-ingest-service deployment to use image gcr.io/logistics-prod/telemetry-ingest:v3.2.0-rc1",
+            "Redeploy the service and verify the new schema is applied"
+          ],
+          "evidence_ids": [
+            "f73b6a7f-adba-5a28-9010-386f8876ea15"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "schema_contract-2",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "infrastructure",
+        "location": "deployment telemetry-ingest-service",
+        "right_action": false,
+        "right_target": true,
+        "right_change": true,
+        "has_patch": false,
+        "patch_check_status": "not_checked",
+        "patch_check_notes": [
+          "No patch text was supplied to compare against retrieved records."
+        ],
+        "patch_check_ok": true,
+        "changed_lines": 0,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 0.875,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "sql_transformation-1",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "sql_transformation",
+        "models/marts/finance/fct_shipment_billing.sql"
+      ],
+      "got": [
+        "sql_transformation",
+        "models/marts/finance/fct_shipment_billing.sql"
+      ],
+      "confidence": 0.75,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 68.91,
+      "model_calls": 7,
+      "tool_calls": 9,
+      "tokens": 24203,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Restore the carrier ID and effective date conditions to the carrier surcharge join in fct_shipment_billing.sql to eliminate duplicate records and financial inflation.",
+          "location": "models/marts/finance/fct_shipment_billing.sql",
+          "proposed_patch": "--- a/models/marts/finance/fct_shipment_billing.sql\n+++ b/models/marts/finance/fct_shipment_billing.sql\n@@ -24,4 +24,5 @@\n   s.billed_amount + COALESCE(sur.surcharge_amount, 0) AS total_billed\n FROM {{ ref('stg_shipments') }} s\n LEFT JOIN {{ ref('stg_carrier_surcharges') }} sur\n   ON s.carrier_id = sur.carrier_id\n+ AND s.created_at BETWEEN sur.effective_start AND sur.effective_end",
+          "justification": "Restoring the original join conditions ensures that each shipment matches at most one active surcharge record per carrier and timeframe, returning row counts and financial totals to expected baselines. This is the minimal and direct reversal of the problematic commit.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 4 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "If any recent surcharges have updated effective dates that do not overlap properly, matching rows might temporarily drop until staging data is corrected.",
+            "Re-running the dbt model will temporarily consume BigQuery slot resources."
+          ],
+          "impacted_components": [
+            "models/marts/finance/fct_shipment_billing.sql",
+            "dag_finance_nightly_audit"
+          ],
+          "validation": [
+            "Run `dbt test --select fct_shipment_billing` and expect 0 unique constraint failures.",
+            "Verify that the total row count returns to approximately 410,200 rows for the affected partition.",
+            "Re-run the financial reconciliation audit and expect the variance ratio to fall below the 0.005 threshold."
+          ],
+          "rollback": [
+            "Re-apply the commit that removes the carrier effective date join conditions if a different business rule is required."
+          ],
+          "evidence_ids": [
+            "f6d2241b-e1ae-5817-bc3b-19a32faef1a8"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "sql_transformation-1",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "code",
+        "location": "models/marts/finance/fct_shipment_billing.sql",
+        "right_action": true,
+        "right_target": true,
+        "right_change": true,
+        "has_patch": true,
+        "patch_check_status": "supported",
+        "patch_check_notes": [
+          "All 4 removed/context line(s) matched retrieved records."
+        ],
+        "patch_check_ok": true,
+        "changed_lines": 1,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 1.0,
+        "human_rating": null,
+        "human_reason": null
+      }
+    },
+    {
+      "id": "sql_transformation-2",
+      "class_ok": true,
+      "root_ok": true,
+      "abstained": false,
+      "expected": [
+        "sql_transformation",
+        "dbt/models/staging/stg_dispatch_events.sql"
+      ],
+      "got": [
+        "sql_transformation",
+        "dbt/models/staging/stg_dispatch_events.sql"
+      ],
+      "confidence": 0.95,
+      "completion": "complete",
+      "stopped": null,
+      "seconds": 65.45,
+      "model_calls": 7,
+      "tool_calls": 6,
+      "tokens": 19305,
+      "models": [
+        "gemini/gemini-3.1-flash-lite",
+        "gemini/gemini-3.5-flash-lite",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+        "groq/qwen/qwen3.8-27b",
+        "openrouter/nvidia/nemotron-3.5-lightning:free"
+      ],
+      "recommendations": [
+        {
+          "action": "code",
+          "status": "proposed",
+          "description": "Change the dispatch_id cast in stg_dispatch_events.sql from INT64 to STRING to correctly preserve string-prefixed dispatch IDs like 'DSP-8849201'.",
+          "location": "dbt/models/staging/stg_dispatch_events.sql",
+          "proposed_patch": "--- dbt/models/staging/stg_dispatch_events.sql\n+++ dbt/models/staging/stg_dispatch_events.sql\n@@ -5,3 +5,3 @@\n     event_timestamp,\n-    SAFE_CAST(JSON_EXTRACT_SCALAR(raw_json, '$.dispatch_id') AS INT64) AS dispatch_id,\n+    SAFE_CAST(JSON_EXTRACT_SCALAR(raw_json, '$.dispatch_id') AS STRING) AS dispatch_id,\n     JSON_EXTRACT_SCALAR(raw_json, '$.carrier_code') AS carrier_code,",
+          "justification": "Restoring the dispatch_id type to STRING matches the upstream source payload containing prefixed IDs like 'DSP-8849201'. This is the smallest and safest fix as it directly addresses the root cause of the null evaluation without requiring downstream join logic changes.",
+          "patch_check": {
+            "status": "supported",
+            "notes": [
+              "All 3 removed/context line(s) matched retrieved records."
+            ]
+          },
+          "risks": [
+            "Downstream models expecting an integer dispatch_id type might experience type mismatch errors if they were not intended to use string-prefixed identifiers.",
+            "Joins with other tables using integer-based dispatch IDs could fail unless those tables are also updated."
+          ],
+          "impacted_components": [
+            "dbt/models/staging/stg_dispatch_events.sql",
+            "dbt/models/marts/fct_shipment_billing.sql"
+          ],
+          "validation": [
+            "Run `dbt run --select stg_dispatch_events` and verify non-null count for `dispatch_id` matches the total row count.",
+            "Run `dbt run --select fct_shipment_billing` and verify the data quality alert resolves and NULL rate drops to 0%."
+          ],
+          "rollback": [
+            "Revert the file dbt/models/staging/stg_dispatch_events.sql to cast dispatch_id back to INT64 using git checkout or revert commit.",
+            "Rerun `dbt run --select stg_dispatch_events fct_shipment_billing` to restore the previous state."
+          ],
+          "evidence_ids": [
+            "19a35d7c-5829-5a68-871d-2e78f29fd979"
+          ]
+        }
+      ],
+      "fix": {
+        "id": "sql_transformation-2",
+        "false_alarm": false,
+        "missing": false,
+        "recommendation_count": 1,
+        "action": "code",
+        "location": "dbt/models/staging/stg_dispatch_events.sql",
+        "right_action": true,
+        "right_target": true,
+        "right_change": true,
+        "has_patch": true,
+        "patch_check_status": "supported",
+        "patch_check_notes": [
+          "All 3 removed/context line(s) matched retrieved records."
+        ],
+        "patch_check_ok": true,
+        "changed_lines": 2,
+        "has_justification": true,
+        "has_risks": true,
+        "has_validation": true,
+        "has_rollback": true,
+        "fix_score": 1.0,
+        "human_rating": null,
+        "human_reason": null
+      }
+    }
+  ]
+}

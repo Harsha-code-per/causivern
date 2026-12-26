@@ -63,7 +63,7 @@ from .model_pool import ModelPool, TaskTier
 from .playbooks import PLAYBOOKS
 from .timeline import build_blast_radius, build_dependencies
 
-PROMPT_VERSION = "reason-v4"
+PROMPT_VERSION = "reason-v5"
 SEED = 7
 MAX_ROUNDS = 2
 MAX_PROMPT_CHARS = 26_000
@@ -128,6 +128,8 @@ class ModelDiagnosis(_Model):
     root_cause_component: Short | None = None
     root_cause_citations: list[Citation] = []
     cause_is_planned: bool = False
+    cause_is_only_a_symptom: bool = False
+    contradicting_citations: list[Citation] = []
     causal_steps: list[CausalStep] = []
     hypotheses: list[HypothesisVerdict] = []
     confidence: Annotated[float, Field(ge=0, le=1)]
@@ -319,6 +321,10 @@ Decide what the records prove.
   went wrong, the outcome is false_alarm, however large the alert looks.
 - Planned work that is still inside its window has not failed. A later step of it that has not run yet, such as a
   resume, is not a fault, and neither is a backlog or an empty table that the window explains.
+- cause_is_only_a_symptom is true when all you can name is where the problem was noticed, such as a failed test, a
+  failed task, or late, missing or bad data, and no record shows what made it so. Then the cause is not proven.
+- contradicting_citations quote every record that speaks against the cause you name, such as a healthy reading of the
+  same component at the same time. Use [] when there is none.
 - severity comes from business impact, SLA breach and downstream spread in the records. Use unknown if nothing shows it.
 - impact is one plain sentence on what is late, wrong or unavailable because of this, and who relies on it if a record
   says so. Quote the record that shows the effect in impact_citations; the alert's own record is allowed here.
@@ -694,6 +700,27 @@ def _verify(
     ):
         return None, "root_cause_citations do not involve root_cause_component"
 
+    if model.cause_is_only_a_symptom:
+        return _uncertain(
+            base,
+            board,
+            verdicts,
+            f"The records show the failure in {location}, but not what caused it",
+            run_id,
+        ), (
+            "you named where the failure was noticed, not what caused it. Name the cause if a "
+            "record shows it. Otherwise set root_cause to null and list what is missing"
+        )
+
+    dropped = board.dropped
+    against = tuple(
+        item
+        for item in board.verify(model.contradicting_citations)
+        if item.source != SourceKind.ALERT and item not in root_items
+    )
+    # A misquoted objection is ignored. It says nothing about the proof of the cause.
+    board.dropped = dropped
+
     root = Claim(
         id=_id(run_id, "model:root"),
         statement=model.root_cause,
@@ -739,8 +766,12 @@ def _verify(
         package.classification,
         package.completion,
         model.failure_class,
+        contradicted=bool(against),
     )
-    missing = tuple(note for note in model.missing_evidence[:6] if note.strip())
+    missing = (
+        *(f"Record {i.id} speaks against this cause" for i in against[:3]),
+        *(note for note in model.missing_evidence[:6] if note.strip()),
+    )
     diagnosis = Diagnosis(
         symptom=symptom,
         root_cause=root,
@@ -780,6 +811,8 @@ def _calibrate(
     playbook: Classification | None,
     completion: str,
     failure_class: FailureClass,
+    *,
+    contradicted: bool = False,
 ) -> tuple[float, str]:
     """Cap the model's own confidence by what was actually verified."""
     cap = MAX_CONFIDENCE
@@ -793,6 +826,9 @@ def _calibrate(
     if not complete_read:
         cap = min(cap, 0.6)
         reasons.append("not every record was read")
+    if contradicted:
+        cap = min(cap, 0.65)
+        reasons.append("a record speaks against the cause")
     if (
         playbook
         and completion == "complete"
