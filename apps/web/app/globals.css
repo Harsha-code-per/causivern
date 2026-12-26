@@ -695,6 +695,66 @@ a.tag:focus-visible .tag-peek {
   font-weight: 600;
 }
 
+.change-why {
+  margin-top: 1.25rem;
+  font-size: 0.9375rem;
+}
+
+.copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.patch-check {
+  margin-top: 1rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.patch-check ul {
+  margin-top: 0.4rem;
+  padding-left: 1.1rem;
+  color: var(--ink);
+}
+
+.patch-check-supported {
+  color: var(--supported);
+}
+
+.patch-check-unsupported {
+  color: var(--fault);
+}
+
+.decisions {
+  margin-top: 1rem;
+}
+
+.decisions ol {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.decisions .note {
+  margin-top: 0.2rem;
+}
+
+.decision-note {
+  margin-top: 0.4rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--rule);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .checklists {
   display: grid;
   gap: 1rem;

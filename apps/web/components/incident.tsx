@@ -2,6 +2,7 @@
 import type {
   ApprovalPackage,
   Evidence,
+  PatchCheck,
   Run,
 } from "../lib/contracts.generated";
 import type { CSSProperties } from "react";
@@ -12,10 +13,15 @@ import {
   citationCounts,
   confidenceBand,
   evidenceCoverage,
+  decisionRecord,
   failureClassLabel,
+  noChangeReason,
+  PATCH_CHECK_COPY,
+  utcTime,
 } from "../lib/view";
 import type { WorkspaceMode } from "../lib/workspace";
 import { InteractiveCausalGraph } from "./CausalGraph";
+import { CopyPatch } from "./CopyPatch";
 import { Dot, SeverityGlyph, StateDot } from "./glyphs";
 import { TelemetryLane } from "./TelemetryLane";
 import { ReviewPanel } from "./ReviewPanel";
@@ -307,7 +313,7 @@ function InvestigationTab({ ctx }: { ctx: Ctx }) {
                 key={event.id}
                 className={event.component === pkg.classification?.first_affected_component ? "timeline-first" : undefined}
               >
-                <time dateTime={event.occurred_at}>{event.occurred_at.replace("T", " ").replace(/:\d\d(\.\d+)?Z$/, " UTC")}</time>
+                <time dateTime={event.occurred_at}>{utcTime(event.occurred_at)}</time>
                 <p>
                   <code>{event.component}</code> {event.description} <Tags ids={event.evidence_ids} ctx={ctx} />
                 </p>
@@ -388,13 +394,25 @@ function EvidenceTab({ ctx }: { ctx: Ctx }) {
   );
 }
 
+function PatchCheckNote({ check }: { check: PatchCheck }) {
+  const { icon, label } = PATCH_CHECK_COPY[check.status];
+  return (
+    <div className={`patch-check patch-check-${check.status}`}>
+      <p>
+        <span aria-hidden="true">{icon}</span> Patch check: <strong>{label}</strong>
+      </p>
+      {(check.notes ?? []).length > 0 && <ul>{check.notes?.map((note) => <li key={note}>{note}</li>)}</ul>}
+    </div>
+  );
+}
+
 function ChangeTab({ ctx }: { ctx: Ctx }) {
   const recs = ctx.pkg.recommendations ?? [];
   if (recs.length === 0) {
     return (
       <section aria-labelledby="change-title" className="panel glass">
         <h2 id="change-title" className="panel-title">Proposed change</h2>
-        <p className="prose">No change is proposed. Without a confirmed root cause, Causivern does not suggest one.</p>
+        <p className="prose">{noChangeReason(ctx.pkg)}</p>
       </section>
     );
   }
@@ -414,16 +432,28 @@ function ChangeTab({ ctx }: { ctx: Ctx }) {
               Where: <code>{rec.location}</code>
             </p>
           )}
-          {rec.proposed_patch && (
-            <pre className="patch" aria-label="Proposed patch, read-only preview">
-              {rec.proposed_patch.split("\n").map((line, i) => (
-                <span key={i} className={line.startsWith("+") ? "patch-add" : line.startsWith("-") ? "patch-del" : undefined}>
-                  {line}
-                  {"\n"}
-                </span>
-              ))}
-            </pre>
+          {rec.justification && (
+            <>
+              <h3 className="change-why">Why this fix</h3>
+              <p className="prose">{rec.justification}</p>
+            </>
           )}
+          {rec.proposed_patch ? (
+            <>
+              <pre className="patch" tabIndex={0} role="region" aria-label="Proposed patch, read-only preview">
+                {rec.proposed_patch.split("\n").map((line, i) => (
+                  <span key={i} className={line.startsWith("+") ? "patch-add" : line.startsWith("-") ? "patch-del" : undefined}>
+                    {line}
+                    {"\n"}
+                  </span>
+                ))}
+              </pre>
+              <CopyPatch patch={rec.proposed_patch} />
+            </>
+          ) : (
+            <p className="note">No patch is proposed.</p>
+          )}
+          {rec.patch_check && <PatchCheckNote check={rec.patch_check} />}
           <div className="checklists">
             <div>
               <h3>Risks</h3>
@@ -437,13 +467,40 @@ function ChangeTab({ ctx }: { ctx: Ctx }) {
               <h3>Roll back with</h3>
               <ul>{rec.rollback.map((r) => <li key={r}>{r}</li>)}</ul>
             </div>
+            {rec.impacted_components.length > 0 && (
+              <div>
+                <h3>Affected systems</h3>
+                <ul>{rec.impacted_components.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
+              </div>
+            )}
           </div>
-          {rec.impacted_components.length > 0 && (
-            <p className="note">Impacted: {rec.impacted_components.join(", ")}</p>
-          )}
         </section>
       ))}
     </>
+  );
+}
+
+function DecisionRecord({ pkg }: { pkg: ApprovalPackage }) {
+  const entries = decisionRecord(pkg);
+  return (
+    <section aria-labelledby="decisions-title" className="review-panel decisions">
+      <h2 id="decisions-title" className="section-title">Decision record</h2>
+      {entries.length === 0 ? (
+        <p className="note">No decision is recorded in this package.</p>
+      ) : (
+        <ol>
+          {entries.map((entry) => (
+            <li key={`${entry.at}-${entry.revision}`}>
+              <strong>{entry.what}</strong>, revision {entry.revision}
+              <p className="note">
+                <time dateTime={entry.at}>{entry.when}</time> by <code>{entry.who}</code>
+              </p>
+              {entry.note && <p className="decision-note">{entry.note}</p>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }
 
@@ -566,6 +623,7 @@ export function IncidentDetail({
             state={run.state}
             completion={pkg.completion}
           />
+          <DecisionRecord pkg={pkg} />
         </aside>
       </div>
     </>

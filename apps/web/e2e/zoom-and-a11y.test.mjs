@@ -32,7 +32,7 @@ test("reviewer and settings pages pass 200% zoom reflow and baseline a11y checks
     });
     const page = await context.newPage();
 
-    for (const route of ["/", "/demo", `/demo?incident=${SAMPLE}&tab=evidence`, "/proof", "/signup", "/signin?error=wrong", "/workspace", "/settings"]) {
+    for (const route of ["/", "/demo", `/demo?incident=${SAMPLE}&tab=evidence`, `/demo?incident=${WITH_PATCH}&tab=change`, "/proof", "/signup", "/signin?error=wrong", "/workspace", "/settings"]) {
       for (const vp of VIEWPORTS) {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         const response = await page.goto(new URL(route, url).href, {
