@@ -172,3 +172,14 @@ def test_authored_build_directory_is_scanned(tmp_path):
     path.mkdir(parents=True)
     (path / "authored.py").write_text("held_out.json")
     assert len(verify_submission._check_no_label_reads(tmp_path)) == 1
+
+
+def test_label_isolation_check_catches_expected_fix_label_reads(tmp_path: Path) -> None:
+    pkg = tmp_path / "packages" / "agent"
+    pkg.mkdir(parents=True)
+    (pkg / "fix.py").write_text(
+        'PATH = "evaluations/unseen-expected-fixes.json"\n', encoding="utf-8"
+    )
+    issues = verify_submission._check_no_label_reads(tmp_path)
+    assert len(issues) == 1
+    assert "unseen-expected-fixes" in issues[0]
