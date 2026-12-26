@@ -9,6 +9,7 @@ operator but never written to the export.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -17,10 +18,12 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from difflib import unified_diff
 from pathlib import Path
 from typing import Any
 
 DEFAULT_ROOT = Path("data/demo-platform")
+_GUARDS = "guards"
 FAULTS = (
     "renamed-field",
     "wrong-join",
@@ -142,6 +145,7 @@ class PipelineRun:
     alert_written: bool
     failed_stage: str | None
     metrics: dict[str, Any]
+    blocked_by: tuple[str, ...] = ()
 
 
 def _utc_now() -> datetime:
@@ -195,7 +199,7 @@ def _remove(path: Path) -> None:
         shutil.rmtree(path)
 
 
-def _clear_runtime(root: Path) -> None:
+def _clear_runtime(root: Path, *, keep_guards: bool = False) -> None:
     if root.is_symlink() or (root.exists() and not root.is_dir()):
         raise PlatformError(f"runtime path is not a directory: {root}")
     root.mkdir(parents=True, exist_ok=True)
@@ -203,6 +207,9 @@ def _clear_runtime(root: Path) -> None:
         entry = root / name
         if entry.is_symlink() or entry.exists():
             _remove(entry)
+    guards = root / _GUARDS
+    if guards.is_dir() and not keep_guards:
+        _remove(guards)
 
 
 def _seed_events(now: datetime) -> str:
@@ -258,7 +265,24 @@ def _read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _append_change(path: Path, now: datetime, component: str, summary: str) -> None:
+def _diff(before: str, after: str, name: str) -> str:
+    return "\n".join(
+        unified_diff(
+            before.splitlines(),
+            after.splitlines(),
+            f"a/{name}",
+            f"b/{name}",
+            "",
+            "",
+            3,
+            "",
+        )
+    )
+
+
+def _append_change(
+    path: Path, now: datetime, component: str, summary: str, diff: str | None = None
+) -> None:
     document = _read_json(path)
     changes = document["changes"]
     changes.append(
@@ -268,14 +292,60 @@ def _append_change(path: Path, now: datetime, component: str, summary: str) -> N
             "component": component,
             "summary": summary,
         }
+        | ({"diff": diff} if diff else {})
     )
     _write_json(path, document)
 
 
-def reset(root: Path = DEFAULT_ROOT, *, clock: Clock = _utc_now) -> Path:
+def install_guard(package: Path, root: Path = DEFAULT_ROOT) -> str:
+    """A person installs the guard from an approval package. Returns its title."""
+    # Imported lazily: the platform itself runs without the agent.
+    from causivern_contracts.models import ApprovalPackage
+
+    try:
+        guard = ApprovalPackage.model_validate_json(package.read_bytes()).guard
+    except ValueError:
+        raise PlatformError(f"{package} is not an approval package") from None
+    if guard is None:
+        raise PlatformError("this approval package has no guard to install")
+    text = guard.model_dump_json(indent=2) + "\n"
+    name = hashlib.sha256(text.encode()).hexdigest()[:12]
+    (Path(root) / _GUARDS).mkdir(parents=True, exist_ok=True)
+    _write_text(Path(root) / _GUARDS / f"{name}.json", text)
+    return guard.title
+
+
+def _blocked_by(root: Path, export: Path, now: datetime) -> list[str]:
+    """Check the code and settings against every installed guard, without any model."""
+    saved = sorted((root / _GUARDS).glob("*.json"))
+    if not saved:
+        return []
+    from causivern_agent.guard import run_rule, watches
+    from causivern_contracts.models import Guard
+
+    files = [
+        *sorted((export / "code").iterdir()),
+        *sorted((export / "config").iterdir()),
+    ]
+    blocked = []
+    for path in saved:
+        guard = Guard.model_validate_json(path.read_bytes())
+        for file in files:
+            text = file.read_text(encoding="utf-8")
+            name = file.relative_to(export).as_posix()
+            if watches(guard.rule, name, text) and (
+                run_rule(guard.rule, text, today=now.date()) == "blocked"
+            ):
+                blocked.append(f"{name}: {guard.title}")
+    return blocked
+
+
+def reset(
+    root: Path = DEFAULT_ROOT, *, clock: Clock = _utc_now, keep_guards: bool = False
+) -> Path:
     """Create a clean synthetic platform and its initial exportable settings."""
     root = Path(root)
-    _clear_runtime(root)
+    _clear_runtime(root, keep_guards=keep_guards)
     now = _utc(clock())
     export = _export_dir(root)
     for relative in (
@@ -315,10 +385,10 @@ def break_platform(
     *,
     clock: Clock = _utc_now,
 ) -> Path:
-    """Reset and apply one of the five documented choices."""
+    """Reset and apply one of the five documented choices. Installed guards stay."""
     if choice not in FAULTS:
         raise PlatformError(f"unknown change choice: {choice}")
-    reset(root, clock=clock)
+    reset(root, clock=clock, keep_guards=True)
     root = Path(root)
     now = _utc(clock())
     export = _export_dir(root)
@@ -347,6 +417,7 @@ def break_platform(
             now,
             "parcel-daily",
             "changed the first_seen JOIN in parcel-daily.sql from shipment_id and event_time to shipment_id",
+            _diff(HEALTHY_SQL, WRONG_JOIN_SQL, "code/parcel-daily.sql"),
         )
     elif choice == "expired-credential":
         config = _read_json(config_path)
@@ -363,6 +434,7 @@ def break_platform(
         )
     elif choice == "memory-limit":
         config = _read_json(config_path)
+        healthy = config_path.read_text(encoding="utf-8")
         config["resources"]["memory_limit_mb"] = 0.1
         config["deployed_at"] = _iso(now)
         _write_json(config_path, config)
@@ -371,6 +443,9 @@ def break_platform(
             now,
             "shipments-loader",
             "lowered task memory ceiling for shipments-loader to 0.1 MB",
+            _diff(
+                healthy, config_path.read_text(encoding="utf-8"), "config/config.json"
+            ),
         )
     elif choice == "planned-maintenance":
         _write_text(inbox, "")
@@ -507,6 +582,18 @@ def run_pipeline(root: Path = DEFAULT_ROOT, *, clock: Clock = _utc_now) -> Pipel
     if not config_path.is_file():
         raise PlatformError("platform is not initialized; run reset first")
     now = _utc(clock())
+    # Before anything is loaded or cleared, so the last published table stays as it was.
+    if blocked := _blocked_by(root, export, now):
+        for reason in blocked:
+            _log(export, "guards", now, f"run stopped by a guard, {reason}")
+        return PipelineRun(
+            status="BLOCKED",
+            check_passed=False,
+            alert_written=False,
+            failed_stage=None,
+            metrics={},
+            blocked_by=tuple(blocked),
+        )
     config = _read_json(config_path)
     alerts_dir = export / "alerts"
     if alerts_dir.exists():

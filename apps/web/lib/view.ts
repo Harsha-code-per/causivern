@@ -5,6 +5,8 @@ import type {
   Completion,
   Decision,
   Evidence,
+  GuardCheck,
+  GuardRule,
   PatchCheck,
   RunState,
 } from "./contracts.generated";
@@ -197,6 +199,7 @@ export type DecisionEntry = {
   at: string;
   revision: number;
   note: string | null;
+  guard: string | null;
 };
 
 /** Every human decision in the package, newest first. Older recordings have none. */
@@ -210,7 +213,52 @@ export function decisionRecord(pkg: ApprovalPackage): DecisionEntry[] {
       at: review.decided_at,
       revision: review.request.revision,
       note: review.request.feedback ?? null,
+      guard:
+        typeof review.request.guard_accepted === "boolean"
+          ? review.request.guard_accepted
+            ? "Guard accepted"
+            : "Guard not accepted"
+          : null,
     }));
+}
+
+export const GUARD_VERSION: Record<GuardCheck["version"], string> = {
+  before_change: "Version before the change",
+  bad_version: "Version that failed",
+  proposed_fix: "Proposed fix",
+};
+
+export const GUARD_RESULT: Record<GuardCheck["result"], { icon: string; label: string }> = {
+  passes: { icon: "✓", label: "Lets it through" },
+  blocked: { icon: "■", label: "Stops it" },
+  not_shown: { icon: "?", label: "Not shown in the records" },
+};
+
+/** The rule in plain words. The Markdown package uses the same wording. */
+export function guardFacts(rule: GuardRule): [string, string][] {
+  const list = (values: readonly string[] | undefined) => (values ?? []).join(", ");
+  const facts: [string, string | null | undefined][] = [
+    ["Watches", rule.place],
+    ["Setting or field", rule.field],
+    ["Must be at least", rule.minimum],
+    ["Must be at most", rule.maximum],
+    ["Must be one of", list(rule.allowed)],
+    ["Must keep", list(rule.kind === "keep" ? rule.fragments : [])],
+    ["Must not contain", list(rule.kind === "forbid" ? rule.fragments : [])],
+    ["Must read values like", list([...(rule.good_values ?? []), ...(rule.bad_values ?? [])])],
+    ["Must keep access for", list(rule.accounts)],
+    ["With any of these roles", list(rule.roles)],
+    ["Expiry date", rule.kind === "not_expired" ? "Must not have passed" : null],
+  ];
+  return facts.filter((fact): fact is [string, string] => Boolean(fact[1]));
+}
+
+/** Why there is no guard. Packages recorded before guards existed have none either. */
+export function noGuardReason(pkg: ApprovalPackage): string {
+  if (pkg.completion === "false_alarm") return "A false alarm needs no guard.";
+  return pkg.diagnosis?.root_cause
+    ? "No guard is proposed. Causivern only shows one that its own code could prove on these records."
+    : "No guard is proposed. It needs a confirmed root cause first.";
 }
 
 /** Why the change tab is empty. */

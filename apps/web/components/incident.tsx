@@ -15,7 +15,11 @@ import {
   evidenceCoverage,
   decisionRecord,
   failureClassLabel,
+  GUARD_RESULT,
+  GUARD_VERSION,
+  guardFacts,
   noChangeReason,
+  noGuardReason,
   PATCH_CHECK_COPY,
   utcTime,
 } from "../lib/view";
@@ -31,6 +35,7 @@ export const TABS = [
   { id: "investigation", label: "Investigation" },
   { id: "evidence", label: "Evidence" },
   { id: "change", label: "Proposed change" },
+  { id: "guard", label: "Guard" },
   { id: "audit", label: "Audit" },
 ] as const;
 export type TabId = (typeof TABS)[number]["id"];
@@ -480,6 +485,56 @@ function ChangeTab({ ctx }: { ctx: Ctx }) {
   );
 }
 
+function GuardTab({ ctx }: { ctx: Ctx }) {
+  const guard = ctx.pkg.guard;
+  if (!guard) {
+    return (
+      <section aria-labelledby="guard-title" className="panel glass">
+        <h2 id="guard-title" className="panel-title">Guard against a repeat</h2>
+        <p className="prose">{noGuardReason(ctx.pkg)}</p>
+      </section>
+    );
+  }
+  const minutes = guard.minutes_before_alert;
+  return (
+    <section aria-labelledby="guard-title" className="panel glass">
+      <p className="not-applied">Proposed only. Nothing has been installed in your systems.</p>
+      <h2 id="guard-title" className="panel-title">{guard.title}</h2>
+      <p className="prose">
+        A small check that runs before each new version goes live. It is plain code and never asks a model.{" "}
+        <Tags ids={guard.evidence_ids} ctx={ctx} />
+      </p>
+      {minutes ? (
+        <p className="guard-lead">
+          It would have stopped this incident <strong>{minutes} minute{minutes === 1 ? "" : "s"} before the first alert</strong>.
+        </p>
+      ) : null}
+      <h3 className="change-why">
+        {guard.status === "proven" ? "Proven on this incident\u2019s own records" : "Partly proven on this incident\u2019s own records"}
+      </h3>
+      <ul className="guard-checks">
+        {guard.checks.map((check) => (
+          <li key={check.version} className={`guard-${check.result}`}>
+            <span>{GUARD_VERSION[check.version]}</span>
+            <strong><span aria-hidden="true">{GUARD_RESULT[check.result].icon}</span> {GUARD_RESULT[check.result].label}</strong>
+          </li>
+        ))}
+      </ul>
+      {(guard.missing ?? []).map((note) => <p key={note} className="note">{note}.</p>)}
+      <h3 className="change-why">The rule</h3>
+      <dl className="ledger">
+        {guardFacts(guard.rule).map(([name, value]) => (
+          <div key={name}><dt>{name}</dt><dd><code>{value}</code></dd></div>
+        ))}
+      </dl>
+      <p className="note">
+        To use it, download the JSON package and run this on a new version of the file before it goes live. It exits with an error when the guard stops it.
+      </p>
+      <pre className="patch" tabIndex={0} role="region" aria-label="Command that runs the guard">python -m causivern_agent.guard package.json PATH_TO_FILE</pre>
+    </section>
+  );
+}
+
 function DecisionRecord({ pkg }: { pkg: ApprovalPackage }) {
   const entries = decisionRecord(pkg);
   return (
@@ -495,6 +550,7 @@ function DecisionRecord({ pkg }: { pkg: ApprovalPackage }) {
               <p className="note">
                 <time dateTime={entry.at}>{entry.when}</time> by <code>{entry.who}</code>
               </p>
+              {entry.guard && <p className="note">{entry.guard}</p>}
               {entry.note && <p className="decision-note">{entry.note}</p>}
             </li>
           ))}
@@ -613,6 +669,7 @@ export function IncidentDetail({
           {tab === "investigation" && <InvestigationTab ctx={ctx} />}
           {tab === "evidence" && <EvidenceTab ctx={ctx} />}
           {tab === "change" && <ChangeTab ctx={ctx} />}
+          {tab === "guard" && <GuardTab ctx={ctx} />}
           {tab === "audit" && <AuditTab ctx={ctx} mode={mode} />}
         </div>
         <aside className="detail-side" aria-label="Review">
@@ -622,6 +679,7 @@ export function IncidentDetail({
             revision={run.revision}
             state={run.state}
             completion={pkg.completion}
+            hasGuard={Boolean(pkg.guard)}
           />
           <DecisionRecord pkg={pkg} />
         </aside>

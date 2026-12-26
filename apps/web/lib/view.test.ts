@@ -19,6 +19,7 @@ import {
   failureClassLabel,
   firstParam,
   decisionRecord,
+  guardFacts,
   noChangeReason,
   PATCH_CHECK_COPY,
   reviewEligibility,
@@ -171,6 +172,25 @@ test("a rejection needs a reason and an approval does not", () => {
   assert.match(begin("reject", "  ").error ?? "", /reason/);
   assert.equal(begin("reject", "Wrong table").pendingDecision, "reject");
   assert.equal(begin("approve", "").pendingDecision, "approve");
+});
+
+test("a guard's rule is told in plain words and leaves out what it does not use", () => {
+  assert.deepEqual(
+    guardFacts({ kind: "limit", place: "deploy/extract.yaml", field: "memory", minimum: "2Gi" }),
+    [["Watches", "deploy/extract.yaml"], ["Setting or field", "memory"], ["Must be at least", "2Gi"]],
+  );
+  assert.deepEqual(guardFacts({ kind: "forbid", place: "q.sql", fragments: ["select *"] })[1], ["Must not contain", "select *"]);
+});
+
+test("the guard decision is shown next to the decision on the fix", () => {
+  const review = (guard_accepted: boolean | null) => ({
+    run_id: ready.run.id,
+    actor_id: "reviewer-1",
+    decided_at: "2026-12-26T09:30:15Z",
+    request: { revision: 1, idempotency_key: ready.run.id, decision: "approve" as const, guard_accepted },
+  });
+  const said = (value: boolean | null) => decisionRecord({ ...ready, reviews: [review(value)] })[0]?.guard;
+  assert.deepEqual([said(true), said(false), said(null)], ["Guard accepted", "Guard not accepted", null]);
 });
 
 test("the decision record lists every decision, newest first, and copes with old recordings", () => {

@@ -10,6 +10,7 @@ import pytest
 from causivern_agent.guard import main, run_rule, versions, with_patch
 from causivern_agent.model_pool import PoolUnavailable
 from causivern_agent.redaction import redact
+from causivern_agent.render import render_markdown
 from causivern_agent.review import ReviewError, ReviewStore, RunRecord
 from causivern_contracts.models import ApprovalPackage, Guard, GuardRule, ReviewRequest
 from pydantic import ValidationError
@@ -386,3 +387,42 @@ def test_the_command_stops_the_bad_version_and_passes_the_fix(
     assert main([str(saved), str(target)]) == 0
     target.write_text("cpu: 2\n")
     assert main([str(saved), str(target)]) == 2
+
+
+def test_a_good_value_no_record_holds_is_dropped_not_relied_on() -> None:
+    bundle = _bundle(
+        [
+            _rec("c1", "code", "orders-extract", "select CAST(weight AS FLOAT64) kg"),
+            _rec("l1", "log", "orders-extract", "could not cast '12 kg' in weight"),
+        ]
+    )
+    code = "select CAST(REGEXP_REPLACE(weight, r'[^0-9.]', '') AS FLOAT64) kg"
+    patch = f"@@ -1 +1 @@\n-select CAST(weight AS FLOAT64) kg\n+{code}"
+
+    def reads(prompt: str) -> dict[str, Any]:
+        ref = next(x.split()[2] for x in prompt.splitlines() if " code " in x[:40])
+        return guard(
+            prompt,
+            kind="value_fits",
+            change_ref=ref,
+            field="weight",
+            good_values=["99.5", "12"],
+            bad_values=["12 kg"],
+        )
+
+    pool = ScriptedPool(
+        diagnosis, fixes=[lambda p: fix(p, proposed_patch=patch)], guards=[reads]
+    )
+    package, _ = _run(bundle, pool)
+    assert package.guard is not None
+    assert package.guard.rule.good_values == ()
+    assert package.guard.status == "partly_proven", "no value is known to have worked"
+
+
+def test_the_markdown_package_shows_the_guard_and_the_decision_on_it() -> None:
+    package, _, _ = _with(_limit)
+    text = render_markdown(package)
+    assert "## Guard against a repeat" in text
+    assert "Must be at least: 2Gi" in text
+    assert "Version that failed: stops it" in text
+    assert "210 minutes before the first alert" in text

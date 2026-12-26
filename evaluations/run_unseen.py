@@ -92,6 +92,7 @@ async def run_case(
             {f"{u.provider}/{u.model}" for u in package.usage if u.model_calls}
         ),
         "recommendations": serialize_recommendations(package.recommendations),
+        "guard": package.guard.model_dump(mode="json") if package.guard else None,
     }
     if not quiet:
         print(
@@ -161,6 +162,13 @@ async def main() -> None:
         "tool_calls": sum(row["tool_calls"] for row in rows),
         "tokens": sum(row["tokens"] for row in rows),
         "models": sorted({model for row in rows for model in row["models"]}),
+        # Only runs since #134 record guards.
+        "guards": {
+            status: sum(
+                (row.get("guard") or {}).get("status") == status for row in rows
+            )
+            for status in ("proven", "partly_proven")
+        },
         "fix_scoring": {
             key: value for key, value in fix_report.items() if key != "cases"
         },

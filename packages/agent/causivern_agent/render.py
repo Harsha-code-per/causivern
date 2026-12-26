@@ -78,11 +78,75 @@ def _decision(package: ApprovalPackage) -> list[str]:
     for review in package.reviews:
         request = review.request
         note = f": {_text(request.feedback)}" if request.feedback else ""
+        guard = (
+            ""
+            if request.guard_accepted is None
+            else ", guard accepted"
+            if request.guard_accepted
+            else ", guard not accepted"
+        )
         lines.append(
             f"- Revision {request.revision}, {review.decided_at.isoformat()}: "
-            f"{_text(review.actor_id)} {_DECIDED[request.decision]}{note}"
+            f"{_text(review.actor_id)} {_DECIDED[request.decision]}{guard}{note}"
         )
     return [*lines, ""] if package.reviews else lines
+
+
+_GUARD_VERSION = {
+    "before_change": "Version before the change",
+    "bad_version": "Version that failed",
+    "proposed_fix": "Proposed fix",
+}
+_GUARD_RESULT = {
+    "passes": "lets it through",
+    "blocked": "stops it",
+    "not_shown": "not shown in the records",
+}
+
+
+def _guard(package: ApprovalPackage) -> list[str]:
+    guard = package.guard
+    if guard is None:
+        return [""]
+    lines = ["", "## Guard against a repeat", ""]
+    rule = guard.rule
+    listed = ", ".join
+    facts = (
+        ("Watches", rule.place),
+        ("Setting or field", rule.field),
+        ("Must be at least", rule.minimum),
+        ("Must be at most", rule.maximum),
+        ("Must be one of", listed(rule.allowed)),
+        ("Must keep", listed(rule.fragments) if rule.kind == "keep" else None),
+        ("Must not contain", listed(rule.fragments) if rule.kind == "forbid" else None),
+        ("Must read values like", listed((*rule.good_values, *rule.bad_values))),
+        ("Must keep access for", listed(rule.accounts)),
+        ("With any of these roles", listed(rule.roles)),
+        ("Expiry date", "Not passed" if rule.kind == "not_expired" else None),
+    )
+    proven = "Proven" if guard.status == "proven" else "Partly proven"
+    lines += [
+        f"**{_text(guard.title)}** Proposed only. Nothing was installed.",
+        "",
+        *(f"- {name}: {_text(value)}" for name, value in facts if value),
+        "",
+        f"{proven} on this incident's own records ({_citations(guard.evidence_ids)}):",
+        *(
+            f"- {_GUARD_VERSION[check.version]}: {_GUARD_RESULT[check.result]}"
+            for check in guard.checks
+        ),
+        *(f"- {_text(note)}" for note in guard.missing),
+        "",
+    ]
+    if guard.minutes_before_alert:
+        lines += [
+            (
+                "It would have stopped this incident "
+                f"{guard.minutes_before_alert} minutes before the first alert."
+            ),
+            "",
+        ]
+    return lines
 
 
 def render_markdown(package: ApprovalPackage) -> str:
@@ -195,7 +259,7 @@ def render_markdown(package: ApprovalPackage) -> str:
             *_list(rec.rollback),
             "",
         ]
-    lines += ["", "## Timeline"]
+    lines += [*_guard(package), "## Timeline"]
     for event in package.timeline:
         lines.append(
             f"- {event.occurred_at.isoformat()} · {_text(event.component)} · {_text(event.description)} ({_citations(event.evidence_ids)})"

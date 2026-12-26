@@ -111,17 +111,24 @@ class WrittenGuard:
     notes: tuple[str, ...] = ()
 
 
+def _seen_working(draft: DraftGuard, text: str) -> list[str]:
+    """Good values that a record really holds. The others are dropped, never relied on."""
+    flat = squash(text)
+    kept = []
+    for value in draft.good_values:
+        # A working value that is only a piece of a broken one was never seen on its own.
+        whole = rf"(?<![\w.]){re.escape(value)}(?![\w.]| ?[A-Za-z])"
+        inside = any(value != bad and value in bad for bad in draft.bad_values)
+        if squash(value) in flat and (not inside or re.search(whole, text)):
+            kept.append(value)
+    return kept
+
+
 def _values_problem(draft: DraftGuard, text: str) -> str | None:
     """Values must be quoted from a record, so a guard never rests on an invented one."""
     flat = squash(text)
-    quoted = (*draft.good_values, *draft.bad_values, *draft.allowed, *draft.accounts)
+    quoted = (*draft.bad_values, *draft.allowed, *draft.accounts)
     missing = [v for v in quoted if squash(v) not in flat]
-    # A working value that is only a piece of a broken one was never seen on its own.
-    for value in draft.good_values:
-        whole = rf"(?<![\w.]){re.escape(value)}(?![\w.]| ?[A-Za-z])"
-        inside = any(value != bad and value in bad for bad in draft.bad_values)
-        if inside and not re.search(whole, text):
-            missing.append(value)
     return f"these values are in no record: {missing}" if missing else None
 
 
@@ -166,6 +173,7 @@ def prove(
     try:
         rule = GuardRule.model_validate(
             draft.model_dump(exclude={"title", "change_ref"})
+            | {"good_values": _seen_working(draft, text)}
         )
     except ValueError:
         return None, "place must not be empty"

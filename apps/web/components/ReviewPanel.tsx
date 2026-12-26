@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { Completion, Decision, RunState } from "../lib/contracts.generated";
 import {
   EMPTY_REVIEW_FORM,
@@ -17,6 +17,7 @@ type ReviewPanelProps = {
   revision: number;
   state: RunState;
   completion: Completion;
+  hasGuard: boolean;
 };
 
 const MAX_FEEDBACK = 4000;
@@ -27,7 +28,9 @@ export function ReviewPanel({
   revision,
   state,
   completion,
+  hasGuard,
 }: ReviewPanelProps) {
+  const [acceptGuard, setAcceptGuard] = useState(false);
   const router = useRouter();
   const [form, dispatch] = useReducer(reviewFormReducer, EMPTY_REVIEW_FORM);
   const triggerRefs = useRef<Record<Decision, HTMLButtonElement | null>>({
@@ -59,6 +62,7 @@ export function ReviewPanel({
 
   useLayoutEffect(() => {
     dispatch({ type: "run_changed", sameRun: currentRun.current.runId === runId });
+    setAcceptGuard(false);
     currentRun.current = { runId, revision };
   }, [runId, revision]);
 
@@ -87,6 +91,7 @@ export function ReviewPanel({
           idempotency_key: key,
           decision,
           feedback: feedback.trim().length > 0 ? feedback.trim() : null,
+          guard_accepted: hasGuard && decision !== "request_investigation" ? acceptGuard : null,
         }),
       });
       const data = (await response.json().catch(() => null)) as
@@ -175,6 +180,18 @@ export function ReviewPanel({
           <p className="char-count">
             {feedback.length} / {MAX_FEEDBACK} characters
           </p>
+
+          {hasGuard && (
+            <label className="guard-choice">
+              <input
+                type="checkbox"
+                checked={acceptGuard}
+                disabled={submitting || pendingDecision !== null}
+                onChange={(event) => setAcceptGuard(event.target.checked)}
+              />
+              <span>Also accept the guard. You install it yourself.</span>
+            </label>
+          )}
 
           {pendingDecision === null ? (
             <div className="review-actions">
