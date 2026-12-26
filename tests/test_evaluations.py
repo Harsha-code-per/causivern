@@ -324,7 +324,7 @@ def test_live_mode_reports_model_usage_and_cited_summaries() -> None:
     predictions = asyncio.run(run_offline.predict_all(paths, pool))  # type: ignore[arg-type]
     summary = run_offline.report(_labels(), predictions)
 
-    assert pool.data_kinds == ["synthetic", "synthetic"]
+    assert pool.data_kinds == ["synthetic"] * 3
     assert summary["failed_cases"] == []
     assert summary["usage"]["model_calls"] == len(pool.data_kinds) > 0
     assert summary["usage"]["input_tokens"] == 7 * len(pool.data_kinds)
@@ -426,5 +426,5 @@ def test_failed_prediction_retains_committed_usage(monkeypatch):
     pool = _FakePool()
     failed = run_offline.safe_predict(SCENARIO_DIR / "pipeline-oom.json", pool)
     assert failed["error"] == "RuntimeError"
-    assert sum(item["model_calls"] for item in failed["usage"]) == 2
+    assert sum(item["model_calls"] for item in failed["usage"]) == 3
     assert failed["usage_incomplete"] is False
