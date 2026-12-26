@@ -216,8 +216,9 @@ def test_model_step_diagnoses_and_tracks_usage() -> None:
     assert diagnosis is not None and diagnosis.root_cause is not None
     assert "exceeded its memory limit" in diagnosis.root_cause.statement
     assert ckpt.model_cited_evidence_ids == diagnosis.root_cause.evidence_ids
-    assert result.package.run.model_calls == 3
-    assert [u.provider for u in result.trace.usage] == ["deterministic", *["groq"] * 3]
+    # Plan, diagnosis, fix, and three tries at a guard that code cannot prove.
+    assert result.package.run.model_calls == 6
+    assert [u.provider for u in result.trace.usage] == ["deterministic", *["groq"] * 6]
     assert result.trace.usage[-1].input_tokens == 40
 
 

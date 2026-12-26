@@ -114,7 +114,7 @@ class WrittenFix:
     notes: tuple[str, ...] = ()
 
 
-def _full_records(
+def full_records(
     ranked: Sequence[tuple[str, Evidence]],
     paths: Mapping[str, str],
     sanitize: Callable[[str], str],
@@ -142,7 +142,7 @@ def _full_records(
     return "\n".join(blocks)
 
 
-def _rank(
+def rank_records(
     items: Mapping[str, Evidence], cited: Sequence[object], component: str, target: str
 ) -> list[tuple[str, Evidence]]:
     """Quoted records first, then the target's own files, then other changeable text."""
@@ -269,8 +269,10 @@ async def write_fix(
             )
             or "none recorded",
             feedback=feedback,
-            records=_full_records(
-                _rank(items, cited, component, draft.location), clean_paths, sanitize
+            records=full_records(
+                rank_records(items, cited, component, draft.location),
+                clean_paths,
+                sanitize,
             ),
             retry=retry,
         )

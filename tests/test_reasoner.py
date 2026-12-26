@@ -15,7 +15,16 @@ from causivern_agent.orchestrator import run_resumable_investigation
 from causivern_agent.redaction import redact
 from causivern_connectors.bundles import BundleAdapter
 from causivern_contracts.models import ApprovalPackage, RunTrace, Usage
-from reasoning_fakes import diagnosis, fix, is_fix, is_plan, plan, records
+from reasoning_fakes import (
+    diagnosis,
+    fix,
+    guard,
+    is_fix,
+    is_guard,
+    is_plan,
+    plan,
+    records,
+)
 
 SCENARIOS = Path(__file__).parents[1] / "evaluations" / "dataset" / "scenarios"
 CLOCK = datetime(2026, 12, 20, 8, tzinfo=UTC)
@@ -28,7 +37,9 @@ class ScriptedPool:
         self,
         *answers: Callable[[str], dict[str, Any]],
         fixes: Sequence[Callable[[str], dict[str, Any]]] = (),
+        guards: Sequence[Callable[[str], dict[str, Any]]] = (),
     ) -> None:
+        self.guards = list(guards)
         self.answers = list(answers)
         self.fixes = list(fixes)
         self.prompts: list[str] = []
@@ -49,6 +60,8 @@ class ScriptedPool:
         budget.usage.append(usage)
         if is_plan(prompt):
             data = plan()
+        elif is_guard(prompt):
+            data = (self.guards.pop(0) if self.guards else guard)(prompt)
         elif is_fix(prompt):
             data = (self.fixes.pop(0) if self.fixes else fix)(prompt)
         else:
@@ -145,7 +158,7 @@ def test_verified_model_diagnosis_replaces_the_playbook_result() -> None:
         "diagnosis", kinds.index("hypothesis")
     )
     assert any("searched records" in event.summary for event in trace.events)
-    assert package.run.model_calls == 3
+    assert package.run.model_calls == 6, "plan, diagnosis, fix and three guard tries"
 
 
 def test_invented_quote_is_rejected_then_retried_then_dropped() -> None:
@@ -484,6 +497,12 @@ def _fix_prompts(pool: ScriptedPool) -> list[str]:
     return [prompt for prompt in pool.prompts if is_fix(prompt)]
 
 
+def test_a_quote_that_spans_two_lines_is_accepted() -> None:
+    payload = _bundle([_rec("c1", "change", "fct-orders", "pool:\n  max: 5\n  min: 1")])
+    package, _ = _run(payload, ScriptedPool(diagnosis))
+    assert package.diagnosis is not None and package.diagnosis.root_cause is not None
+
+
 def test_the_fix_step_reads_whole_files_and_its_patch_is_checked() -> None:
     pool = ScriptedPool(
         diagnosis,
@@ -507,7 +526,7 @@ def test_the_fix_step_reads_whole_files_and_its_patch_is_checked() -> None:
     assert not any("not named" in note for note in rec.patch_check.notes)
     assert rec.justification == "The task needs more memory than its limit allows."
     assert set(rec.impacted_components) >= {"fct-orders", "revenue-dashboard"}
-    assert package.run.model_calls == 3, "plan, diagnosis and one fix call"
+    assert len(_fix_prompts(pool)) == 1
     assert [e.kind for e in trace.events if e.kind == "recommendation"]
 
 

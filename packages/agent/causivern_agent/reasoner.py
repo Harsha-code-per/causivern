@@ -51,6 +51,7 @@ from .detect import (
     group_signals,
 )
 from .fixer import Long, ProposedFix, Short, write_fix
+from .guard_writer import write_guard
 from .investigation import (
     InvestigationResult,
     _abstain,
@@ -60,10 +61,11 @@ from .investigation import (
 )
 from .model_gateway import Message
 from .model_pool import ModelPool, TaskTier
+from .patch_check import normalize_for_match
 from .playbooks import PLAYBOOKS
 from .timeline import build_blast_radius, build_dependencies
 
-PROMPT_VERSION = "reason-v5"
+PROMPT_VERSION = "reason-v6"
 SEED = 7
 MAX_ROUNDS = 2
 MAX_PROMPT_CHARS = 26_000
@@ -155,11 +157,6 @@ class Reasoning:
 Emit = Callable[[str, str, tuple[UUID, ...], UUID | None], None]
 
 
-def _normal(text: str) -> str:
-    # JSON records are stored canonically, so quotes, escapes and spacing are ignored.
-    return re.sub(r"[\s\"'`\\]+", "", text).casefold()
-
-
 @dataclass
 class _Board:
     """Retrieved evidence with short references the model can cite."""
@@ -182,8 +179,8 @@ class _Board:
         kept: dict[UUID, Evidence] = {}
         for citation in citations:
             item = self.items.get(citation.ref.strip().strip("[]").upper())
-            quote = _normal(citation.quote.strip().strip(".…"))
-            content = _normal(item.redacted_content) if item else ""
+            quote = normalize_for_match(citation.quote.strip().strip(".…"))
+            content = normalize_for_match(item.redacted_content) if item else ""
             if (
                 item
                 and quote
@@ -592,6 +589,42 @@ async def reason(
             fix.evidence_ids,
             None,
         )
+        guarded = await write_guard(
+            result.package,
+            fix,
+            {ref: i for ref, i in board.items.items() if i.id not in flagged},
+            _file_names(adapter),
+            sanitize,
+            pool=pool,
+            budget=budget,
+            data_kind=data_kind,
+            task=task,
+            prompt_version=PROMPT_VERSION,
+            seed=SEED,
+        )
+        guard = guarded.guard
+        result = InvestigationResult(
+            package=ApprovalPackage.model_validate(
+                result.package.model_dump()
+                | {
+                    "guard": guard.model_dump() if guard else None,
+                    "missing_evidence": tuple(
+                        dict.fromkeys(
+                            (*result.package.missing_evidence, *guarded.notes)
+                        )
+                    ),
+                }
+            ),
+            trace=result.trace,
+        )
+        if guard:
+            emit(
+                "recommendation",
+                f"wrote a guard against a repeat, {guard.status.replace('_', ' ')}: "
+                f"{guard.title}. Nothing was installed",
+                guard.evidence_ids,
+                None,
+            )
     return Reasoning(result, cited=cited, summary=summary)
 
 
@@ -985,8 +1018,10 @@ def _impact(
     before = board.dropped
     items = board.verify(model.impact_citations)
     board.dropped = before
-    said = [_normal(alert) for alert in alerts]
-    quotes = [_normal(c.quote.strip().strip(".…")) for c in model.impact_citations]
+    said = [normalize_for_match(alert) for alert in alerts]
+    quotes = [
+        normalize_for_match(c.quote.strip().strip(".…")) for c in model.impact_citations
+    ]
     in_alert = any(len(q) >= _MIN_QUOTE and q in text for q in quotes for text in said)
     if not items and not in_alert:
         return None

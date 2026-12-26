@@ -153,6 +153,11 @@ class ReviewStore:
             run = record.result.package.run
             if request.revision != run.revision:
                 raise ReviewError(409, "stale revision; reload the run before deciding")
+            if (
+                request.guard_accepted is not None
+                and record.result.package.guard is None
+            ):
+                raise ReviewError(409, "this revision has no guard to decide on")
 
             if request.decision == "approve":
                 if record.result.package.completion not in APPROVABLE:

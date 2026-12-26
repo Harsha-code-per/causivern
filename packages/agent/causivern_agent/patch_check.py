@@ -87,8 +87,12 @@ _MAX_LINE_PREVIEW = 120
 
 
 def normalize_for_match(text: str) -> str:
-    """Normalize text the same way as reasoner._normal (ignore quotes/escapes/space)."""
-    return re.sub(r"[\s\"'`\\]+", "", text).casefold()
+    """Compare text without spaces, quotes, escapes and letter case.
+
+    Records are stored as canonical JSON, and a line break is shown to a model as the two
+    characters `\\n`, so a copied quote can hold those instead of a real line break.
+    """
+    return re.sub(r"\\+[nrt]|[\s\"'`\\]+", "", text).casefold()
 
 
 def without_headers(lines: list[str]) -> list[str]:
