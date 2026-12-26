@@ -36,13 +36,12 @@ from causivern_contracts.models import (
     Evidence,
     FailureClass,
     Hypothesis,
-    Recommendation,
     RunTrace,
     Severity,
     SourceKind,
     ToolEvent,
 )
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .budget import RunBudget
 from .detect import (
@@ -51,6 +50,7 @@ from .detect import (
     UNKNOWN_IMPACT,
     group_signals,
 )
+from .fixer import Long, ProposedFix, Short, write_fix
 from .investigation import (
     InvestigationResult,
     _abstain,
@@ -63,7 +63,7 @@ from .model_pool import ModelPool, TaskTier
 from .playbooks import PLAYBOOKS
 from .timeline import build_blast_radius, build_dependencies
 
-PROMPT_VERSION = "reason-v3"
+PROMPT_VERSION = "reason-v4"
 SEED = 7
 MAX_ROUNDS = 2
 MAX_PROMPT_CHARS = 26_000
@@ -78,18 +78,6 @@ UNLISTED_FLAGS = "more flagged records were not used as cause evidence"
 UNGROUNDED = (
     "The model named a cause, but its citations did not match retrieved records"
 )
-
-
-def _clip(limit: int) -> BeforeValidator:
-    """Models overrun length limits. Shorten the text instead of losing the answer."""
-    return BeforeValidator(
-        lambda value: value.strip()[:limit] if isinstance(value, str) else value
-    )
-
-
-Short = Annotated[str, _clip(300)]
-Long = Annotated[str, _clip(1200)]
-Patch = Annotated[str, _clip(4000)]
 
 
 class _Model(BaseModel):
@@ -122,24 +110,6 @@ class HypothesisVerdict(_Model):
 class CausalStep(_Model):
     statement: Short
     citations: list[Citation] = []
-
-
-class ProposedFix(_Model):
-    action: Literal[
-        "code",
-        "configuration",
-        "infrastructure",
-        "permission",
-        "data",
-        "wait",
-        "escalate",
-    ]
-    description: Long
-    location: Short = ""
-    proposed_patch: Patch | None = None
-    risks: list[Short] = []
-    validation: list[Short] = []
-    rollback: list[Short] = []
 
 
 class ProposedDependency(_Model):
@@ -177,6 +147,7 @@ class Reasoning:
     result: InvestigationResult | None
     note: str | None = None
     cited: tuple[UUID, ...] = ()
+    summary: str = ""
 
 
 Emit = Callable[[str, str, tuple[UUID, ...], UUID | None], None]
@@ -346,6 +317,8 @@ Decide what the records prove.
   explains it) or already recovered, with no other fault. Cite them in outcome_citations.
 - cause_is_planned is true when the cause you name is planned or scheduled work that ran as intended. If nothing else
   went wrong, the outcome is false_alarm, however large the alert looks.
+- Planned work that is still inside its window has not failed. A later step of it that has not run yet, such as a
+  resume, is not a fault, and neither is a backlog or an empty table that the window explains.
 - severity comes from business impact, SLA breach and downstream spread in the records. Use unknown if nothing shows it.
 - impact is one plain sentence on what is late, wrong or unavailable because of this, and who relies on it if a record
   says so. Quote the record that shows the effect in impact_citations; the alert's own record is allowed here.
@@ -566,20 +539,54 @@ async def reason(
         if result.package.classification
         else ()
     )
-    emit(
-        "diagnosis",
-        (
-            f"root cause in {final.root_cause_location}: {final.root_cause.statement} "
-            f"(confidence {final.confidence:.2f})"
-            if final and final.root_cause
-            else "closed as a false alarm"
-            if result.package.completion == "false_alarm"
-            else "no single cause is proven by the retrieved records"
-        ),
-        cited,
-        None,
+    summary = (
+        f"root cause in {final.root_cause_location}: {final.root_cause.statement} "
+        f"(confidence {final.confidence:.2f})"
+        if final and final.root_cause
+        else "closed as a false alarm"
+        if result.package.completion == "false_alarm"
+        else "no single cause is proven by the retrieved records"
     )
-    return Reasoning(result, cited=cited)
+    emit("diagnosis", summary, cited, None)
+    if final and final.root_cause:
+        written = await write_fix(
+            result.package,
+            _draft(diagnosis, final.root_cause_location or ""),
+            {ref: i for ref, i in board.items.items() if i.id not in flagged},
+            _file_names(adapter),
+            sanitize,
+            pool=pool,
+            budget=budget,
+            data_kind=data_kind,
+            task=task,
+            prompt_version=PROMPT_VERSION,
+            seed=SEED,
+            feedback=guidance,
+        )
+        fix = written.recommendation
+        result = InvestigationResult(
+            package=ApprovalPackage.model_validate(
+                result.package.model_dump()
+                | {
+                    "recommendations": [fix.model_dump()],
+                    "missing_evidence": tuple(
+                        dict.fromkeys(
+                            (*result.package.missing_evidence, *written.notes)
+                        )
+                    ),
+                }
+            ),
+            trace=result.trace,
+        )
+        check = fix.patch_check.status.replace("_", " ") if fix.patch_check else ""
+        emit(
+            "recommendation",
+            f"proposed a {fix.action} change in {fix.location}, patch check: {check}. "
+            "Nothing was applied",
+            fix.evidence_ids,
+            None,
+        )
+    return Reasoning(result, cited=cited, summary=summary)
 
 
 def _read_everything(adapter: BundleAdapter, package: ApprovalPackage) -> bool:
@@ -759,7 +766,7 @@ def _verify(
         classification,
         diagnosis,
         verdicts,
-        (_recommend(model, location, first.component, root.evidence_ids),),
+        (),
         "complete" if complete_read else "partial",
         (),
     ), None
@@ -976,39 +983,31 @@ def _uncertain(
     )
 
 
-def _recommend(
-    model: ModelDiagnosis, location: str, affected: str, evidence_ids: tuple[UUID, ...]
-) -> Recommendation:
-    fix = model.fix
-    if fix is None or not fix.description:
-        playbook = next(
-            (pb for pb in PLAYBOOKS if pb.failure_class == model.failure_class), None
-        )
-        fix = ProposedFix(
-            action="escalate",
-            description=playbook.change.format(component=location)
-            if playbook
-            else f"Ask the owner of {location} to confirm the cause before any change",
-        )
-    advisory = fix.action in ("wait", "escalate")
-    return Recommendation(
-        action=fix.action,
-        description=fix.description,
-        location=fix.location or location,
-        proposed_patch=None
-        if advisory or not fix.proposed_patch
-        else fix.proposed_patch,
-        risks=_texts(fix.risks, "The effect on dependent systems is not verified"),
-        impacted_components=tuple(dict.fromkeys((location, affected))),
-        validation=_texts(
-            fix.validation, "Reproduce the failing path in staging before and after"
-        ),
-        rollback=_texts(
-            fix.rollback,
-            "No change is proposed" if advisory else "Restore the previous version",
-        ),
-        evidence_ids=evidence_ids,
+def _draft(model: ModelDiagnosis, location: str) -> ProposedFix:
+    """The fix kept when the fix step cannot run."""
+    if model.fix is not None and model.fix.description:
+        return model.fix
+    playbook = next(
+        (pb for pb in PLAYBOOKS if pb.failure_class == model.failure_class), None
     )
+    return ProposedFix(
+        action="escalate",
+        description=playbook.change.format(component=location)
+        if playbook
+        else f"Ask the owner of {location} to confirm the cause before any change",
+    )
+
+
+def _file_names(adapter: BundleAdapter) -> dict[str, str]:
+    """The file each record was read from, when the incident says so."""
+    names: dict[str, str] = {}
+    offset = 0
+    while page := adapter.list_records(RecordQuery(offset=offset, limit=500)):
+        offset += len(page)
+        for record in page:
+            if record.source_locator:
+                names[record.locator] = record.source_locator
+    return names
 
 
 def _assemble(

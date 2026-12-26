@@ -62,8 +62,28 @@ def diagnosis(prompt: str, **overrides: Any) -> dict[str, Any]:
     } | overrides
 
 
+def fix(prompt: str, **overrides: Any) -> dict[str, Any]:
+    """A fix that needs no line from the records."""
+    return {
+        "action": "configuration",
+        "description": "Raise the memory limit",
+        "location": "orders-extract",
+        "proposed_patch": "memory: 4Gi",
+        "justification": "The task needs more memory than its limit allows.",
+        "risks": ["Higher cost"],
+        "validation": ["Rerun in staging and expect success"],
+        "rollback": ["Restore 2Gi"],
+    } | overrides
+
+
 def answer(prompt: str) -> dict[str, Any]:
-    return plan() if is_plan(prompt) else diagnosis(prompt)
+    if is_plan(prompt):
+        return plan()
+    return fix(prompt) if is_fix(prompt) else diagnosis(prompt)
+
+
+def is_fix(prompt: str) -> bool:
+    return prompt.startswith("You write one fix for an incident")
 
 
 def is_plan(prompt: str) -> bool:
