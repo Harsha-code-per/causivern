@@ -5,15 +5,15 @@
     "incident_id": "d350faf3-5380-5f60-b201-a8e899958e51",
     "revision": 1,
     "state": "awaiting_review",
-    "created_at": "2026-12-23T17:34:51.864385Z",
-    "model_calls": 4,
-    "tool_calls": 8
+    "created_at": "2026-12-26T05:49:54.635434Z",
+    "model_calls": 5,
+    "tool_calls": 9
   },
   "events": [
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 1,
-      "occurred_at": "2026-12-23T17:34:51.864319Z",
+      "occurred_at": "2026-12-26T05:49:54.635403Z",
       "kind": "state",
       "summary": "Observed incident bundle and validated read-only scope",
       "evidence_ids": [],
@@ -22,7 +22,7 @@
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 2,
-      "occurred_at": "2026-12-23T17:34:51.864437Z",
+      "occurred_at": "2026-12-26T05:49:54.635468Z",
       "kind": "state",
       "summary": "investigating",
       "evidence_ids": [],
@@ -31,7 +31,7 @@
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 3,
-      "occurred_at": "2026-12-23T17:34:51.864689Z",
+      "occurred_at": "2026-12-26T05:49:54.635635Z",
       "kind": "tool",
       "summary": "read 2 records at offset 0",
       "evidence_ids": [
@@ -43,7 +43,7 @@
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 4,
-      "occurred_at": "2026-12-23T17:34:51.865278Z",
+      "occurred_at": "2026-12-26T05:49:54.636014Z",
       "kind": "diagnosis",
       "summary": "partial",
       "evidence_ids": [],
@@ -52,7 +52,7 @@
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 5,
-      "occurred_at": "2026-12-23T17:34:51.865288Z",
+      "occurred_at": "2026-12-26T05:49:54.636018Z",
       "kind": "recommendation",
       "summary": "Ask the on-call owner to confirm the cause; the retrieved evidence does not confirm a single cause",
       "evidence_ids": [],
@@ -61,7 +61,7 @@
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 6,
-      "occurred_at": "2026-12-23T17:34:51.865294Z",
+      "occurred_at": "2026-12-26T05:49:54.636021Z",
       "kind": "state",
       "summary": "awaiting_review",
       "evidence_ids": [],
@@ -70,130 +70,162 @@
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 7,
-      "occurred_at": "2026-12-23T17:34:53.171104Z",
+      "occurred_at": "2026-12-26T05:50:06.683236Z",
       "kind": "hypothesis",
-      "summary": "opened identity_connectivity in ledger-db: Network latency or connectivity issues between the ledger-api and its primary databases are causing request timeouts.",
+      "summary": "opened gcp_service in ledger-db: Ledger-db service is experiencing high latency or quota exhaustion, causing timeouts in ledger-api.",
       "evidence_ids": [],
       "tool_event_id": null
     },
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 8,
-      "occurred_at": "2026-12-23T17:34:53.171336Z",
+      "occurred_at": "2026-12-26T05:50:06.683417Z",
       "kind": "hypothesis",
-      "summary": "opened gcp_service in Cloud SQL: The managed database service is experiencing degraded performance or resource exhaustion, leading to increased latency for all connected services.",
+      "summary": "opened identity_connectivity in ledger-api: Network connectivity issues between ledger-api and its databases are causing timeouts.",
       "evidence_ids": [],
       "tool_event_id": null
     },
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 9,
-      "occurred_at": "2026-12-23T17:34:53.171528Z",
+      "occurred_at": "2026-12-26T05:50:06.683539Z",
       "kind": "hypothesis",
-      "summary": "opened application_framework in ledger-api: A recent deployment or configuration change in the ledger-api service has introduced a connection pool exhaustion or inefficient query pattern.",
+      "summary": "opened infrastructure_configuration in ledger-api: Resource constraints on ledger-api pods are causing timeouts to downstream databases.",
       "evidence_ids": [],
       "tool_event_id": null
     },
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 10,
-      "occurred_at": "2026-12-23T17:34:53.172443Z",
-      "kind": "tool",
-      "summary": "searched records for \"ledger-db connection timeout\": 0 found",
+      "occurred_at": "2026-12-26T05:50:06.683637Z",
+      "kind": "hypothesis",
+      "summary": "opened unknown in monitoring: The alert is a false alarm due to a misconfigured metric threshold.",
       "evidence_ids": [],
-      "tool_event_id": "718a31c6-0fb3-53f0-bc87-4a3f25005235"
+      "tool_event_id": null
     },
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 11,
-      "occurred_at": "2026-12-23T17:34:53.173227Z",
+      "occurred_at": "2026-12-26T05:50:06.683938Z",
       "kind": "tool",
-      "summary": "searched records for \"VPC flow logs ledger-api\": 0 found",
-      "evidence_ids": [],
-      "tool_event_id": "b6251d63-0877-5902-b03a-fe40c481bb5d"
+      "summary": "searched records for \"ledger-db\": 1 found",
+      "evidence_ids": [
+        "93b5624f-b38c-5266-a317-fcc9d36bee3a"
+      ],
+      "tool_event_id": "0fd5689f-b37a-53fe-a759-ec0b1312eac6"
     },
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 12,
-      "occurred_at": "2026-12-23T17:34:53.173905Z",
+      "occurred_at": "2026-12-26T05:50:06.684080Z",
       "kind": "tool",
-      "summary": "searched records for \"Cloud SQL instance latency\": 0 found",
+      "summary": "searched records for \"quota_exceeded\": 0 found",
       "evidence_ids": [],
-      "tool_event_id": "b965dabb-0b4f-51d3-9e1c-a60d3fa166f3"
+      "tool_event_id": "3371eb61-d52e-55e3-92b4-eaee77175185"
     },
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 13,
-      "occurred_at": "2026-12-23T17:34:53.174590Z",
+      "occurred_at": "2026-12-26T05:50:06.684260Z",
       "kind": "tool",
-      "summary": "searched records for \"Cloud SQL CPU utilization\": 0 found",
-      "evidence_ids": [],
-      "tool_event_id": "e791a9c6-a0ad-5bf6-b095-c1ff4a3fef4e"
+      "summary": "searched records for \"timeout calling ledger-db\": 1 found",
+      "evidence_ids": [
+        "0f1fe5b7-d0f6-5d09-96a4-c2c127c8f487"
+      ],
+      "tool_event_id": "eaddf215-772f-5d63-9de6-31706d2e781c"
     },
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 14,
-      "occurred_at": "2026-12-23T17:34:53.175239Z",
+      "occurred_at": "2026-12-26T05:50:06.684391Z",
       "kind": "tool",
-      "summary": "searched records for \"ledger-api deployment history\": 0 found",
+      "summary": "searched records for \"network_latency\": 0 found",
       "evidence_ids": [],
-      "tool_event_id": "63e694b1-0116-5eb2-8d40-a7abb1bff7a3"
+      "tool_event_id": "9ea6dd6a-c936-5b02-aa58-94c0c9ad6ef9"
     },
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 15,
-      "occurred_at": "2026-12-23T17:34:57.185267Z",
+      "occurred_at": "2026-12-26T05:50:06.684520Z",
       "kind": "tool",
-      "summary": "searched records for \"ledger-db network latency logs\": 0 found",
+      "summary": "searched records for \"ledger-api\": 0 found",
       "evidence_ids": [],
-      "tool_event_id": "f2002695-cc93-5467-973f-cadd2cbf48ce"
+      "tool_event_id": "54da99af-1b3f-5234-966f-5ec631549504"
     },
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 16,
-      "occurred_at": "2026-12-23T17:34:57.185841Z",
+      "occurred_at": "2026-12-26T05:50:11.850855Z",
       "kind": "tool",
-      "summary": "searched records for \"Cloud SQL health metrics\": 0 found",
+      "summary": "searched records for \"ledger-db logs\": 0 found",
       "evidence_ids": [],
-      "tool_event_id": "dd23ca07-07b5-56e7-bd7c-605b51fcf17c"
+      "tool_event_id": "7b84b4f4-f452-5a4d-9f2f-ecbae75dcaea"
     },
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 17,
-      "occurred_at": "2026-12-23T17:34:57.185943Z",
-      "kind": "hypothesis",
-      "summary": "closed as open: Network latency or connectivity issues between ledger-api and ledger-db cause timeouts.",
-      "evidence_ids": [
-        "e9cef088-16f2-5245-b9d5-4d855e980601",
-        "65d0764b-ec4f-520a-8adc-2fffb3bec645"
-      ],
-      "tool_event_id": null
+      "occurred_at": "2026-12-26T05:50:11.851017Z",
+      "kind": "tool",
+      "summary": "searched records for \"reporting-db logs\": 0 found",
+      "evidence_ids": [],
+      "tool_event_id": "2ac91954-ab57-5279-ad99-914591ad789e"
     },
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 18,
-      "occurred_at": "2026-12-23T17:34:57.186055Z",
-      "kind": "hypothesis",
-      "summary": "closed as open: Cloud SQL service degradation leads to increased latency for ledger-db.",
-      "evidence_ids": [
-        "e9cef088-16f2-5245-b9d5-4d855e980601",
-        "65d0764b-ec4f-520a-8adc-2fffb3bec645"
-      ],
-      "tool_event_id": null
+      "occurred_at": "2026-12-26T05:50:11.851168Z",
+      "kind": "tool",
+      "summary": "searched records for \"ledger-api resource utilization\": 0 found",
+      "evidence_ids": [],
+      "tool_event_id": "8017f4e7-c86d-5f95-8135-ba036009cfa8"
     },
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 19,
-      "occurred_at": "2026-12-23T17:34:57.186142Z",
+      "occurred_at": "2026-12-26T05:50:11.851196Z",
       "kind": "hypothesis",
-      "summary": "closed as open: Recent deployment introduced connection pool exhaustion in ledger-api.",
-      "evidence_ids": [],
+      "summary": "closed as open: Ledger-db service is experiencing high latency or quota exhaustion, causing timeouts in ledger-api.",
+      "evidence_ids": [
+        "65d0764b-ec4f-520a-8adc-2fffb3bec645"
+      ],
       "tool_event_id": null
     },
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
       "sequence": 20,
-      "occurred_at": "2026-12-23T17:34:57.187094Z",
+      "occurred_at": "2026-12-26T05:50:11.851226Z",
+      "kind": "hypothesis",
+      "summary": "closed as open: Network connectivity issues between ledger-api and its databases are causing timeouts.",
+      "evidence_ids": [
+        "e9cef088-16f2-5245-b9d5-4d855e980601"
+      ],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
+      "sequence": 21,
+      "occurred_at": "2026-12-26T05:50:11.851251Z",
+      "kind": "hypothesis",
+      "summary": "closed as open: Resource constraints on ledger-api pods are causing timeouts to downstream databases.",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
+      "sequence": 22,
+      "occurred_at": "2026-12-26T05:50:11.851276Z",
+      "kind": "hypothesis",
+      "summary": "closed as rejected: The alert is a false alarm due to a misconfigured metric threshold.",
+      "evidence_ids": [
+        "e9cef088-16f2-5245-b9d5-4d855e980601",
+        "65d0764b-ec4f-520a-8adc-2fffb3bec645"
+      ],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
+      "sequence": 23,
+      "occurred_at": "2026-12-26T05:50:11.851891Z",
       "kind": "diagnosis",
       "summary": "no single cause is proven by the retrieved records",
       "evidence_ids": [
@@ -204,8 +236,8 @@
     },
     {
       "run_id": "641d9630-5b3b-5488-9f19-9e6bcb5e7570",
-      "sequence": 21,
-      "occurred_at": "2026-12-23T17:34:57.187651Z",
+      "sequence": 24,
+      "occurred_at": "2026-12-26T05:50:11.852067Z",
       "kind": "state",
       "summary": "Finalized validated package and trace",
       "evidence_ids": [],
@@ -216,8 +248,8 @@
     {
       "id": "2f9798b6-f8ef-5080-927f-e3bf64d07406",
       "tool": "list_records",
-      "started_at": "2026-12-23T17:34:51.864464Z",
-      "finished_at": "2026-12-23T17:34:51.864653Z",
+      "started_at": "2026-12-26T05:49:54.635485Z",
+      "finished_at": "2026-12-26T05:49:54.635610Z",
       "status": "success",
       "evidence_ids": [
         "e9cef088-16f2-5245-b9d5-4d855e980601",
@@ -226,64 +258,77 @@
       "error_code": null
     },
     {
-      "id": "718a31c6-0fb3-53f0-bc87-4a3f25005235",
+      "id": "0fd5689f-b37a-53fe-a759-ec0b1312eac6",
       "tool": "search",
-      "started_at": "2026-12-23T17:34:53.171807Z",
-      "finished_at": "2026-12-23T17:34:53.172356Z",
+      "started_at": "2026-12-26T05:50:06.683736Z",
+      "finished_at": "2026-12-26T05:50:06.683920Z",
+      "status": "success",
+      "evidence_ids": [
+        "93b5624f-b38c-5266-a317-fcc9d36bee3a"
+      ],
+      "error_code": null
+    },
+    {
+      "id": "3371eb61-d52e-55e3-92b4-eaee77175185",
+      "tool": "search",
+      "started_at": "2026-12-26T05:50:06.683973Z",
+      "finished_at": "2026-12-26T05:50:06.684066Z",
       "status": "success",
       "evidence_ids": [],
       "error_code": null
     },
     {
-      "id": "b6251d63-0877-5902-b03a-fe40c481bb5d",
+      "id": "eaddf215-772f-5d63-9de6-31706d2e781c",
       "tool": "search",
-      "started_at": "2026-12-23T17:34:53.172624Z",
-      "finished_at": "2026-12-23T17:34:53.173154Z",
+      "started_at": "2026-12-26T05:50:06.684111Z",
+      "finished_at": "2026-12-26T05:50:06.684244Z",
+      "status": "success",
+      "evidence_ids": [
+        "0f1fe5b7-d0f6-5d09-96a4-c2c127c8f487"
+      ],
+      "error_code": null
+    },
+    {
+      "id": "9ea6dd6a-c936-5b02-aa58-94c0c9ad6ef9",
+      "tool": "search",
+      "started_at": "2026-12-26T05:50:06.684293Z",
+      "finished_at": "2026-12-26T05:50:06.684377Z",
       "status": "success",
       "evidence_ids": [],
       "error_code": null
     },
     {
-      "id": "b965dabb-0b4f-51d3-9e1c-a60d3fa166f3",
+      "id": "54da99af-1b3f-5234-966f-5ec631549504",
       "tool": "search",
-      "started_at": "2026-12-23T17:34:53.173391Z",
-      "finished_at": "2026-12-23T17:34:53.173833Z",
+      "started_at": "2026-12-26T05:50:06.684420Z",
+      "finished_at": "2026-12-26T05:50:06.684507Z",
       "status": "success",
       "evidence_ids": [],
       "error_code": null
     },
     {
-      "id": "e791a9c6-a0ad-5bf6-b095-c1ff4a3fef4e",
+      "id": "7b84b4f4-f452-5a4d-9f2f-ecbae75dcaea",
       "tool": "search",
-      "started_at": "2026-12-23T17:34:53.174060Z",
-      "finished_at": "2026-12-23T17:34:53.174521Z",
+      "started_at": "2026-12-26T05:50:11.850679Z",
+      "finished_at": "2026-12-26T05:50:11.850828Z",
       "status": "success",
       "evidence_ids": [],
       "error_code": null
     },
     {
-      "id": "63e694b1-0116-5eb2-8d40-a7abb1bff7a3",
+      "id": "2ac91954-ab57-5279-ad99-914591ad789e",
       "tool": "search",
-      "started_at": "2026-12-23T17:34:53.174740Z",
-      "finished_at": "2026-12-23T17:34:53.175164Z",
+      "started_at": "2026-12-26T05:50:11.850900Z",
+      "finished_at": "2026-12-26T05:50:11.851001Z",
       "status": "success",
       "evidence_ids": [],
       "error_code": null
     },
     {
-      "id": "f2002695-cc93-5467-973f-cadd2cbf48ce",
+      "id": "8017f4e7-c86d-5f95-8135-ba036009cfa8",
       "tool": "search",
-      "started_at": "2026-12-23T17:34:57.184745Z",
-      "finished_at": "2026-12-23T17:34:57.185189Z",
-      "status": "success",
-      "evidence_ids": [],
-      "error_code": null
-    },
-    {
-      "id": "dd23ca07-07b5-56e7-bd7c-605b51fcf17c",
-      "tool": "search",
-      "started_at": "2026-12-23T17:34:57.185420Z",
-      "finished_at": "2026-12-23T17:34:57.185778Z",
+      "started_at": "2026-12-26T05:50:11.851050Z",
+      "finished_at": "2026-12-26T05:50:11.851152Z",
       "status": "success",
       "evidence_ids": [],
       "error_code": null
@@ -295,7 +340,7 @@
       "source": "log",
       "component": "ledger-api",
       "locator": "bundle:d350faf3-5380-5f60-b201-a8e899958e51/ee21b50e-b922-5e97-99a3-43f3d59f68a7",
-      "retrieved_at": "2026-12-23T17:34:51.864464Z",
+      "retrieved_at": "2026-12-26T05:49:54.635485Z",
       "observed_at": "2026-12-18T06:15:00Z",
       "redacted_content": "timeout calling ledger-db and reporting-db",
       "sha256": "c08da73c47f5e9d0ecc9f47e831b807072eafa211744c10b49e4902de8498465",
@@ -306,11 +351,33 @@
       "source": "metric",
       "component": "ledger-api",
       "locator": "bundle:d350faf3-5380-5f60-b201-a8e899958e51/f8cee06b-f3d8-5956-9f82-84c23fa022ad",
-      "retrieved_at": "2026-12-23T17:34:51.864464Z",
+      "retrieved_at": "2026-12-26T05:49:54.635485Z",
       "observed_at": "2026-12-18T06:15:00Z",
       "redacted_content": "{\"errors_per_min\":40,\"ledger_db_p95_ms\":900,\"reporting_db_p95_ms\":880}",
       "sha256": "fa09a109379ed9f6610ccc6ef241756f385683d129729d8d098970eb2e177669",
       "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "93b5624f-b38c-5266-a317-fcc9d36bee3a",
+      "source": "log",
+      "component": "ledger-api",
+      "locator": "bundle:d350faf3-5380-5f60-b201-a8e899958e51/ee21b50e-b922-5e97-99a3-43f3d59f68a7",
+      "retrieved_at": "2026-12-26T05:50:06.683736Z",
+      "observed_at": "2026-12-18T06:15:00Z",
+      "redacted_content": "timeout calling ledger-db and reporting-db",
+      "sha256": "c08da73c47f5e9d0ecc9f47e831b807072eafa211744c10b49e4902de8498465",
+      "tool_event_id": "0fd5689f-b37a-53fe-a759-ec0b1312eac6"
+    },
+    {
+      "id": "0f1fe5b7-d0f6-5d09-96a4-c2c127c8f487",
+      "source": "log",
+      "component": "ledger-api",
+      "locator": "bundle:d350faf3-5380-5f60-b201-a8e899958e51/ee21b50e-b922-5e97-99a3-43f3d59f68a7",
+      "retrieved_at": "2026-12-26T05:50:06.684111Z",
+      "observed_at": "2026-12-18T06:15:00Z",
+      "redacted_content": "timeout calling ledger-db and reporting-db",
+      "sha256": "c08da73c47f5e9d0ecc9f47e831b807072eafa211744c10b49e4902de8498465",
+      "tool_event_id": "eaddf215-772f-5d63-9de6-31706d2e781c"
     }
   ],
   "usage": [
@@ -322,56 +389,68 @@
       "input_tokens": null,
       "output_tokens": null,
       "model_calls": 0,
-      "tool_calls": 8,
+      "tool_calls": 9,
       "elapsed_ms": 0,
       "cost_microusd": null
     },
     {
       "provider": "gemini",
       "model": "gemini-3.1-flash-lite",
-      "prompt_version": "reason-v2",
+      "prompt_version": "reason-v5",
       "seed": null,
-      "input_tokens": 881,
-      "output_tokens": 261,
+      "input_tokens": null,
+      "output_tokens": null,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 1300,
+      "elapsed_ms": 10011,
       "cost_microusd": null
     },
     {
       "provider": "groq",
       "model": "openai/gpt-oss-20b",
-      "prompt_version": "reason-v2",
+      "prompt_version": "reason-v5",
       "seed": 7,
-      "input_tokens": null,
-      "output_tokens": null,
+      "input_tokens": 901,
+      "output_tokens": 1060,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 61,
-      "cost_microusd": null
-    },
-    {
-      "provider": "openrouter",
-      "model": "nvidia/nemotron-3.5-lightning:free",
-      "prompt_version": "reason-v2",
-      "seed": 7,
-      "input_tokens": null,
-      "output_tokens": null,
-      "model_calls": 1,
-      "tool_calls": 0,
-      "elapsed_ms": 62,
+      "elapsed_ms": 2023,
       "cost_microusd": null
     },
     {
       "provider": "groq",
       "model": "openai/gpt-oss-120b",
-      "prompt_version": "reason-v2",
+      "prompt_version": "reason-v5",
       "seed": 7,
-      "input_tokens": 1905,
-      "output_tokens": 1491,
+      "input_tokens": null,
+      "output_tokens": null,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 2359,
+      "elapsed_ms": 866,
+      "cost_microusd": null
+    },
+    {
+      "provider": "groq",
+      "model": "qwen/qwen3.8-27b",
+      "prompt_version": "reason-v5",
+      "seed": 7,
+      "input_tokens": null,
+      "output_tokens": null,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 1322,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reason-v5",
+      "seed": null,
+      "input_tokens": 2514,
+      "output_tokens": 845,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 2956,
       "cost_microusd": null
     }
   ]

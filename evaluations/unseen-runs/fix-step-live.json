@@ -25,7 +25,7 @@
       "false_alarm_cases": 2,
       "missing_cases": [],
       "incident_metrics": {
-        "mean_fix_score": 0.9062,
+        "mean_fix_score": 0.8984,
         "criteria": {
           "right_action": {
             "count": 15,
@@ -36,8 +36,8 @@
             "rate": 0.9375
           },
           "right_change": {
-            "count": 12,
-            "rate": 0.75
+            "count": 11,
+            "rate": 0.6875
           },
           "patch_check_ok": {
             "count": 11,
@@ -68,12 +68,25 @@
         },
         "patches_proposed": 13,
         "changed_lines": {
-          "total": 34,
-          "mean": 2.12,
+          "total": 35,
+          "mean": 2.19,
           "median": 2.0,
           "max": 12
         },
         "misses": [
+          {
+            "id": "application_framework-1",
+            "kind": "incident",
+            "fix_score": 0.875,
+            "failed": [
+              "right_change"
+            ],
+            "action": "code",
+            "location": "src/parsers/carrier_payloads.py",
+            "has_patch": true,
+            "patch_check_status": "supported",
+            "changed_lines": 2
+          },
           {
             "id": "gcp_service-1",
             "kind": "incident",
@@ -185,6 +198,19 @@
         "entries": []
       },
       "misses": [
+        {
+          "id": "application_framework-1",
+          "kind": "incident",
+          "fix_score": 0.875,
+          "failed": [
+            "right_change"
+          ],
+          "action": "code",
+          "location": "src/parsers/carrier_payloads.py",
+          "has_patch": true,
+          "patch_check_status": "supported",
+          "changed_lines": 2
+        },
         {
           "id": "gcp_service-1",
           "kind": "incident",
@@ -503,7 +529,7 @@
         "location": "src/parsers/carrier_payloads.py",
         "right_action": true,
         "right_target": true,
-        "right_change": true,
+        "right_change": false,
         "has_patch": true,
         "patch_check_status": "supported",
         "patch_check_notes": [
@@ -515,7 +541,7 @@
         "has_risks": true,
         "has_validation": true,
         "has_rollback": true,
-        "fix_score": 1.0,
+        "fix_score": 0.875,
         "human_rating": null,
         "human_reason": null
       }
@@ -1563,7 +1589,7 @@
           "Added name(s) not seen in the retrieved records, please confirm: NUMERIC"
         ],
         "patch_check_ok": true,
-        "changed_lines": 3,
+        "changed_lines": 4,
         "has_justification": true,
         "has_risks": true,
         "has_validation": true,

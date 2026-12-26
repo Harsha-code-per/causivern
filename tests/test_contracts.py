@@ -356,9 +356,9 @@ def test_timestamp_normalization_overflow(package, timestamp):
 def test_legacy_recorded_evidence_package_still_validates():
     from pathlib import Path
 
+    # Recorded on 23 December, before the justification and patch check existed.
     raw = (
-        Path(__file__).resolve().parents[1]
-        / "docs/evidence/sql-join-fanout/package.json"
+        Path(__file__).parent / "fixtures" / "package-before-level-2.json"
     ).read_bytes()
     loaded = ApprovalPackage.model_validate_json(raw)
     assert loaded.schema_version == "1.0"

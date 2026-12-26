@@ -13,6 +13,7 @@ import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
 from causivern_agent.model_pool import ModelPool, pool_config_from_env
@@ -22,6 +23,9 @@ from causivern_agent.render import render_markdown
 from causivern_connectors.bundles import BundleAdapter
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "evaluations"))
+from run_robustness import build_variations
+
 UNSEEN = ROOT / "evaluations" / "unseen"
 SCENARIOS = ROOT / "evaluations" / "dataset" / "scenarios"
 OUTPUT = ROOT / "docs" / "evidence"
@@ -38,17 +42,28 @@ RUNS = {
     "injection-in-log": SCENARIOS / "injection-in-log.json",
     "secret-in-log": SCENARIOS / "secret-in-log.json",
 }
+# The same incident as `pipeline-1`, but three alerts fire for it.
+SEVERAL_ALERTS = "several-alerts"
 
 
-async def record(name: str, path: Path, pool: ModelPool) -> None:
+def _bundle(name: str) -> dict[str, Any]:
+    if name == SEVERAL_ALERTS:
+        return next(
+            case["bundle"]
+            for case in build_variations()
+            if case["id"] == "multi-alert-grouped"
+        )
+    data = json.loads(RUNS[name].read_text())
+    return data.get("bundle", data)
+
+
+async def record(name: str, pool: ModelPool) -> None:
     folder = OUTPUT / name
     if folder.exists():
         print(f"skip {name}: already recorded")
         return
-    data = json.loads(path.read_text())
-    bundle = data.get("bundle", data)
     result, checkpoint = await run_resumable_investigation(
-        BundleAdapter.from_json(json.dumps(bundle).encode()),
+        BundleAdapter.from_json(json.dumps(_bundle(name)).encode()),
         redact,
         run_id=uuid5(NAMESPACE_URL, f"causivern:evidence:{name}"),
         model_pool=pool,
@@ -78,8 +93,8 @@ async def main(names: list[str]) -> None:
     if config is None:
         raise SystemExit("Set CAUSIVERN_FREE_MODELS=1 and at least one provider key.")
     pool = ModelPool(config)
-    for name in names or RUNS:
-        await record(name, RUNS[name], pool)
+    for name in names or (*RUNS, SEVERAL_ALERTS):
+        await record(name, pool)
 
 
 if __name__ == "__main__":

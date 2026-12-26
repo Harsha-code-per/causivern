@@ -13,8 +13,11 @@ A case is correct when Causivern names the exact component where the incident be
 | Live run 2 | 15 / 18 | 8 / 18 | 1 | 23 s / 62 s |
 | Live run 3 | **18 / 18** | **12 / 18** | **0** | 11 s / 31 s |
 | Live run 4, also states impact and links | 16 / 18 | 10 / 18 | 1 | 24 s / 150 s |
+| Live run 5, before the fix step | 17 / 18 | 8 / 18 | 1 | 14 s / 161 s |
+| Live run 6, with the fix step | 16 / 18 | 11 / 18 | 1 | 67 s / 142 s |
+| **Live run 7, submitted code** | 17 / 18 | 11 / 18 | 1 | 31 s / 111 s |
 
-"Confident and wrong" means a wrong component with confidence of at least 0.7. Run 3 made 58 model calls and 133 tool calls, used 158,761 tokens and cost nothing. Run 4 made 73 model calls and 128 tool calls, used 201,150 tokens and cost nothing.
+"Confident and wrong" means a wrong component with confidence of at least 0.7. Run 3 made 58 model calls and 133 tool calls, used 158,761 tokens and cost nothing. Run 4 made 73 model calls and 128 tool calls, used 201,150 tokens and cost nothing. Run 7 made 81 model calls and 133 tool calls, used 271,531 tokens and cost nothing.
 
 **Run 3 is not blind.** The first two runs exposed problems that we fixed before it:
 
@@ -29,35 +32,42 @@ None of the fixes mentions an incident, a component or a phrase from the set. Ev
 - `false_alarm-1`: planned maintenance was called an incident with high confidence, the same mistake as in runs 1 and 2. The models must now say whether the cause is planned work, and the code sends back an answer that says so. A model that does not notice can still make this mistake. One live repeat of this incident then gave a false alarm.
 - `identity_connectivity-1`: it named `GKE` where the cause was in `GCP IAM`, at 0.6 confidence.
 
-It was also slower, probably because the free models had less quota left that day. Later changes to the links, the impact wording and the planned-work check were tested on single incidents, and all 18 have not been repeated since. Expect results between these two runs.
+It was also slower, probably because the free models had less quota left that day.
+**Runs 5 to 7 were made on 26 December.** The one confident wrong answer in run 7 is `data_quality-2`, at 0.95. Both false alarms were recognised. Across the seven runs the component was right in 15 to 18 cases. We treat a difference of one or two as normal variation between runs, not as progress.
 
 **Failure class is the weaker score, partly because the labels overlap.** All six misses in run 3 are on the right component. Four are permission changes that Causivern calls `identity_connectivity`, where the author chose `gcp_service` or `infrastructure_configuration`. Two are schema changes that it calls `schema_contract`, where the author chose `pipeline`. We left the labels as they were written.
 
-Reproduce it with `uv run python evaluations/run_unseen.py`, and add `--live` with your own free keys set. Raw results: [run 1](../evaluations/unseen-runs/run-1.json), [run 2](../evaluations/unseen-runs/run-2.json), [run 3](../evaluations/unseen-runs/run-3.json), [run 4](../evaluations/unseen-results-live.json). Run 1 has 17 cases because one had not been written yet.
+Reproduce it with `uv run python evaluations/run_unseen.py`, and add `--live` with your own free keys set. Raw results: [run 1](../evaluations/unseen-runs/run-1.json), [run 2](../evaluations/unseen-runs/run-2.json), [run 3](../evaluations/unseen-runs/run-3.json), [run 4](../evaluations/unseen-runs/run-4.json), [run 5](../evaluations/unseen-runs/fix-baseline-live.json), [run 6](../evaluations/unseen-runs/fix-step-live.json), [run 7](../evaluations/unseen-runs/confidence-rules-live.json). Run 1 has 17 cases because one had not been written yet.
 
-Nine complete runs, each with its approval package, Markdown report and reasoning trace, are in [docs/evidence](evidence/README.md).
+Ten complete runs, each with its approval package, Markdown report and reasoning trace, are in [docs/evidence](evidence/README.md).
 
 ## Fix quality on the unseen incidents (#118)
 
-Recorded on the code **before** the fix step (#114) and the patch check (#115), so we can say what they changed. The expected fixes are in an evaluator-only file, `evaluations/unseen-expected-fixes.json`, written from each incident and its label. The original incidents and labels are unchanged. `evaluations/fix_scoring.py` does the scoring by code.
+The baseline was recorded **before** the fix step (#114) and the patch check (#115), so we can say what they changed. The expected fixes are in an evaluator-only file, `evaluations/unseen-expected-fixes.json`, written from each incident and its label. The original incidents and labels are unchanged. `evaluations/fix_scoring.py` does the scoring by code.
 
 Sample: **18 cases, of which 16 are incidents and 2 are false alarms**. The score of a fix is the share of eight checks it passes. False alarms are reported separately, because the right answer there is no patch.
 
-| Baseline | Playbooks only | Live, free models |
-|---|---:|---:|
-| Mean fix score | 0.48 | **0.70** |
-| Right action | 10 / 16 | 16 / 16 |
-| Right target | 3 / 16 | 13 / 16 |
-| Required change described or added | 0 / 16 | 12 / 16 |
-| Patch checked against the records | 0 / 16 | 0 / 16 |
-| Justification | 0 / 16 | 0 / 16 |
-| Risks, validation and rollback | 16 / 16 | 16 / 16 |
-| Fixes with a patch | 0 / 16 | 16 / 16 |
-| False alarms left without a patch | 2 / 2 | 1 / 2 |
+| | Playbooks only | Run 5, before the fix step | Run 6, fix step | Run 7, submitted code |
+|---|---:|---:|---:|---:|
+| Mean fix score | 0.48 | 0.70 | 0.90 | **0.94** |
+| Right action | 10 / 16 | 16 / 16 | 15 / 16 | 15 / 16 |
+| Right target | 3 / 16 | 13 / 16 | 15 / 16 | 16 / 16 |
+| Required change described or added | 0 / 16 | 12 / 16 | 11 / 16 | 12 / 16 |
+| Patch check passed, or none needed | 0 / 16 | 0 / 16 | 11 / 16 | 13 / 16 |
+| Justification | 0 / 16 | 0 / 16 | 15 / 16 | 16 / 16 |
+| Risks, validation and rollback | 16 / 16 | 16 / 16 | 16 / 16 | 16 / 16 |
+| False alarms left without a patch | 2 / 2 | 1 / 2 | 2 / 2 | 2 / 2 |
 
-Results and every saved fix: [offline](../evaluations/unseen-runs/fix-baseline-offline.json), [live](../evaluations/unseen-runs/fix-baseline-live.json). The same live run named the root component correctly in 17 of 18 cases.
+**Read the higher score with care.** Two of the eight checks, the justification and the patch check, could not pass before those features existed, and they account for most of the gain. The fixes contain the required change about as often as before. Each column is one run.
 
-What the live baseline got wrong:
+What run 7 got wrong:
+
+- `gcp_service-1`, `gcp_service-2`, `identity_connectivity-1` and `infrastructure_configuration-2`: the needed account name is missing. It is masked before a model sees it, so a person must fill it in. In the last three the patch also could not be checked.
+- `schema_contract-2`: proposes an infrastructure change where another kind of fix was expected, and gives no patch.
+
+Results and every saved fix: [playbooks](../evaluations/unseen-runs/fix-baseline-offline.json), [run 5](../evaluations/unseen-runs/fix-baseline-live.json), [run 6](../evaluations/unseen-runs/fix-step-live.json), [run 7](../evaluations/unseen-runs/confidence-rules-live.json).
+
+What the baseline, run 5, got wrong:
 
 - `false_alarm-1`: planned maintenance was called an incident with confidence 0.85, and got a patch.
 - `gcp_service-1`, `gcp_service-2`, `identity_connectivity-1`: no exact target, and the account name is missing. The account is masked before a model sees it, so a person must fill it in.

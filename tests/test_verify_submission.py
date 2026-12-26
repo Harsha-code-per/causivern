@@ -1,7 +1,9 @@
-"""Offline tests for the Level 1 submission preflight script (#16)."""
+"""Offline tests for the submission preflight script (#16)."""
 
 from __future__ import annotations
 
+import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -17,6 +19,8 @@ def test_preflight_passes_offline_with_full_citation_integrity() -> None:
     assert report["ok"] is True
     assert report["missing_docs"] == []
     assert report["label_isolation_issues"] == []
+    assert report["recorded_packages"] == 10
+    assert report["recorded_package_issues"] == []
     assert report["scenarios"] == 15
     assert report["traces_validated"] == 15
     assert report["scenario_label_coverage"] is True
@@ -24,6 +28,34 @@ def test_preflight_passes_offline_with_full_citation_integrity() -> None:
     assert report["claims_cited"] == report["claims_total"]
     assert report["metrics"]["secret_leaks"] == 0  # type: ignore[index]
     assert all(report["metrics"]["gates"].values())  # type: ignore[index]
+
+
+def test_recorded_packages_must_hold_the_level_two_fields(tmp_path: Path) -> None:
+    source = ROOT / "docs" / "evidence" / "sql-join-fanout"
+    folder = tmp_path / "docs" / "evidence" / "case"
+    shutil.copytree(source, folder)
+    check = verify_submission._check_recorded_packages
+    assert check(tmp_path) == (1, [])
+
+    package = json.loads((folder / "package.json").read_text())
+    del package["approval_status"]
+    package["recommendations"][0]["justification"] = None
+    package["recommendations"][0]["patch_check"] = None
+    (folder / "package.json").write_text(json.dumps(package))
+    report = (folder / "package.md").read_text().replace("## Decision", "")
+    (folder / "package.md").write_text(report + "planted")
+    assert check(tmp_path, ("planted",))[1] == [
+        "case: no approval status",
+        "case: the report does not show the decision",
+        "case: the fix has no justification",
+        "case: the fix has no patch check",
+        "case: holds a planted secret",
+    ]
+
+    (folder / "trace.json").unlink()
+    assert "could not be read" in check(tmp_path)[1][0]
+    shutil.rmtree(folder)
+    assert check(tmp_path) == (0, ["no recorded packages"])
 
 
 def test_preflight_requires_final_deliverable_docs() -> None:

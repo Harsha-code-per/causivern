@@ -28,10 +28,29 @@ from run_offline import predict_all, report
 from run_unseen import UNSEEN, run_case
 
 OUTPUT = ROOT / "apps" / "web" / "lib" / "proof.json"
-# The recorded live run of evaluations/run_unseen.py. Only a person re-records it.
-LIVE = EVAL_DIR / "unseen-results-live.json"
-# Every earlier complete run is kept, so the page shows more than the best one.
-EARLIER = EVAL_DIR / "unseen-runs"
+# Every complete live run of evaluations/run_unseen.py, oldest first, so the page shows
+# more than the best one. The last is the submitted code. Only a person re-records it.
+SAVED = EVAL_DIR / "unseen-runs"
+BEFORE_FIX_STEP = SAVED / "fix-baseline-live.json"
+RUNS = [
+    *(SAVED / f"run-{number}.json" for number in range(1, 5)),
+    BEFORE_FIX_STEP,
+    SAVED / "fix-step-live.json",
+    SAVED / "confidence-rules-live.json",
+]
+
+
+def fixes(path: Path) -> dict[str, Any]:
+    scoring = json.loads(path.read_text())["summary"]["fix_scoring"]
+    metrics = scoring["incident_metrics"]
+    return {
+        "incidents": scoring["incident_cases"],
+        "mean_score": metrics["mean_fix_score"],
+        **{key: value["count"] for key, value in metrics["criteria"].items()},
+        "false_alarms": scoring["false_alarm_cases"],
+        "false_alarms_without_patch": scoring["false_alarms"]["no_patch_correct"],
+        "rated_by_a_person": scoring["human_ratings"]["rated_cases"],
+    }
 
 
 async def unseen() -> dict[str, Any]:
@@ -41,8 +60,7 @@ async def unseen() -> dict[str, Any]:
         await run_case(path, None, gate, quiet=True)
         for path in sorted(UNSEEN.glob("*.json"))
     ]
-    live = json.loads(LIVE.read_text())
-    runs = [*sorted(EARLIER.glob("run-*.json")), LIVE]
+    live = json.loads(RUNS[-1].read_text())
     return {
         "offline": {
             "cases": len(rows),
@@ -63,8 +81,13 @@ async def unseen() -> dict[str, Any]:
                     "median_seconds",
                 )
             }
-            for summary in (json.loads(path.read_text())["summary"] for path in runs)
+            for summary in (json.loads(path.read_text())["summary"] for path in RUNS)
         ],
+        "fixes": {
+            "playbooks": fixes(SAVED / "fix-baseline-offline.json"),
+            "before": fixes(BEFORE_FIX_STEP),
+            "now": fixes(RUNS[-1]),
+        },
         "live": {
             key: live["summary"][key]
             for key in (

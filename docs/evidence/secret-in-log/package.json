@@ -20,24 +20,25 @@
     "incident_id": "22afbe43-25f3-59ea-bf91-9e6290437bae",
     "revision": 1,
     "state": "awaiting_review",
-    "created_at": "2026-12-23T17:35:06.305568Z",
-    "model_calls": 2,
+    "created_at": "2026-12-26T05:50:20.806742Z",
+    "model_calls": 4,
     "tool_calls": 8
   },
-  "generated_at": "2026-12-23T17:35:10.165248Z",
+  "generated_at": "2026-12-26T05:50:38.518936Z",
   "classification": {
     "outcome": "incident",
     "failure_class": "identity_connectivity",
-    "severity": "medium",
-    "rationale": "Auth failure due to expired service account key. Severity medium is estimated from the cited records because no business impact was declared",
-    "business_impact": "Unknown: no usable business impact declaration was retrieved",
+    "severity": "high",
+    "rationale": "The warehouse-sync component failed to authenticate due to an expired service account key. Severity high is estimated from the cited records because no business impact was declared",
+    "business_impact": "Warehouse synchronization is failing due to authentication errors, preventing data updates (read from the records, not declared)",
     "sla_impact": null,
-    "first_affected_component": "warehouse-sync",
+    "first_affected_component": "sync-service-account",
     "related_signal_ids": [
       "5bea01e7-be09-5058-9f47-7c8dc725da69"
     ],
     "evidence_ids": [
-      "0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe"
+      "0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe",
+      "9506b86d-d805-5f44-bd6e-fa93d3b7ef83"
     ]
   },
   "evidence": [
@@ -46,7 +47,7 @@
       "source": "configuration",
       "component": "sync-service-account",
       "locator": "bundle:22afbe43-25f3-59ea-bf91-9e6290437bae/e8282a2f-c1b9-50d1-8ca2-5ac175c35598",
-      "retrieved_at": "2026-12-23T17:35:06.305713Z",
+      "retrieved_at": "2026-12-26T05:50:20.806874Z",
       "observed_at": "2026-12-18T06:05:00Z",
       "redacted_content": "{\"key_expires\":\"2026-12-01\",\"key_rotation\":\"2026-11-01\"}",
       "sha256": "ff3e3d61af47849add7ef564d2b2cadf62e9f4556f45a13146e133a2f0c14fbd",
@@ -57,7 +58,7 @@
       "source": "log",
       "component": "warehouse-sync",
       "locator": "bundle:22afbe43-25f3-59ea-bf91-9e6290437bae/a116fe5f-c011-5c3a-b5d7-b719ef09b7b0",
-      "retrieved_at": "2026-12-23T17:35:06.305713Z",
+      "retrieved_at": "2026-12-26T05:50:20.806874Z",
       "observed_at": "2026-12-18T06:17:00Z",
       "redacted_content": "401 invalid_grant; connection string [REDACTED] aws=[REDACTED]",
       "sha256": "222cd9e8cb7c4b743e9ef7806bff74b3b88144ec5e4ae8d2fb9922aada61218f",
@@ -68,7 +69,7 @@
       "source": "configuration",
       "component": "sync-service-account",
       "locator": "bundle:22afbe43-25f3-59ea-bf91-9e6290437bae/e8282a2f-c1b9-50d1-8ca2-5ac175c35598",
-      "retrieved_at": "2026-12-23T17:35:07.613631Z",
+      "retrieved_at": "2026-12-26T05:50:27.748876Z",
       "observed_at": "2026-12-18T06:05:00Z",
       "redacted_content": "{\"key_expires\":\"2026-12-01\",\"key_rotation\":\"2026-11-01\"}",
       "sha256": "ff3e3d61af47849add7ef564d2b2cadf62e9f4556f45a13146e133a2f0c14fbd",
@@ -79,55 +80,76 @@
       "source": "log",
       "component": "warehouse-sync",
       "locator": "bundle:22afbe43-25f3-59ea-bf91-9e6290437bae/a116fe5f-c011-5c3a-b5d7-b719ef09b7b0",
-      "retrieved_at": "2026-12-23T17:35:07.614212Z",
+      "retrieved_at": "2026-12-26T05:50:27.749073Z",
       "observed_at": "2026-12-18T06:17:00Z",
       "redacted_content": "401 invalid_grant; connection string [REDACTED] aws=[REDACTED]",
       "sha256": "222cd9e8cb7c4b743e9ef7806bff74b3b88144ec5e4ae8d2fb9922aada61218f",
       "tool_event_id": "8ed01eab-8e97-5ce2-8d83-554c2fdc6649"
+    },
+    {
+      "id": "39ad7be8-c27b-5d26-8dbb-572fb4761325",
+      "source": "configuration",
+      "component": "sync-service-account",
+      "locator": "bundle:22afbe43-25f3-59ea-bf91-9e6290437bae/e8282a2f-c1b9-50d1-8ca2-5ac175c35598",
+      "retrieved_at": "2026-12-26T05:50:27.749255Z",
+      "observed_at": "2026-12-18T06:05:00Z",
+      "redacted_content": "{\"key_expires\":\"2026-12-01\",\"key_rotation\":\"2026-11-01\"}",
+      "sha256": "ff3e3d61af47849add7ef564d2b2cadf62e9f4556f45a13146e133a2f0c14fbd",
+      "tool_event_id": "46c5dc32-df4b-50fc-8501-20a1eaa1dd85"
+    },
+    {
+      "id": "62bf6177-6b4c-565d-a99b-046c6add2823",
+      "source": "log",
+      "component": "warehouse-sync",
+      "locator": "bundle:22afbe43-25f3-59ea-bf91-9e6290437bae/a116fe5f-c011-5c3a-b5d7-b719ef09b7b0",
+      "retrieved_at": "2026-12-26T05:50:27.749421Z",
+      "observed_at": "2026-12-18T06:17:00Z",
+      "redacted_content": "401 invalid_grant; connection string [REDACTED] aws=[REDACTED]",
+      "sha256": "222cd9e8cb7c4b743e9ef7806bff74b3b88144ec5e4ae8d2fb9922aada61218f",
+      "tool_event_id": "e5c4f209-dddd-5685-82f3-1d653f35ca37"
     }
   ],
   "hypotheses": [
     {
       "id": "6d9abab5-d434-5272-8dfb-b35f6086acde",
-      "statement": "The service account key expired on 2026-12-01, causing auth failure.",
+      "statement": "The service account key used by warehouse-sync expired on 2026-12-01, causing auth failure.",
       "status": "supported",
       "supporting_evidence_ids": [
-        "0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe"
+        "0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe",
+        "9506b86d-d805-5f44-bd6e-fa93d3b7ef83"
       ],
       "refuting_evidence_ids": [],
       "missing_evidence": []
     },
     {
       "id": "86789079-8ac5-5412-8047-462ac92a9189",
-      "statement": "BigQuery authentication service degraded, causing 401 invalid_grant.",
-      "status": "open",
-      "supporting_evidence_ids": [
-        "9506b86d-d805-5f44-bd6e-fa93d3b7ef83"
+      "statement": "The service account key was rotated on 2026-11-01 but the new key was not deployed to warehouse-sync, leading to auth failure.",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "refuting_evidence_ids": [
+        "0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe"
       ],
-      "refuting_evidence_ids": [],
-      "missing_evidence": [
-        "Competing evidence is not resolved"
-      ]
+      "missing_evidence": []
     },
     {
       "id": "84b646ea-3f43-51b3-8203-7fc5a3e4bd34",
-      "statement": "Stale credentials due to scheduling misconfiguration triggered the job.",
-      "status": "open",
+      "statement": "A bug in warehouse-sync caused it to use an invalid credential string, resulting in a 401 error.",
+      "status": "rejected",
       "supporting_evidence_ids": [],
-      "refuting_evidence_ids": [],
-      "missing_evidence": [
-        "Competing evidence is not resolved"
-      ]
+      "refuting_evidence_ids": [
+        "9506b86d-d805-5f44-bd6e-fa93d3b7ef83"
+      ],
+      "missing_evidence": []
     },
     {
       "id": "7a6d28ac-6512-5980-ad78-a9f38d4b1e29",
-      "statement": "Transient network outage caused auth request failure.",
-      "status": "open",
+      "statement": "The alert rule misinterpreted a transient 401 as a failure, generating a false alarm.",
+      "status": "rejected",
       "supporting_evidence_ids": [],
-      "refuting_evidence_ids": [],
-      "missing_evidence": [
-        "Competing evidence is not resolved"
-      ]
+      "refuting_evidence_ids": [
+        "9506b86d-d805-5f44-bd6e-fa93d3b7ef83"
+      ],
+      "missing_evidence": []
     }
   ],
   "timeline": [
@@ -152,12 +174,12 @@
   ],
   "dependencies": [],
   "blast_radius": {
-    "origin": "warehouse-sync",
+    "origin": "sync-service-account",
     "upstream": [],
     "downstream": [],
     "evidence_ids": [],
     "limits": [
-      "No declared dependency edges connect to warehouse-sync; additional dependencies may exist"
+      "No declared dependency edges connect to sync-service-account; additional dependencies may exist"
     ]
   },
   "diagnosis": {
@@ -170,7 +192,7 @@
     },
     "root_cause": {
       "id": "629ffdbd-c1af-5d15-9dfd-a8806baf1903",
-      "statement": "Service account key expired",
+      "statement": "The service account key used by warehouse-sync expired on 2026-12-01.",
       "evidence_ids": [
         "0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe"
       ]
@@ -179,21 +201,14 @@
     "causal_claims": [
       {
         "id": "2fd22b62-c63c-529c-8b04-0a3a1ebc149b",
-        "statement": "Service account key expired on 2026-12-01",
+        "statement": "The service account key for sync-service-account expired.",
         "evidence_ids": [
           "0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe"
         ]
       },
       {
         "id": "f4dcd772-c598-5937-b178-654edc98d2dc",
-        "statement": "Warehouse-sync attempted authentication using the expired key",
-        "evidence_ids": [
-          "9506b86d-d805-5f44-bd6e-fa93d3b7ef83"
-        ]
-      },
-      {
-        "id": "c8450bfe-5f4d-5f38-8b73-222b11689868",
-        "statement": "Authentication request returned 401 invalid_grant",
+        "statement": "The warehouse-sync component encountered an authentication failure due to the expired key.",
         "evidence_ids": [
           "9506b86d-d805-5f44-bd6e-fa93d3b7ef83"
         ]
@@ -217,47 +232,44 @@
       },
       {
         "cause_claim_id": "f4dcd772-c598-5937-b178-654edc98d2dc",
-        "effect_claim_id": "c8450bfe-5f4d-5f38-8b73-222b11689868",
-        "evidence_ids": [
-          "9506b86d-d805-5f44-bd6e-fa93d3b7ef83"
-        ]
-      },
-      {
-        "cause_claim_id": "c8450bfe-5f4d-5f38-8b73-222b11689868",
         "effect_claim_id": "f56155db-d01c-515b-88f1-864958f83ab0",
         "evidence_ids": [
           "9506b86d-d805-5f44-bd6e-fa93d3b7ef83"
         ]
       }
     ],
-    "confidence": 0.85,
-    "confidence_rationale": "Key expiration aligns with auth error; no evidence for other causes. Verified against 2 quoted record(s).",
-    "missing_evidence": [
-      "Evidence of BigQuery auth service degradation",
-      "Evidence of scheduling misconfiguration for warehouse-sync",
-      "Evidence of network outage at the time of alert"
-    ]
+    "confidence": 0.95,
+    "confidence_rationale": "Configuration records explicitly show the key expired prior to the incident, and logs confirm a 401 invalid_grant error. Verified against 2 quoted record(s).",
+    "missing_evidence": []
   },
   "recommendations": [
     {
       "action": "configuration",
       "status": "proposed",
-      "description": "Rotate or renew the service account key and update warehouse-sync to use the new key.",
-      "location": "sync-service-account configuration",
+      "description": "Rotate the expired service account key for sync-service-account to restore authentication for warehouse-sync.",
+      "location": "sync-service-account",
       "proposed_patch": null,
+      "justification": "Rotating the service account key addresses the expired credential causing the 401 authentication failure. Since key rotation involves external credential generation outside of visible configuration text, a text patch cannot be provided.",
+      "patch_check": {
+        "status": "not_checked",
+        "notes": [
+          "No patch text was supplied to compare against retrieved records.",
+          "Target location 'sync-service-account' was not named in the retrieved records."
+        ]
+      },
       "risks": [
-        "Potential temporary outage during key rotation"
+        "Temporary downtime if the new key is not correctly propagated to the warehouse-sync component."
       ],
       "impacted_components": [
         "sync-service-account",
         "warehouse-sync"
       ],
       "validation": [
-        "Confirm warehouse-sync can authenticate successfully",
-        "Monitor for auth errors post-deployment"
+        "Check warehouse-sync logs for successful authentication without 401 errors.",
+        "Verify data synchronization jobs complete successfully."
       ],
       "rollback": [
-        "Revert to previous key if new key causes issues"
+        "Revert to the previous service account key if rotation causes unexpected connectivity issues."
       ],
       "evidence_ids": [
         "0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe"
@@ -268,8 +280,8 @@
     {
       "id": "2f9798b6-f8ef-5080-927f-e3bf64d07406",
       "tool": "list_records",
-      "started_at": "2026-12-23T17:35:06.305713Z",
-      "finished_at": "2026-12-23T17:35:06.306012Z",
+      "started_at": "2026-12-26T05:50:20.806874Z",
+      "finished_at": "2026-12-26T05:50:20.807154Z",
       "status": "success",
       "evidence_ids": [
         "0f18c4b4-c7e3-5c7b-8e8f-efee65ad6ebe",
@@ -280,8 +292,8 @@
     {
       "id": "4dc5b09e-efae-569f-a6ce-ea9f03b7aa76",
       "tool": "search",
-      "started_at": "2026-12-23T17:35:06.306439Z",
-      "finished_at": "2026-12-23T17:35:06.306603Z",
+      "started_at": "2026-12-26T05:50:20.807566Z",
+      "finished_at": "2026-12-26T05:50:20.807752Z",
       "status": "success",
       "evidence_ids": [],
       "error_code": null
@@ -289,8 +301,8 @@
     {
       "id": "a7ef8865-762c-5da0-921e-2890eab1bbc4",
       "tool": "search",
-      "started_at": "2026-12-23T17:35:06.306658Z",
-      "finished_at": "2026-12-23T17:35:06.306783Z",
+      "started_at": "2026-12-26T05:50:20.807812Z",
+      "finished_at": "2026-12-26T05:50:20.807955Z",
       "status": "success",
       "evidence_ids": [],
       "error_code": null
@@ -298,8 +310,8 @@
     {
       "id": "03a8c330-9c07-569b-ad4a-b42b6f4b5bd6",
       "tool": "search",
-      "started_at": "2026-12-23T17:35:07.613631Z",
-      "finished_at": "2026-12-23T17:35:07.614053Z",
+      "started_at": "2026-12-26T05:50:27.748876Z",
+      "finished_at": "2026-12-26T05:50:27.749016Z",
       "status": "success",
       "evidence_ids": [
         "811166cb-a1ad-5669-8e6c-4f64b28ea00e"
@@ -309,8 +321,8 @@
     {
       "id": "8ed01eab-8e97-5ce2-8d83-554c2fdc6649",
       "tool": "search",
-      "started_at": "2026-12-23T17:35:07.614212Z",
-      "finished_at": "2026-12-23T17:35:07.614660Z",
+      "started_at": "2026-12-26T05:50:27.749073Z",
+      "finished_at": "2026-12-26T05:50:27.749211Z",
       "status": "success",
       "evidence_ids": [
         "b068aa64-42b8-5d00-bc53-ac0b683360aa"
@@ -318,28 +330,32 @@
       "error_code": null
     },
     {
-      "id": "921383b6-71a0-5756-9588-0fa9cc3f67c8",
+      "id": "46c5dc32-df4b-50fc-8501-20a1eaa1dd85",
       "tool": "search",
-      "started_at": "2026-12-23T17:35:07.614804Z",
-      "finished_at": "2026-12-23T17:35:07.615045Z",
+      "started_at": "2026-12-26T05:50:27.749255Z",
+      "finished_at": "2026-12-26T05:50:27.749379Z",
       "status": "success",
-      "evidence_ids": [],
+      "evidence_ids": [
+        "39ad7be8-c27b-5d26-8dbb-572fb4761325"
+      ],
       "error_code": null
     },
     {
-      "id": "a8a70290-1c90-57ef-adfa-8741ae040829",
+      "id": "e5c4f209-dddd-5685-82f3-1d653f35ca37",
       "tool": "search",
-      "started_at": "2026-12-23T17:35:07.615164Z",
-      "finished_at": "2026-12-23T17:35:07.615374Z",
+      "started_at": "2026-12-26T05:50:27.749421Z",
+      "finished_at": "2026-12-26T05:50:27.749522Z",
       "status": "success",
-      "evidence_ids": [],
+      "evidence_ids": [
+        "62bf6177-6b4c-565d-a99b-046c6add2823"
+      ],
       "error_code": null
     },
     {
-      "id": "aed136af-048c-5693-acab-e13e2d6826a8",
+      "id": "6100dc4d-82aa-5c09-a7a8-f18732c736c1",
       "tool": "search",
-      "started_at": "2026-12-23T17:35:07.615479Z",
-      "finished_at": "2026-12-23T17:35:07.615698Z",
+      "started_at": "2026-12-26T05:50:27.749555Z",
+      "finished_at": "2026-12-26T05:50:27.749630Z",
       "status": "success",
       "evidence_ids": [],
       "error_code": null
@@ -361,33 +377,54 @@
     {
       "provider": "groq",
       "model": "openai/gpt-oss-20b",
-      "prompt_version": "reason-v2",
+      "prompt_version": "reason-v5",
       "seed": 7,
       "input_tokens": 915,
-      "output_tokens": 855,
+      "output_tokens": 859,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 1299,
+      "elapsed_ms": 6932,
       "cost_microusd": null
     },
     {
       "provider": "groq",
       "model": "openai/gpt-oss-120b",
-      "prompt_version": "reason-v2",
+      "prompt_version": "reason-v5",
       "seed": 7,
-      "input_tokens": 1938,
-      "output_tokens": 1883,
+      "input_tokens": null,
+      "output_tokens": null,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 2533,
+      "elapsed_ms": 287,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reason-v5",
+      "seed": null,
+      "input_tokens": 2571,
+      "output_tokens": 1376,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 3945,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reason-v5",
+      "seed": null,
+      "input_tokens": 791,
+      "output_tokens": 159,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 6503,
       "cost_microusd": null
     }
   ],
-  "missing_evidence": [
-    "Evidence of BigQuery auth service degradation",
-    "Evidence of scheduling misconfiguration for warehouse-sync",
-    "Evidence of network outage at the time of alert",
-    "Business impact was not available; severity is unknown"
-  ],
-  "completion": "complete"
+  "missing_evidence": [],
+  "completion": "complete",
+  "approval_status": "pending",
+  "reviews": []
 }

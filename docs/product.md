@@ -46,7 +46,7 @@ Pricing per investigation follows the value: a team pays when an incident is exp
 |---|---|---|
 | For | Seeing how it works in a minute | Using it on a real incident |
 | Needs | Nothing | An email and a password |
-| Data | Nine recorded agent runs and three small samples | Your own private workspace, with samples to start from |
+| Data | Ten recorded agent runs and three small samples | Your own private workspace, with samples to start from |
 | Investigations | Replayed | Live |
 | Decisions | Read-only | Recorded |
 

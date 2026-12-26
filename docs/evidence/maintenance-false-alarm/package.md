@@ -15,7 +15,7 @@ Approval records a decision. It never applies the change.
 - Severity: low
 - First affected component: dbt
 - Classification evidence: [19ab51f7-831e-51ee-82cf-ee88b592699b](#evidence-19ab51f7-831e-51ee-82cf-ee88b592699b), [830ebcde-6717-553d-8efb-5809677a71b9](#evidence-830ebcde-6717-553d-8efb-5809677a71b9)
-- Rationale: The dbt freshness check failed due to a scheduled weekly maintenance window at the upstream partner API \(apex\_freight\_v2\)\, which correctly returned HTTP 204 No Content and suppressed polling during the maintenance period \(06\:00\-10\:00 UTC\)\. False alarms are low severity and do not require impact data\.
+- Rationale: The lack of fresh records in \'carrier\_db\.raw\_manifests\' is entirely due to the partner API\'s scheduled weekly maintenance window \(06\:00 to 10\:00 UTC\)\, during which the ingestion service correctly received a 204 No Content response\. False alarms are low severity and do not require impact data\.
 - Business impact: unknown
 
 ## Diagnosis
@@ -30,18 +30,15 @@ No diagnosis was made. See missing evidence below.
 - No declared dependency edges connect to dbt\; additional dependencies may exist
 
 ## Hypotheses
-- The partner API is in a scheduled maintenance window\, returning HTTP 204 and no new data\. (supported)
-  - Supporting: [830ebcde-6717-553d-8efb-5809677a71b9](#evidence-830ebcde-6717-553d-8efb-5809677a71b9)
+- The partner API is in a scheduled maintenance window\, returning 204 No Content\, so no new records were ingested\. (supported)
+  - Supporting: [19ab51f7-831e-51ee-82cf-ee88b592699b](#evidence-19ab51f7-831e-51ee-82cf-ee88b592699b), [830ebcde-6717-553d-8efb-5809677a71b9](#evidence-830ebcde-6717-553d-8efb-5809677a71b9)
   - Refuting: None recorded
-- The recent deployment update to carrier\-ingest\-gateway introduced a bug that stops polling or misconfigures the endpoint\. (rejected)
+- The recent deployment update of carrier\-ingest\-gateway introduced a bug that prevented data polling\, causing stale data\. (rejected)
   - Supporting: None recorded
   - Refuting: [830ebcde-6717-553d-8efb-5809677a71b9](#evidence-830ebcde-6717-553d-8efb-5809677a71b9)
-- The dbt freshness check fails because the upstream ingestion pipeline did not load new data due to scheduling or resource issues\. (rejected)
+- The freshness check may be falsely flagging due to clock drift or misconfigured timestamp parsing\. (rejected)
   - Supporting: None recorded
-  - Refuting: [830ebcde-6717-553d-8efb-5809677a71b9](#evidence-830ebcde-6717-553d-8efb-5809677a71b9)
-- The freshness check may be misconfigured\, misinterpreting timestamps or thresholds\, causing a false alarm\. (rejected)
-  - Supporting: None recorded
-  - Refuting: [19ab51f7-831e-51ee-82cf-ee88b592699b](#evidence-19ab51f7-831e-51ee-82cf-ee88b592699b), [6a631087-7b23-54be-96c8-d9253ebca9c0](#evidence-6a631087-7b23-54be-96c8-d9253ebca9c0)
+  - Refuting: [830ebcde-6717-553d-8efb-5809677a71b9](#evidence-830ebcde-6717-553d-8efb-5809677a71b9), [6a631087-7b23-54be-96c8-d9253ebca9c0](#evidence-6a631087-7b23-54be-96c8-d9253ebca9c0)
 
 ## Recommendations
 
@@ -64,10 +61,10 @@ No change is proposed. Nothing in this package is applied.
 ## Tool events
 - 2f9798b6-f8ef-5080-927f-e3bf64d07406 · list\_records · success · [19ab51f7-831e-51ee-82cf-ee88b592699b](#evidence-19ab51f7-831e-51ee-82cf-ee88b592699b), [155b37c9-f0e0-50ae-b285-b4903e268669](#evidence-155b37c9-f0e0-50ae-b285-b4903e268669), [830ebcde-6717-553d-8efb-5809677a71b9](#evidence-830ebcde-6717-553d-8efb-5809677a71b9), [24ee1f61-efc7-5a8f-af8b-188f21a1e571](#evidence-24ee1f61-efc7-5a8f-af8b-188f21a1e571), [6fe446b5-e500-5460-b671-0c0520b0bf61](#evidence-6fe446b5-e500-5460-b671-0c0520b0bf61), [7d0a37d0-484c-5293-a3d4-074e588b86b5](#evidence-7d0a37d0-484c-5293-a3d4-074e588b86b5), [646a3d43-21ca-5650-93cd-8ba44e19bfa6](#evidence-646a3d43-21ca-5650-93cd-8ba44e19bfa6), [6a631087-7b23-54be-96c8-d9253ebca9c0](#evidence-6a631087-7b23-54be-96c8-d9253ebca9c0), [ea58ee82-9512-518b-91b3-91ef5a2a67f3](#evidence-ea58ee82-9512-518b-91b3-91ef5a2a67f3), [b2b45b18-5970-59cb-8d1f-62d3b5a325d3](#evidence-b2b45b18-5970-59cb-8d1f-62d3b5a325d3)
 - 57806cd2-3b99-5a9c-83ab-cd7b74e45b16 · search · success · [18a7cf0e-c7a6-595c-85bb-1189dadd67bf](#evidence-18a7cf0e-c7a6-595c-85bb-1189dadd67bf)
-- f27b7d9a-0489-5d39-8ec1-cac044afa6b5 · search · success · [fb159b5e-fa1c-5e4b-9e6d-972231bf1e16](#evidence-fb159b5e-fa1c-5e4b-9e6d-972231bf1e16)
+- b5b4cc67-4b35-5b0d-bb16-d005b20be65a · search · success · [c2804653-1369-543a-8c13-397ec556d79d](#evidence-c2804653-1369-543a-8c13-397ec556d79d)
 - e048a27a-992e-57f5-8a82-acd31ee31dcf · search · success · [7c8f0304-ded4-5869-a2e4-60e7fb8fe1f1](#evidence-7c8f0304-ded4-5869-a2e4-60e7fb8fe1f1)
 - 95e97e42-d55e-574a-811b-80cf3bd6e6bf · search · success · [b331bab1-3585-52b5-afae-8e24fda8ff31](#evidence-b331bab1-3585-52b5-afae-8e24fda8ff31), [af6faf3c-3fb3-5227-85bb-0c9918f31713](#evidence-af6faf3c-3fb3-5227-85bb-0c9918f31713)
-- e1760be8-65e6-546a-a95b-70ccb2e6b11c · search · success · [65343a41-f2f3-5d65-a76c-d1f75a8954bb](#evidence-65343a41-f2f3-5d65-a76c-d1f75a8954bb)
+- 9e61107c-2e7b-5a0c-883e-c6adc526ad36 · search · success · None recorded
 ## Missing evidence
 
 None recorded.
@@ -107,7 +104,7 @@ None recorded.
 ### Evidence 18a7cf0e-c7a6-595c-85bb-1189dadd67bf
 - log · GKE · digest 901e86bd16c85b9cf1d25ec33bea4858c74fdbbc85d49ba1031450bee068699b
 - Content: 2026\-12\-20T06\:00\:15\.102Z \[INFO\] carrier\-ingest\-gateway\-6d4b85994\-x7p2q\: Polling partner endpoint https\:​\/\/api\.apex\-logistics\-partner\.net\/v2\/manifests returned HTTP 204 No Content\. Header\: X\-Partner\-Status\: MAINTENANCE\_WINDOW \(06\:00\-10\:00 UTC\)\. Suppressing poll error retries\.
-### Evidence fb159b5e-fa1c-5e4b-9e6d-972231bf1e16
+### Evidence c2804653-1369-543a-8c13-397ec556d79d
 - log · GKE · digest 901e86bd16c85b9cf1d25ec33bea4858c74fdbbc85d49ba1031450bee068699b
 - Content: 2026\-12\-20T06\:00\:15\.102Z \[INFO\] carrier\-ingest\-gateway\-6d4b85994\-x7p2q\: Polling partner endpoint https\:​\/\/api\.apex\-logistics\-partner\.net\/v2\/manifests returned HTTP 204 No Content\. Header\: X\-Partner\-Status\: MAINTENANCE\_WINDOW \(06\:00\-10\:00 UTC\)\. Suppressing poll error retries\.
 ### Evidence 7c8f0304-ded4-5869-a2e4-60e7fb8fe1f1
@@ -119,9 +116,6 @@ None recorded.
 ### Evidence af6faf3c-3fb3-5227-85bb-0c9918f31713
 - change · GKE · digest 0074b8fa5a2fc8f9e8e859e2f154c7c2656dd670ad62b053ca54acfb4a437d42
 - Content: \{\"action\"\: \"deployment\_update\"\, \"cluster\"\: \"gke\-prod\-us\-central1\"\, \"namespace\"\: \"ingestion\"\, \"deployment\"\: \"carrier\-ingest\-gateway\"\, \"image\"\: \"gcr\.io\/logistics\-platform\/carrier\-ingest\:v3\.1\.4\-patch2\"\, \"deployed\_by\"\: \"ci\-runner\-bot\"\, \"status\"\: \"REVISION\_COMPLETED\"\}
-### Evidence 65343a41-f2f3-5d65-a76c-d1f75a8954bb
-- execution · dbt · digest 8eb32db7a7a33b8baeb2ccc956d52346dd4ea09c403ecef758a17fd28a139d33
-- Content: \{\"job\_name\"\: \"dbt\_source\_freshness\_check\"\, \"status\"\: \"FAIL\"\, \"freshness\_results\"\: \[\{\"source\_name\"\: \"carrier\_db\"\, \"table\_name\"\: \"raw\_manifests\"\, \"max\_loaded\_at\"\: \"2026\-12\-20T05\:56\:12Z\"\, \"snapshotted\_at\"\: \"2026\-12\-20T08\:48\:00Z\"\, \"age\_seconds\"\: 10308\, \"warn\_after\"\: 3600\, \"error\_after\"\: 7200\}\]\}
 
 ## Usage
 
@@ -130,12 +124,12 @@ None recorded.
 - Provider: deterministic · model playbook\-v1
   - Prompt version: playbook\-1
   - Model calls: 0 · tool calls: 6
-  - Elapsed: 4 ms
+  - Elapsed: 6 ms
 - Provider: groq · model openai\/gpt\-oss\-20b
-  - Prompt version: reason\-v2
+  - Prompt version: reason\-v5
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 2034 ms
+  - Elapsed: 6845 ms
 - Provider: gemini · model gemini\-3\.5\-flash\-lite
-  - Prompt version: reason\-v2
+  - Prompt version: reason\-v5
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 11558 ms
+  - Elapsed: 5757 ms

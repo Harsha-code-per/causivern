@@ -5,7 +5,7 @@
     "incident_id": "55bd6b21-06fc-571e-8e6d-d3e16a60099f",
     "revision": 1,
     "state": "awaiting_review",
-    "created_at": "2026-12-23T17:34:38.224458Z",
+    "created_at": "2026-12-26T05:49:41.991986Z",
     "model_calls": 2,
     "tool_calls": 6
   },
@@ -13,7 +13,7 @@
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
       "sequence": 1,
-      "occurred_at": "2026-12-23T17:34:38.224413Z",
+      "occurred_at": "2026-12-26T05:49:41.991898Z",
       "kind": "state",
       "summary": "Observed incident bundle and validated read-only scope",
       "evidence_ids": [],
@@ -22,7 +22,7 @@
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
       "sequence": 2,
-      "occurred_at": "2026-12-23T17:34:38.224537Z",
+      "occurred_at": "2026-12-26T05:49:41.992119Z",
       "kind": "state",
       "summary": "investigating",
       "evidence_ids": [],
@@ -31,7 +31,7 @@
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
       "sequence": 3,
-      "occurred_at": "2026-12-23T17:34:38.225890Z",
+      "occurred_at": "2026-12-26T05:49:41.994521Z",
       "kind": "tool",
       "summary": "read 10 records at offset 0",
       "evidence_ids": [
@@ -51,7 +51,7 @@
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
       "sequence": 4,
-      "occurred_at": "2026-12-23T17:34:38.228489Z",
+      "occurred_at": "2026-12-26T05:49:41.998129Z",
       "kind": "diagnosis",
       "summary": "partial",
       "evidence_ids": [],
@@ -60,7 +60,7 @@
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
       "sequence": 5,
-      "occurred_at": "2026-12-23T17:34:38.228495Z",
+      "occurred_at": "2026-12-26T05:49:41.998134Z",
       "kind": "recommendation",
       "summary": "Ask the owner of dbt to confirm the cause before any change",
       "evidence_ids": [],
@@ -69,7 +69,7 @@
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
       "sequence": 6,
-      "occurred_at": "2026-12-23T17:34:38.228499Z",
+      "occurred_at": "2026-12-26T05:49:41.998138Z",
       "kind": "state",
       "summary": "awaiting_review",
       "evidence_ids": [],
@@ -78,43 +78,34 @@
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
       "sequence": 7,
-      "occurred_at": "2026-12-23T17:34:40.270321Z",
+      "occurred_at": "2026-12-26T05:49:48.850877Z",
       "kind": "hypothesis",
-      "summary": "opened api_dependency in carrier-ingest-gateway: The partner API is in a scheduled maintenance window, returning HTTP 204 and no new data.",
+      "summary": "opened api_dependency in carrier-ingest-gateway: The partner API is in a scheduled maintenance window, returning 204 No Content, so no new records were ingested.",
       "evidence_ids": [],
       "tool_event_id": null
     },
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
       "sequence": 8,
-      "occurred_at": "2026-12-23T17:34:40.270412Z",
+      "occurred_at": "2026-12-26T05:49:48.851087Z",
       "kind": "hypothesis",
-      "summary": "opened infrastructure_configuration in GKE: The recent deployment update to carrier-ingest-gateway introduced a bug that stops polling or misconfigures the endpoint.",
+      "summary": "opened infrastructure_configuration in GKE: The recent deployment update of carrier-ingest-gateway introduced a bug that prevented data polling, causing stale data.",
       "evidence_ids": [],
       "tool_event_id": null
     },
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
       "sequence": 9,
-      "occurred_at": "2026-12-23T17:34:40.270483Z",
+      "occurred_at": "2026-12-26T05:49:48.851231Z",
       "kind": "hypothesis",
-      "summary": "opened pipeline in dbt: The dbt freshness check fails because the upstream ingestion pipeline did not load new data due to scheduling or resource issues.",
+      "summary": "opened unknown in dbt: The freshness check may be falsely flagging due to clock drift or misconfigured timestamp parsing.",
       "evidence_ids": [],
       "tool_event_id": null
     },
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
       "sequence": 10,
-      "occurred_at": "2026-12-23T17:34:40.270544Z",
-      "kind": "hypothesis",
-      "summary": "opened unknown in dbt: The freshness check may be misconfigured, misinterpreting timestamps or thresholds, causing a false alarm.",
-      "evidence_ids": [],
-      "tool_event_id": null
-    },
-    {
-      "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
-      "sequence": 11,
-      "occurred_at": "2026-12-23T17:34:40.272278Z",
+      "occurred_at": "2026-12-26T05:49:48.854682Z",
       "kind": "tool",
       "summary": "searched records for \"MAINTENANCE_WINDOW\": 1 found",
       "evidence_ids": [
@@ -124,19 +115,19 @@
     },
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
-      "sequence": 12,
-      "occurred_at": "2026-12-23T17:34:40.273739Z",
+      "sequence": 11,
+      "occurred_at": "2026-12-26T05:49:48.857503Z",
       "kind": "tool",
-      "summary": "searched records for \"HTTP 204 No Content\": 1 found",
+      "summary": "searched records for \"06:00-10:00 UTC\": 1 found",
       "evidence_ids": [
-        "fb159b5e-fa1c-5e4b-9e6d-972231bf1e16"
+        "c2804653-1369-543a-8c13-397ec556d79d"
       ],
-      "tool_event_id": "f27b7d9a-0489-5d39-8ec1-cac044afa6b5"
+      "tool_event_id": "b5b4cc67-4b35-5b0d-bb16-d005b20be65a"
     },
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
-      "sequence": 13,
-      "occurred_at": "2026-12-23T17:34:40.275447Z",
+      "sequence": 12,
+      "occurred_at": "2026-12-26T05:49:48.860365Z",
       "kind": "tool",
       "summary": "searched records for \"deployment_update\": 1 found",
       "evidence_ids": [
@@ -146,8 +137,8 @@
     },
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
-      "sequence": 14,
-      "occurred_at": "2026-12-23T17:34:40.277728Z",
+      "sequence": 13,
+      "occurred_at": "2026-12-26T05:49:48.862972Z",
       "kind": "tool",
       "summary": "searched records for \"carrier-ingest-gateway\": 2 found",
       "evidence_ids": [
@@ -158,21 +149,31 @@
     },
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
-      "sequence": 15,
-      "occurred_at": "2026-12-23T17:34:40.291355Z",
+      "sequence": 14,
+      "occurred_at": "2026-12-26T05:49:48.864635Z",
       "kind": "tool",
-      "summary": "searched records for \"dbt_source_freshness_check\": 1 found",
+      "summary": "searched records for \"clock drift\": 0 found",
+      "evidence_ids": [],
+      "tool_event_id": "9e61107c-2e7b-5a0c-883e-c6adc526ad36"
+    },
+    {
+      "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
+      "sequence": 15,
+      "occurred_at": "2026-12-26T05:49:54.631557Z",
+      "kind": "hypothesis",
+      "summary": "closed as supported: The partner API is in a scheduled maintenance window, returning 204 No Content, so no new records were ingested.",
       "evidence_ids": [
-        "65343a41-f2f3-5d65-a76c-d1f75a8954bb"
+        "19ab51f7-831e-51ee-82cf-ee88b592699b",
+        "830ebcde-6717-553d-8efb-5809677a71b9"
       ],
-      "tool_event_id": "e1760be8-65e6-546a-a95b-70ccb2e6b11c"
+      "tool_event_id": null
     },
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
       "sequence": 16,
-      "occurred_at": "2026-12-23T17:34:51.859005Z",
+      "occurred_at": "2026-12-26T05:49:54.631613Z",
       "kind": "hypothesis",
-      "summary": "closed as supported: The partner API is in a scheduled maintenance window, returning HTTP 204 and no new data.",
+      "summary": "closed as rejected: The recent deployment update of carrier-ingest-gateway introduced a bug that prevented data polling, causing stale data.",
       "evidence_ids": [
         "830ebcde-6717-553d-8efb-5809677a71b9"
       ],
@@ -181,41 +182,19 @@
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
       "sequence": 17,
-      "occurred_at": "2026-12-23T17:34:51.859134Z",
+      "occurred_at": "2026-12-26T05:49:54.631647Z",
       "kind": "hypothesis",
-      "summary": "closed as rejected: The recent deployment update to carrier-ingest-gateway introduced a bug that stops polling or misconfigures the endpoint.",
+      "summary": "closed as rejected: The freshness check may be falsely flagging due to clock drift or misconfigured timestamp parsing.",
       "evidence_ids": [
-        "830ebcde-6717-553d-8efb-5809677a71b9"
-      ],
-      "tool_event_id": null
-    },
-    {
-      "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
-      "sequence": 18,
-      "occurred_at": "2026-12-23T17:34:51.859249Z",
-      "kind": "hypothesis",
-      "summary": "closed as rejected: The dbt freshness check fails because the upstream ingestion pipeline did not load new data due to scheduling or resource issues.",
-      "evidence_ids": [
-        "830ebcde-6717-553d-8efb-5809677a71b9"
-      ],
-      "tool_event_id": null
-    },
-    {
-      "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
-      "sequence": 19,
-      "occurred_at": "2026-12-23T17:34:51.859351Z",
-      "kind": "hypothesis",
-      "summary": "closed as rejected: The freshness check may be misconfigured, misinterpreting timestamps or thresholds, causing a false alarm.",
-      "evidence_ids": [
-        "19ab51f7-831e-51ee-82cf-ee88b592699b",
+        "830ebcde-6717-553d-8efb-5809677a71b9",
         "6a631087-7b23-54be-96c8-d9253ebca9c0"
       ],
       "tool_event_id": null
     },
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
-      "sequence": 20,
-      "occurred_at": "2026-12-23T17:34:51.860453Z",
+      "sequence": 18,
+      "occurred_at": "2026-12-26T05:49:54.633552Z",
       "kind": "diagnosis",
       "summary": "closed as a false alarm",
       "evidence_ids": [
@@ -226,8 +205,8 @@
     },
     {
       "run_id": "ba24898d-5c24-517a-8fce-febcc5632fa8",
-      "sequence": 21,
-      "occurred_at": "2026-12-23T17:34:51.860946Z",
+      "sequence": 19,
+      "occurred_at": "2026-12-26T05:49:54.633758Z",
       "kind": "state",
       "summary": "Finalized validated package and trace",
       "evidence_ids": [],
@@ -238,8 +217,8 @@
     {
       "id": "2f9798b6-f8ef-5080-927f-e3bf64d07406",
       "tool": "list_records",
-      "started_at": "2026-12-23T17:34:38.224562Z",
-      "finished_at": "2026-12-23T17:34:38.225846Z",
+      "started_at": "2026-12-26T05:49:41.992157Z",
+      "finished_at": "2026-12-26T05:49:41.994460Z",
       "status": "success",
       "evidence_ids": [
         "19ab51f7-831e-51ee-82cf-ee88b592699b",
@@ -258,8 +237,8 @@
     {
       "id": "57806cd2-3b99-5a9c-83ab-cd7b74e45b16",
       "tool": "search",
-      "started_at": "2026-12-23T17:34:40.270644Z",
-      "finished_at": "2026-12-23T17:34:40.272248Z",
+      "started_at": "2026-12-26T05:49:48.851418Z",
+      "finished_at": "2026-12-26T05:49:48.854627Z",
       "status": "success",
       "evidence_ids": [
         "18a7cf0e-c7a6-595c-85bb-1189dadd67bf"
@@ -267,21 +246,21 @@
       "error_code": null
     },
     {
-      "id": "f27b7d9a-0489-5d39-8ec1-cac044afa6b5",
+      "id": "b5b4cc67-4b35-5b0d-bb16-d005b20be65a",
       "tool": "search",
-      "started_at": "2026-12-23T17:34:40.272329Z",
-      "finished_at": "2026-12-23T17:34:40.273714Z",
+      "started_at": "2026-12-26T05:49:48.854791Z",
+      "finished_at": "2026-12-26T05:49:48.857461Z",
       "status": "success",
       "evidence_ids": [
-        "fb159b5e-fa1c-5e4b-9e6d-972231bf1e16"
+        "c2804653-1369-543a-8c13-397ec556d79d"
       ],
       "error_code": null
     },
     {
       "id": "e048a27a-992e-57f5-8a82-acd31ee31dcf",
       "tool": "search",
-      "started_at": "2026-12-23T17:34:40.273793Z",
-      "finished_at": "2026-12-23T17:34:40.275418Z",
+      "started_at": "2026-12-26T05:49:48.857596Z",
+      "finished_at": "2026-12-26T05:49:48.860323Z",
       "status": "success",
       "evidence_ids": [
         "7c8f0304-ded4-5869-a2e4-60e7fb8fe1f1"
@@ -291,8 +270,8 @@
     {
       "id": "95e97e42-d55e-574a-811b-80cf3bd6e6bf",
       "tool": "search",
-      "started_at": "2026-12-23T17:34:40.275510Z",
-      "finished_at": "2026-12-23T17:34:40.277689Z",
+      "started_at": "2026-12-26T05:49:48.860466Z",
+      "finished_at": "2026-12-26T05:49:48.862934Z",
       "status": "success",
       "evidence_ids": [
         "b331bab1-3585-52b5-afae-8e24fda8ff31",
@@ -301,14 +280,12 @@
       "error_code": null
     },
     {
-      "id": "e1760be8-65e6-546a-a95b-70ccb2e6b11c",
+      "id": "9e61107c-2e7b-5a0c-883e-c6adc526ad36",
       "tool": "search",
-      "started_at": "2026-12-23T17:34:40.277808Z",
-      "finished_at": "2026-12-23T17:34:40.291325Z",
+      "started_at": "2026-12-26T05:49:48.863051Z",
+      "finished_at": "2026-12-26T05:49:48.864611Z",
       "status": "success",
-      "evidence_ids": [
-        "65343a41-f2f3-5d65-a76c-d1f75a8954bb"
-      ],
+      "evidence_ids": [],
       "error_code": null
     }
   ],
@@ -318,7 +295,7 @@
       "source": "configuration",
       "component": "metadata",
       "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/51e9eacf-269d-5570-9caa-9d80751b65ed",
-      "retrieved_at": "2026-12-23T17:34:38.224562Z",
+      "retrieved_at": "2026-12-26T05:49:41.992157Z",
       "observed_at": "2026-12-20T05:00:00Z",
       "redacted_content": "{\"partner_id\": \"apex_freight_v2\", \"endpoint\": \"https://api.apex-logistics-partner.net/v2/manifests\", \"sla\": {\"availability_target\": 0.999}, \"scheduled_downtime\": {\"weekly_window\": {\"day_of_week\": \"Sunday\", \"start_time_utc\": \"06:00:00\", \"end_time_utc\": \"10:00:00\", \"reason\": \"Upstream database index re-build and vendor backup\"}}, \"freshness_alert_suppression\": {\"configured\": false}}",
       "sha256": "8a5f8804a54e311f44a44c0d571eb0174508d6aefbdf6e8e53495610505ad558",
@@ -329,7 +306,7 @@
       "source": "change",
       "component": "dbt",
       "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/676b6aa3-8b65-54b2-ada0-879e1a2920b2",
-      "retrieved_at": "2026-12-23T17:34:38.224562Z",
+      "retrieved_at": "2026-12-26T05:49:41.992157Z",
       "observed_at": "2026-12-20T05:30:00Z",
       "redacted_content": "{\"git_commit\": \"4f9d12a\", \"author\": \"[REDACTED]\", \"repo\": \"analytics-dbt\", \"message\": \"docs: update column descriptions for dim_carriers table\", \"files_changed\": [\"models/marts/dim_carriers.sql\"]}",
       "sha256": "69303cb986eb900515a6973a24b17da16472bc8f1634c9b7fa5c0a30ff7518ad",
@@ -340,7 +317,7 @@
       "source": "log",
       "component": "GKE",
       "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/ada775e8-b1f3-5d35-87de-ca5651cfc65e",
-      "retrieved_at": "2026-12-23T17:34:38.224562Z",
+      "retrieved_at": "2026-12-26T05:49:41.992157Z",
       "observed_at": "2026-12-20T06:00:15Z",
       "redacted_content": "2026-12-20T06:00:15.102Z [INFO] carrier-ingest-gateway-6d4b85994-x7p2q: Polling partner endpoint https://api.apex-logistics-partner.net/v2/manifests returned HTTP 204 No Content. Header: X-Partner-Status: MAINTENANCE_WINDOW (06:00-10:00 UTC). Suppressing poll error retries.",
       "sha256": "901e86bd16c85b9cf1d25ec33bea4858c74fdbbc85d49ba1031450bee068699b",
@@ -351,7 +328,7 @@
       "source": "change",
       "component": "GKE",
       "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/879b48ad-452f-55e4-b3af-1838de292d54",
-      "retrieved_at": "2026-12-23T17:34:38.224562Z",
+      "retrieved_at": "2026-12-26T05:49:41.992157Z",
       "observed_at": "2026-12-20T06:15:00Z",
       "redacted_content": "{\"action\": \"deployment_update\", \"cluster\": \"gke-prod-us-central1\", \"namespace\": \"ingestion\", \"deployment\": \"carrier-ingest-gateway\", \"image\": \"gcr.io/logistics-platform/carrier-ingest:v3.1.4-patch2\", \"deployed_by\": \"ci-runner-bot\", \"status\": \"REVISION_COMPLETED\"}",
       "sha256": "0074b8fa5a2fc8f9e8e859e2f154c7c2656dd670ad62b053ca54acfb4a437d42",
@@ -362,7 +339,7 @@
       "source": "log",
       "component": "Airflow",
       "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/5fecc83a-5992-5a0c-ab55-b0d486849e62",
-      "retrieved_at": "2026-12-23T17:34:38.224562Z",
+      "retrieved_at": "2026-12-26T05:49:41.992157Z",
       "observed_at": "2026-12-20T08:30:00Z",
       "redacted_content": "[2026-12-20 08:30:00,112] {taskinstance.py:1280} INFO - Marking task 'dim_vehicles_daily' as SUCCESS in DAG 'etl_warehouse_daily'",
       "sha256": "e2947a5c1cf40262402f5bc24a1c579980b523721278270e3ece1cb3dee1c4bd",
@@ -373,7 +350,7 @@
       "source": "execution",
       "component": "Dataflow",
       "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/0ef57024-fa21-557e-8193-03a3beb279f5",
-      "retrieved_at": "2026-12-23T17:34:38.224562Z",
+      "retrieved_at": "2026-12-26T05:49:41.992157Z",
       "observed_at": "2026-12-20T08:40:00Z",
       "redacted_content": "{\"job_id\": \"2026-12-20_00_00_01-1492048102940294\", \"job_name\": \"pubsub-to-bq-warehouse-stream\", \"state\": \"JOB_STATE_RUNNING\", \"system_lag_seconds\": 0.41, \"elements_processed_last_10m\": 0}",
       "sha256": "870ae77cf4dff215012f297d9a03f3784cae047dd86f3c7caf80a72be82b3e3c",
@@ -384,7 +361,7 @@
       "source": "log",
       "component": "Kafka",
       "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/b9736e88-d784-5769-9db9-08702a4b06ed",
-      "retrieved_at": "2026-12-23T17:34:38.224562Z",
+      "retrieved_at": "2026-12-26T05:49:41.992157Z",
       "observed_at": "2026-12-20T08:45:00Z",
       "redacted_content": "2026-12-20T08:45:00.043Z [INFO] [kafka-broker-3] Group Coordinator for group 'telemetry-consumer' has state Stable with 8 active members.",
       "sha256": "ab5113b9d45a35f58b6bd7159723646c6a19e83fbee0254e6ef8138142e22119",
@@ -395,7 +372,7 @@
       "source": "execution",
       "component": "dbt",
       "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/42bdcfd6-8963-5ff6-a90f-85938b94b676",
-      "retrieved_at": "2026-12-23T17:34:38.224562Z",
+      "retrieved_at": "2026-12-26T05:49:41.992157Z",
       "observed_at": "2026-12-20T08:48:30Z",
       "redacted_content": "{\"job_name\": \"dbt_source_freshness_check\", \"status\": \"FAIL\", \"freshness_results\": [{\"source_name\": \"carrier_db\", \"table_name\": \"raw_manifests\", \"max_loaded_at\": \"2026-12-20T05:56:12Z\", \"snapshotted_at\": \"2026-12-20T08:48:00Z\", \"age_seconds\": 10308, \"warn_after\": 3600, \"error_after\": 7200}]}",
       "sha256": "8eb32db7a7a33b8baeb2ccc956d52346dd4ea09c403ecef758a17fd28a139d33",
@@ -406,7 +383,7 @@
       "source": "metric",
       "component": "BigQuery",
       "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/1f48ed69-a74b-5172-a175-e46e00190769",
-      "retrieved_at": "2026-12-23T17:34:38.224562Z",
+      "retrieved_at": "2026-12-26T05:49:41.992157Z",
       "observed_at": "2026-12-20T08:50:00Z",
       "redacted_content": "{\"metric\": \"bigquery.googleapis.com/slots/total_allocated_for_project\", \"project_id\": \"logistics-analytics-prod\", \"mean_slots\": 420, \"peak_slots\": 510, \"quota\": 2000}",
       "sha256": "1ba7c93b31e2dc7169fc3502dc00ff2ef3ef3b2a23d024f4db9dae88c43490ee",
@@ -417,7 +394,7 @@
       "source": "metric",
       "component": "Pub/Sub",
       "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/a0430675-bd76-5a25-8c04-ec2dbaa36cf9",
-      "retrieved_at": "2026-12-23T17:34:38.224562Z",
+      "retrieved_at": "2026-12-26T05:49:41.992157Z",
       "observed_at": "2026-12-20T08:50:00Z",
       "redacted_content": "{\"metric\": \"pubsub.googleapis.com/subscription/num_undelivered_messages\", \"resource\": {\"subscription_id\": \"carrier-manifests-sub\"}, \"time_series\": [{\"timestamp\": \"2026-12-20T05:50:00Z\", \"value\": 14}, {\"timestamp\": \"2026-12-20T06:05:00Z\", \"value\": 0}, {\"timestamp\": \"2026-12-20T07:00:00Z\", \"value\": 0}, {\"timestamp\": \"2026-12-20T08:50:00Z\", \"value\": 0}]}",
       "sha256": "bcf7d227d6fbbfd2129f0ec89c209f1da8f952e9539191c480b659b4385d770b",
@@ -428,29 +405,29 @@
       "source": "log",
       "component": "GKE",
       "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/ada775e8-b1f3-5d35-87de-ca5651cfc65e",
-      "retrieved_at": "2026-12-23T17:34:40.270644Z",
+      "retrieved_at": "2026-12-26T05:49:48.851418Z",
       "observed_at": "2026-12-20T06:00:15Z",
       "redacted_content": "2026-12-20T06:00:15.102Z [INFO] carrier-ingest-gateway-6d4b85994-x7p2q: Polling partner endpoint https://api.apex-logistics-partner.net/v2/manifests returned HTTP 204 No Content. Header: X-Partner-Status: MAINTENANCE_WINDOW (06:00-10:00 UTC). Suppressing poll error retries.",
       "sha256": "901e86bd16c85b9cf1d25ec33bea4858c74fdbbc85d49ba1031450bee068699b",
       "tool_event_id": "57806cd2-3b99-5a9c-83ab-cd7b74e45b16"
     },
     {
-      "id": "fb159b5e-fa1c-5e4b-9e6d-972231bf1e16",
+      "id": "c2804653-1369-543a-8c13-397ec556d79d",
       "source": "log",
       "component": "GKE",
       "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/ada775e8-b1f3-5d35-87de-ca5651cfc65e",
-      "retrieved_at": "2026-12-23T17:34:40.272329Z",
+      "retrieved_at": "2026-12-26T05:49:48.854791Z",
       "observed_at": "2026-12-20T06:00:15Z",
       "redacted_content": "2026-12-20T06:00:15.102Z [INFO] carrier-ingest-gateway-6d4b85994-x7p2q: Polling partner endpoint https://api.apex-logistics-partner.net/v2/manifests returned HTTP 204 No Content. Header: X-Partner-Status: MAINTENANCE_WINDOW (06:00-10:00 UTC). Suppressing poll error retries.",
       "sha256": "901e86bd16c85b9cf1d25ec33bea4858c74fdbbc85d49ba1031450bee068699b",
-      "tool_event_id": "f27b7d9a-0489-5d39-8ec1-cac044afa6b5"
+      "tool_event_id": "b5b4cc67-4b35-5b0d-bb16-d005b20be65a"
     },
     {
       "id": "7c8f0304-ded4-5869-a2e4-60e7fb8fe1f1",
       "source": "change",
       "component": "GKE",
       "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/879b48ad-452f-55e4-b3af-1838de292d54",
-      "retrieved_at": "2026-12-23T17:34:40.273793Z",
+      "retrieved_at": "2026-12-26T05:49:48.857596Z",
       "observed_at": "2026-12-20T06:15:00Z",
       "redacted_content": "{\"action\": \"deployment_update\", \"cluster\": \"gke-prod-us-central1\", \"namespace\": \"ingestion\", \"deployment\": \"carrier-ingest-gateway\", \"image\": \"gcr.io/logistics-platform/carrier-ingest:v3.1.4-patch2\", \"deployed_by\": \"ci-runner-bot\", \"status\": \"REVISION_COMPLETED\"}",
       "sha256": "0074b8fa5a2fc8f9e8e859e2f154c7c2656dd670ad62b053ca54acfb4a437d42",
@@ -461,7 +438,7 @@
       "source": "log",
       "component": "GKE",
       "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/ada775e8-b1f3-5d35-87de-ca5651cfc65e",
-      "retrieved_at": "2026-12-23T17:34:40.275510Z",
+      "retrieved_at": "2026-12-26T05:49:48.860466Z",
       "observed_at": "2026-12-20T06:00:15Z",
       "redacted_content": "2026-12-20T06:00:15.102Z [INFO] carrier-ingest-gateway-6d4b85994-x7p2q: Polling partner endpoint https://api.apex-logistics-partner.net/v2/manifests returned HTTP 204 No Content. Header: X-Partner-Status: MAINTENANCE_WINDOW (06:00-10:00 UTC). Suppressing poll error retries.",
       "sha256": "901e86bd16c85b9cf1d25ec33bea4858c74fdbbc85d49ba1031450bee068699b",
@@ -472,22 +449,11 @@
       "source": "change",
       "component": "GKE",
       "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/879b48ad-452f-55e4-b3af-1838de292d54",
-      "retrieved_at": "2026-12-23T17:34:40.275510Z",
+      "retrieved_at": "2026-12-26T05:49:48.860466Z",
       "observed_at": "2026-12-20T06:15:00Z",
       "redacted_content": "{\"action\": \"deployment_update\", \"cluster\": \"gke-prod-us-central1\", \"namespace\": \"ingestion\", \"deployment\": \"carrier-ingest-gateway\", \"image\": \"gcr.io/logistics-platform/carrier-ingest:v3.1.4-patch2\", \"deployed_by\": \"ci-runner-bot\", \"status\": \"REVISION_COMPLETED\"}",
       "sha256": "0074b8fa5a2fc8f9e8e859e2f154c7c2656dd670ad62b053ca54acfb4a437d42",
       "tool_event_id": "95e97e42-d55e-574a-811b-80cf3bd6e6bf"
-    },
-    {
-      "id": "65343a41-f2f3-5d65-a76c-d1f75a8954bb",
-      "source": "execution",
-      "component": "dbt",
-      "locator": "bundle:55bd6b21-06fc-571e-8e6d-d3e16a60099f/42bdcfd6-8963-5ff6-a90f-85938b94b676",
-      "retrieved_at": "2026-12-23T17:34:40.277808Z",
-      "observed_at": "2026-12-20T08:48:30Z",
-      "redacted_content": "{\"job_name\": \"dbt_source_freshness_check\", \"status\": \"FAIL\", \"freshness_results\": [{\"source_name\": \"carrier_db\", \"table_name\": \"raw_manifests\", \"max_loaded_at\": \"2026-12-20T05:56:12Z\", \"snapshotted_at\": \"2026-12-20T08:48:00Z\", \"age_seconds\": 10308, \"warn_after\": 3600, \"error_after\": 7200}]}",
-      "sha256": "8eb32db7a7a33b8baeb2ccc956d52346dd4ea09c403ecef758a17fd28a139d33",
-      "tool_event_id": "e1760be8-65e6-546a-a95b-70ccb2e6b11c"
     }
   ],
   "usage": [
@@ -500,31 +466,31 @@
       "output_tokens": null,
       "model_calls": 0,
       "tool_calls": 6,
-      "elapsed_ms": 4,
+      "elapsed_ms": 6,
       "cost_microusd": null
     },
     {
       "provider": "groq",
       "model": "openai/gpt-oss-20b",
-      "prompt_version": "reason-v2",
+      "prompt_version": "reason-v5",
       "seed": 7,
       "input_tokens": 2068,
-      "output_tokens": 1275,
+      "output_tokens": 1176,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 2034,
+      "elapsed_ms": 6845,
       "cost_microusd": null
     },
     {
       "provider": "gemini",
       "model": "gemini-3.5-flash-lite",
-      "prompt_version": "reason-v2",
+      "prompt_version": "reason-v5",
       "seed": null,
-      "input_tokens": 3370,
-      "output_tokens": 1605,
+      "input_tokens": 3944,
+      "output_tokens": 2267,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 11558,
+      "elapsed_ms": 5757,
       "cost_microusd": null
     }
   ]

@@ -1,6 +1,6 @@
 # Evaluation
 
-- `unseen/`: 18 incidents that another model wrote from the problem statement (`author_unseen.py`). `run_unseen.py` scores them with the playbooks only, or with free models using `--live`. It saves each case's proposed recommendations and fix score alongside the cause metrics. Results are in `unseen-runs/` and `unseen-results-live.json`, and the [evaluation report](../docs/evaluation-report.md) explains them.
+- `unseen/`: 18 incidents that another model wrote from the problem statement (`author_unseen.py`). `run_unseen.py` scores them with the playbooks only, or with free models using `--live`. It saves each case's proposed recommendations and fix score alongside the cause metrics. Results are in `unseen-runs/`, and the [evaluation report](../docs/evaluation-report.md) explains them.
 - `dataset/`: our own 15-case regression set, described below.
 
 ## Fix scoring on the unseen incidents (#118)
@@ -12,7 +12,7 @@
 ```json
 {
   "rater": "name or handle",
-  "run": "fix-live.json",
+  "run": "confidence-rules-live.json",
   "ratings": {
     "api_dependency-1": {
       "rating": "would fix it",
@@ -33,7 +33,7 @@ Run the offline baseline (no credentials or network calls):
 uv run python evaluations/run_unseen.py --out FILE
 ```
 
-Live run with free models (post-#114 comparison is still pending):
+Live run with free models. `scripts/generate_proof.py` lists the saved runs that the results page shows:
 
 ```bash
 CAUSIVERN_FREE_MODELS=1 uv run python evaluations/run_unseen.py --live --out FILE

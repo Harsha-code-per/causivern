@@ -1,4 +1,6 @@
-# Level 1 Submission Readiness (#16)
+# Submission Readiness, Levels 1 and 2 (#16, #112)
+
+The file keeps its first name so that links from the Level 1 submission still work.
 
 - Repository: https://github.com/Harsha-code-per/causivern
 - Presentation, 20 slides: https://drive.google.com/file/d/1NjEt-ZcAC0eTKM2FIcFH3Slu0C283xer/view
@@ -13,13 +15,13 @@ Run the credential-free offline preflight checker from the repository root:
 uv run python scripts/verify_submission.py
 ```
 
-This verifies all required deliverable documentation exists (including the design document, evaluation report, usage declaration, security verification report, demo runbook and deployment guide), zero evaluator-label references inside `apps/` or `packages/`, contract validity across all 15 synthetic scenarios, one valid matching `RunTrace` export per scenario, 100% claim citation integrity, zero secret leaks, and the offline `>= 90%` root-cause gate. The label-isolation scan covers authored product source and skips generated dependency, build and cache directories such as `node_modules`, `.next` and `__pycache__`.
+This verifies all required deliverable documentation exists (including the design document, evaluation report, usage declaration, security verification report, demo runbook and deployment guide), that each recorded package has a reason and a patch check for its fix, an approval status and none of the planted secrets, zero evaluator-label references inside `apps/` or `packages/`, contract validity across all 15 synthetic scenarios, one valid matching `RunTrace` export per scenario, 100% claim citation integrity, zero secret leaks, and the offline `>= 90%` root-cause gate. The label-isolation scan covers authored product source and skips generated dependency, build and cache directories such as `node_modules`, `.next` and `__pycache__`.
 
 Latest local offline preflight, 2026-12-24: `ok: true`, 15 scenarios, 15 validated traces, every claim cited, 0 secret leaks, all gates passing. See [security-verification.md](security-verification.md) for the full release verification record.
 
 ## Evidence and Trace Export
 
-- **Recorded agent runs:** [docs/evidence](evidence/README.md) holds nine live runs with free models, each with `package.json`, `package.md` and `trace.json`. `uv run python scripts/record_runs.py` records them again.
+- **Recorded agent runs:** [docs/evidence](evidence/README.md) holds ten live runs with free models, each with `package.json`, `package.md` and `trace.json`. `uv run python scripts/record_runs.py` records them again.
 - **Offline synthetic packages, traces and Markdown:** `uv run python scripts/demo_replay.py --out data/demo-replay` runs the deterministic investigator with zero credentials or network calls. Choose a new or empty output directory. It writes validated `.offline-replay.package.json`, `.offline-replay.trace.json` and `.offline-replay.package.md` files plus a labeled `manifest.json` (`OFFLINE SYNTHETIC REPLAY`).
 - **Live authenticated API:** `GET /runs/{run_id}/package` returns the validated `ApprovalPackage`, `GET /runs/{run_id}/trace` returns the exported `RunTrace`, and `GET /runs/{run_id}/package.md` returns the escaped Markdown report. Every request requires the configured bearer token; artifacts derive from the same validated contract and stay read-only.
 - **Reviewer UI downloads (live mode):** Next to the Markdown export in the Human review panel, authenticated reviewers can download the revision-bound JSON approval package (`/api/runs/{run_id}/package.json?revision=N`) and audit trace (`/api/runs/{run_id}/trace?revision=N`). Both proxy routes enforce reviewer auth, UUID/revision validation, `Cache-Control: no-store`, and `X-Content-Type-Options: nosniff`; the API token remains strictly server-side.
@@ -41,10 +43,17 @@ Create an account at https://causivern.vercel.app/signup, then run a sample or u
 - [x] Investigation workspace UI on validated contracts (`apps/web/`)
 - [x] Model reasoning loop with quotes verified in code, one retry and honest withholding (`packages/agent/reasoner.py`)
 - [x] Any folder, zip or JSON export accepted (`packages/connectors/normalize.py`)
+- [x] Fix step with a reason, exact location, risks, validation, rollback and optional patch (`packages/agent/fixer.py`)
+- [x] Every patch compared with the retrieved records (`packages/agent/patch_check.py`)
+- [x] Approval status and every human decision in the API, JSON, Markdown and review page (`packages/agent/review.py`)
+- [x] Fixes scored on 16 unseen incidents, and 8 kinds of difficult evidence tested ([report](evaluation-report.md))
+- [x] A small platform to break live (`demo/platform`)
 - [x] Live evaluation on 18 incidents written by another model ([report](evaluation-report.md))
 - [x] Self-service accounts with private workspaces, and a public demo (`apps/api/causivern_api/accounts.py`)
 - [x] Zero-cost multi-provider model gateway, free pool discovery/routing, and BYOK encrypted vault (`packages/agent/`)
-- [ ] **Owner actions before Level 1 submission:** submit the presentation and repository links above on Unstop, and record any organizer-supplied incident results when provided.
+- [x] Level 1 submitted on 24 December 2026
+- [ ] **Owner actions for Level 2:** submit on Unstop before 29 December 2026, 23:59 IST, and record results on organizer incidents if they give us any.
+- [ ] A person who did not write the fix step rates the 16 fixes (`evaluations/unseen-fix-ratings.json`)
 
 ## Verified Limitations
 
@@ -58,7 +67,7 @@ Create an account at https://causivern.vercel.app/signup, then run a sample or u
 
 The full timed 7-minute script and fallback drill live in [demo-rehearsal.md](demo-rehearsal.md). The sequence is: problem and read-only/zero-cost guardrails; ingest an unfamiliar v1 bundle and start a run; review the evidence-grounded one-screen RCA with clickable citations; demonstrate ambiguity abstention, injection exclusion and secret masking; exercise the human review confirmation and Markdown export; show free-only pool configuration and offline replay fallback; close with measured evaluation results, security verification and explicit limitations.
 
-## Presentation Slide Outline (Level 1)
+## Presentation Slide Outline
 
 1. **Problem:** Noisy data-platform alerts, unsafe ad-hoc automation, ungrounded AI guesses.
 2. **Core Guarantee:** Strictly read-only systems, even after human approval. Zero execution tools.
@@ -67,4 +76,4 @@ The full timed 7-minute script and fallback drill live in [demo-rehearsal.md](de
 5. **Security & Trust:** Redaction before persistence/model/export, SHA-256 integrity hashes, prompt-injection flagging, honest abstention (`<= 0.5` confidence) with missing evidence.
 6. **Zero-Cost Model Portability:** Free-only pools (NVIDIA, Groq, Gemini, OpenRouter `:free`), conservative budgets, offline CI fallback with no paid escalation.
 7. **Evidence-Backed Demo:** Run `scripts/demo_replay.py` (or live API) on `pipeline-oom`, `ambiguous-two-candidates`, `injection-in-log`, and `secret-in-log`.
-8. **Measured Results & Honest Limits:** 18 incidents written by another model: 15/17 on the first run, then 15/18, 18/18 and 16/18, against 5/18 for the playbooks alone. Class 8 to 12 of 18. Say that all incidents are synthetic.
+8. **Measured Results & Honest Limits:** 18 incidents written by another model: 15/17 on the first run and 17/18 on the submitted code, against 5/18 for the playbooks alone. Class 11 of 18. Fixes: right place 16/16, needed change 12/16. Say that all incidents are synthetic.

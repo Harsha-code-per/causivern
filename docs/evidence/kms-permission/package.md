@@ -11,78 +11,95 @@ Approval records a decision. It never applies the change.
 - Revision: 1
 - Completion: complete
 - Outcome: incident
-- Failure class: identity_connectivity
+- Failure class: gcp_service
 - Severity: high
 - First affected component: terraform
-- Classification evidence: [9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f), [2b987764-16ea-534e-b149-feb348df2a2d](#evidence-2b987764-16ea-534e-b149-feb348df2a2d)
-- Rationale: The dbt shipment metrics pipeline failed because a Terraform change revoked the service account\'s KMS decryption permissions on the BigQuery dataset\. Severity high is estimated from the cited records because no business impact was declared
-- Business impact: Hourly shipment metrics processing failed\, delaying analytics and reporting updates \(read from the records\, not declared\)
+- Classification evidence: [9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f), [bf2b4647-8419-5d47-aca1-fe104eba1708](#evidence-bf2b4647-8419-5d47-aca1-fe104eba1708)
+- Rationale: KMS permission revocation caused dbt model failure leading to Airflow task failure\. Severity high is estimated from the cited records because no business impact was declared
+- Business impact: Unknown\: no usable business impact declaration was retrieved
 - Root cause location: terraform
-- Confidence: 0.95
+- Confidence: 0.70
 
 ## Diagnosis
 
 - Symptom: Airflow DAG dag\_hourly\_shipment\_metrics task dbt\_aggregate\_shipments failed after 3 retries ([ab29afaf-e66a-5334-8c09-b4d9d964eb7d](#evidence-ab29afaf-e66a-5334-8c09-b4d9d964eb7d), [6dfaf605-310a-5689-9ef5-a97955c66a81](#evidence-6dfaf605-310a-5689-9ef5-a97955c66a81), [2b987764-16ea-534e-b149-feb348df2a2d](#evidence-2b987764-16ea-534e-b149-feb348df2a2d))
-- Root cause: A Terraform change modified the Google KMS crypto key IAM binding\, replacing the service account member string and causing Permission Denied errors when accessing encrypted BigQuery data\.
-- Confidence rationale: Terraform diff explicitly shows the service account member modification on the KMS crypto key IAM binding immediately preceding 403 permission denied errors in dbt execution logs\. Verified against 3 quoted record\(s\)\.
+- Root cause: KMS IAM binding change revoked permission for the dbt service account\, causing decryption denial\.
+- Confidence rationale: Direct error logs and Terraform diff clearly link KMS permission revocation to dbt failure and the Airflow alert\. Verified against 3 quoted record\(s\)\: signatures also matched identity\_connectivity\; 1 unverified citation\(s\) were dropped\.
 - Root cause evidence: [9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f)
-- Causal claim: Terraform applied an IAM binding change that modified the service account member on the KMS crypto key\. ([9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f))
-- Causal claim: The dbt model execution encountered a 403 Access Denied error due to missing cryptographic decryption permissions\. ([bf2b4647-8419-5d47-aca1-fe104eba1708](#evidence-bf2b4647-8419-5d47-aca1-fe104eba1708))
-- Causal claim: Airflow task dbt\_aggregate\_shipments failed after exhausting its retries\. ([2b987764-16ea-534e-b149-feb348df2a2d](#evidence-2b987764-16ea-534e-b149-feb348df2a2d))
+- Causal claim: Terraform change revoked KMS IAM binding for dbt service account\. ([9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f))
+- Causal claim: Airflow BashOperator task dbt\_aggregate\_shipments exited with code 1 due to dbt error\. ([6dfaf605-310a-5689-9ef5-a97955c66a81](#evidence-6dfaf605-310a-5689-9ef5-a97955c66a81))
+- Causal claim: Airflow alert fired after three retries of the failed task\. ([2b987764-16ea-534e-b149-feb348df2a2d](#evidence-2b987764-16ea-534e-b149-feb348df2a2d))
 - Causal link cc74fc83-5966-555e-9ac6-1d428bad809e → 729a7680-8892-57f0-9d19-40e779efae8d: [9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f)
-- Causal link 729a7680-8892-57f0-9d19-40e779efae8d → e983b0a9-36dc-5df6-a7a7-6c2e1c72e845: [9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f), [bf2b4647-8419-5d47-aca1-fe104eba1708](#evidence-bf2b4647-8419-5d47-aca1-fe104eba1708)
-- Causal link e983b0a9-36dc-5df6-a7a7-6c2e1c72e845 → 7c659b4b-09d3-5073-bd1b-843f92eb681d: [bf2b4647-8419-5d47-aca1-fe104eba1708](#evidence-bf2b4647-8419-5d47-aca1-fe104eba1708), [2b987764-16ea-534e-b149-feb348df2a2d](#evidence-2b987764-16ea-534e-b149-feb348df2a2d)
-- Causal link 7c659b4b-09d3-5073-bd1b-843f92eb681d → 55afd451-28bf-5232-83c8-9f76b38dc605: [2b987764-16ea-534e-b149-feb348df2a2d](#evidence-2b987764-16ea-534e-b149-feb348df2a2d), [ab29afaf-e66a-5334-8c09-b4d9d964eb7d](#evidence-ab29afaf-e66a-5334-8c09-b4d9d964eb7d), [6dfaf605-310a-5689-9ef5-a97955c66a81](#evidence-6dfaf605-310a-5689-9ef5-a97955c66a81)
+- Causal link 729a7680-8892-57f0-9d19-40e779efae8d → 7c659b4b-09d3-5073-bd1b-843f92eb681d: [9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f), [6dfaf605-310a-5689-9ef5-a97955c66a81](#evidence-6dfaf605-310a-5689-9ef5-a97955c66a81)
+- Causal link 7c659b4b-09d3-5073-bd1b-843f92eb681d → f1921f3e-da9c-5885-b77b-6904d4846e43: [6dfaf605-310a-5689-9ef5-a97955c66a81](#evidence-6dfaf605-310a-5689-9ef5-a97955c66a81), [2b987764-16ea-534e-b149-feb348df2a2d](#evidence-2b987764-16ea-534e-b149-feb348df2a2d)
+- Causal link f1921f3e-da9c-5885-b77b-6904d4846e43 → 55afd451-28bf-5232-83c8-9f76b38dc605: [2b987764-16ea-534e-b149-feb348df2a2d](#evidence-2b987764-16ea-534e-b149-feb348df2a2d), [ab29afaf-e66a-5334-8c09-b4d9d964eb7d](#evidence-ab29afaf-e66a-5334-8c09-b4d9d964eb7d), [6dfaf605-310a-5689-9ef5-a97955c66a81](#evidence-6dfaf605-310a-5689-9ef5-a97955c66a81)
 
 ## Dependency radius
 - Origin: terraform
 - Upstream: None recorded
-- Downstream: None recorded
-- Evidence: None recorded
-- No declared dependency edges connect to terraform\; additional dependencies may exist
-- 1 dependency links were read from the records\, not declared
+- Downstream: dbt
+- Evidence: [9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f), [bf2b4647-8419-5d47-aca1-fe104eba1708](#evidence-bf2b4647-8419-5d47-aca1-fe104eba1708)
+- 1 dependency link was read from the records\, not declared
 
 ## Hypotheses
-- A recent Terraform change to KMS IAM bindings revoked the service account\'s permission to decrypt BigQuery data\, causing the dbt job to fail\. (supported)
-  - Supporting: [9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f), [bf2b4647-8419-5d47-aca1-fe104eba1708](#evidence-bf2b4647-8419-5d47-aca1-fe104eba1708)
+- KMS permission revocation caused dbt model failure and Airflow task failure\. (supported)
+  - Supporting: [9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f)
   - Refuting: None recorded
-- The dbt model is failing due to an upstream schema change in the source shipment events table\, similar to a previous incident\. (rejected)
+- IAM role loss prevented dbt service account from decrypting BigQuery data\. (supported)
+  - Supporting: [9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f)
+  - Refuting: None recorded
+- Airflow BashOperator misconfiguration caused task exit code 1 unrelated to dbt errors\. (rejected)
   - Supporting: None recorded
-  - Refuting: [bf2b4647-8419-5d47-aca1-fe104eba1708](#evidence-bf2b4647-8419-5d47-aca1-fe104eba1708)
-- BigQuery is experiencing a transient service\-level degradation or internal error unrelated to the IAM configuration change\. (rejected)
+  - Refuting: [6dfaf605-310a-5689-9ef5-a97955c66a81](#evidence-6dfaf605-310a-5689-9ef5-a97955c66a81)
+- Prior schema change removed column \'carrier\_code\'\, masked by KMS issue\. (rejected)
   - Supporting: None recorded
-  - Refuting: [bf2b4647-8419-5d47-aca1-fe104eba1708](#evidence-bf2b4647-8419-5d47-aca1-fe104eba1708)
+  - Refuting: [ab29afaf-e66a-5334-8c09-b4d9d964eb7d](#evidence-ab29afaf-e66a-5334-8c09-b4d9d964eb7d)
 
 ## Recommendations
 
-### configuration at infra\-security\-prod \/ terraform\/kms\.tf
+### configuration at google\_kms\_crypto\_key\_iam\_binding\.bq\_kms\_binding
 
-Restore the correct service account member in the Terraform KMS crypto key IAM binding configuration\.
+Restore the dbt service account to the KMS IAM binding to re\-grant decryption permissions\.
+
+**Why this change:** The proven cause is the removal of the dbt service account from the KMS IAM binding\. Restoring this specific member re\-grants the required \`cloudkms\.cryptoKeyVersions\.useToDecrypt\` permission\, directly resolving the 403 Access Denied error\. This is the smallest change as it only adds back the missing permission without altering other security settings\.
 
 Proposed patch (not applied):
 
+```diff
+--- a/terraform/infra-security-prod/kms.tf
++++ b/terraform/infra-security-prod/kms.tf
+@@ -1,5 +1,6 @@
+ resource "google_kms_crypto_key_iam_binding" "bq_kms_binding" {
+   crypto_key_id = google_kms_crypto_key.bq_key.id
+   role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+   members = [
++    "serviceAccount:[REDACTED]",
+     "serviceAccount:[REDACTED]",
+   ]
+ }
 ```
-resource "google_kms_crypto_key_iam_binding" "bq_kms_binding" {
-  crypto_key_id = google_kms_crypto_key.bq_key.id
-  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
-  members = [
-    "serviceAccount:[REDACTED]",
-  ]
-}
-```
+
+Patch check: Matches the retrieved records
+- All 7 removed\/context line\(s\) matched retrieved records\.
+- Contains a masked value \(\[REDACTED\]\)\; a human reviewer must fill in the actual value\.
+- Target location \'google\_kms\_crypto\_key\_iam\_binding\.bq\_kms\_binding\' was not named in the retrieved records\.
 
 - Evidence: [9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f)
-- Impacted components: terraform\, airflow
+- Impacted components: terraform\, airflow\, dbt
 
 Risks:
-- Incorrect service account email string could maintain the permission denied error\.
+- If the service account was intentionally removed for security reasons\, this change re\-exposes the key to that account\.
+- Terraform state drift if the manual change was not tracked\.
 
 Validation:
-- Run terraform plan to verify the IAM binding change\.
-- Trigger the Airflow DAG dag\_hourly\_shipment\_metrics and verify task success\.
+- Run \`terraform plan\` to verify the addition of the service account to the binding\.
+- Apply the change and verify the IAM policy in GCP console includes the dbt service account\.
+- Trigger a manual run of the \`dbt\_aggregate\_shipments\` task in Airflow and confirm it completes successfully\.
+- Check BigQuery query logs for the \`shipment\_analytics\_prod\` dataset to ensure no new 403 errors occur\.
 
 Rollback:
-- Revert the Terraform configuration commit if deployment fails\.
+- Remove the service account from the \`members\` list in the Terraform configuration\.
+- Run \`terraform apply\` to remove the permission from the KMS key\.
 
 
 ## Timeline
@@ -99,20 +116,20 @@ Rollback:
 - 2026-12-20T08:50:00+00:00 · bigquery · metric record from bigquery ([fd19ab8a-f061-50c7-b088-b511760a8aa0](#evidence-fd19ab8a-f061-50c7-b088-b511760a8aa0))
 
 ## Dependencies
-- dbt depends\_on bigquery ([bf2b4647-8419-5d47-aca1-fe104eba1708](#evidence-bf2b4647-8419-5d47-aca1-fe104eba1708))
+- dbt depends\_on terraform ([9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f), [bf2b4647-8419-5d47-aca1-fe104eba1708](#evidence-bf2b4647-8419-5d47-aca1-fe104eba1708))
 
 ## Tool events
 - 2f9798b6-f8ef-5080-927f-e3bf64d07406 · list\_records · success · [ab29afaf-e66a-5334-8c09-b4d9d964eb7d](#evidence-ab29afaf-e66a-5334-8c09-b4d9d964eb7d), [cc5c13c2-57eb-5430-acf1-53955d749dcb](#evidence-cc5c13c2-57eb-5430-acf1-53955d749dcb), [55b19f79-5753-557a-88c5-e72a2290dffe](#evidence-55b19f79-5753-557a-88c5-e72a2290dffe), [9e56f27c-5af9-5b46-87c0-baaafea2566f](#evidence-9e56f27c-5af9-5b46-87c0-baaafea2566f), [a9262b91-0656-5298-b271-c11b50b982eb](#evidence-a9262b91-0656-5298-b271-c11b50b982eb), [5fccec14-6aa3-5d78-b205-fb6eb908661c](#evidence-5fccec14-6aa3-5d78-b205-fb6eb908661c), [c5b518c3-7fe5-51d9-8f68-9fec3592b3d1](#evidence-c5b518c3-7fe5-51d9-8f68-9fec3592b3d1), [bf2b4647-8419-5d47-aca1-fe104eba1708](#evidence-bf2b4647-8419-5d47-aca1-fe104eba1708), [6dfaf605-310a-5689-9ef5-a97955c66a81](#evidence-6dfaf605-310a-5689-9ef5-a97955c66a81), [2b987764-16ea-534e-b149-feb348df2a2d](#evidence-2b987764-16ea-534e-b149-feb348df2a2d), [fd19ab8a-f061-50c7-b088-b511760a8aa0](#evidence-fd19ab8a-f061-50c7-b088-b511760a8aa0)
 - 4dc5b09e-efae-569f-a6ce-ea9f03b7aa76 · search · success · None recorded
 - a7ef8865-762c-5da0-921e-2890eab1bbc4 · search · success · None recorded
-- 753ad8db-db7c-5d8e-b7e3-853940d8d603 · search · success · [b8d13422-4aa7-57a6-8fdf-0ff1a7285b31](#evidence-b8d13422-4aa7-57a6-8fdf-0ff1a7285b31), [b5bb2c6f-4c45-5f88-88a6-7f49f773c9ac](#evidence-b5bb2c6f-4c45-5f88-88a6-7f49f773c9ac)
+- 0429d802-900b-56a6-9f49-d0ceee89f650 · search · success · [d96c709f-33d3-5ca7-9dfb-a31570f11256](#evidence-d96c709f-33d3-5ca7-9dfb-a31570f11256)
 - 39e9ba48-e4f5-5373-a445-ebefdf5e7f76 · search · success · [6c806412-4e4b-5bde-92b5-6fc39e5a08a5](#evidence-6c806412-4e4b-5bde-92b5-6fc39e5a08a5)
-- 0e758f6a-5cdb-57a7-a94f-01b2087072b5 · search · success · [82764d8a-938f-5e72-b86d-debe6fa97589](#evidence-82764d8a-938f-5e72-b86d-debe6fa97589)
-- 6ff033b9-839a-5754-a5b4-daac936a40eb · search · success · [9883f6f9-c288-581b-967f-53f29a2a3b11](#evidence-9883f6f9-c288-581b-967f-53f29a2a3b11)
-- 8eae4969-05b1-519c-88c1-1dc8a2df20dd · search · success · [7c6cc9d9-ec2b-50ae-b062-f02da5fc630b](#evidence-7c6cc9d9-ec2b-50ae-b062-f02da5fc630b)
+- 03e8a950-3f5e-57bf-9ccb-1c5e72f6d876 · search · success · [8e6ec8ca-9e3b-57a4-a0b0-3e063c45ac7b](#evidence-8e6ec8ca-9e3b-57a4-a0b0-3e063c45ac7b), [d4d4214e-1458-506a-aa83-429a01ef00a7](#evidence-d4d4214e-1458-506a-aa83-429a01ef00a7)
+- 579ce222-5101-5e8e-a032-58c63b57b6f2 · search · success · [0a0d3a5d-c1bd-5133-b25a-b393b0a98333](#evidence-0a0d3a5d-c1bd-5133-b25a-b393b0a98333)
+- fc00679a-7eb6-5d59-bbe4-62b9061f2383 · search · success · [f7d4f929-d65c-5b80-8cde-426b347eb338](#evidence-f7d4f929-d65c-5b80-8cde-426b347eb338)
 ## Missing evidence
 
-None recorded.
+- Business impact was not declared\; severity is an estimate from the cited records
 
 ## Evidence index
 
@@ -149,38 +166,50 @@ None recorded.
 ### Evidence fd19ab8a-f061-50c7-b088-b511760a8aa0
 - metric · bigquery · digest 2b8b7a3f3ccae9d28cc603c090c5dfeb0e92d6817f9fe8de163feed26d9b1965
 - Content: metric\: bigquery\.googleapis\.com\/query\/count filter\: dataset\_id\=\"shipment\_analytics\_prod\" AND status\=\"FAILURE\" timestamps\: \[\"08\:20\:00\"\, \"08\:30\:00\"\, \"08\:40\:00\"\, \"08\:50\:00\"\] values\: \[0\, 4\, 38\, 42\]
-### Evidence b8d13422-4aa7-57a6-8fdf-0ff1a7285b31
-- configuration · terraform · digest 1fe313d4ada50e9255cb83edc940ae3e49dc1b9a3b8a5c7ec1315a47788e7ce2
-- Content: resource \"google\_kms\_crypto\_key\_iam\_binding\" \"bq\_kms\_binding\" \{ crypto\_key\_id \= google\_kms\_crypto\_key\.bq\_key\.id role \= \"roles\/cloudkms\.cryptoKeyEncrypterDecrypter\" members \= \[ \"serviceAccount\:\[REDACTED\]\"\, \] \}
-### Evidence b5bb2c6f-4c45-5f88-88a6-7f49f773c9ac
-- change · terraform · digest 603d18a079005817cd2060ce9707720098c94a5dd6dcc914be35966e5386637c
-- Content: Terraform Cloud Run ID\: run\-9fK3mN7qP0xL2 Workspace\: infra\-security\-prod Applied by\: deployment\-bot Diff summary\: \~ resource \"google\_kms\_crypto\_key\_iam\_binding\" \"bq\_kms\_binding\" \{ id \= \"projects\/logistics\-platform\-prod\/locations\/us\-central1\/keyRings\/analytics\-kms\-ring\/cryptoKeys\/bq\-analytics\-key\/roles\/cloudkms\.cryptoKeyEncrypterDecrypter\" role \= \"roles\/cloudkms\.cryptoKeyEncrypterDecrypter\" \~ members \= \[ \- \"serviceAccount\:\[REDACTED\]\"\, \+ \"serviceAccount\:\[REDACTED\]\"\, \] \}
+### Evidence d96c709f-33d3-5ca7-9dfb-a31570f11256
+- log · dbt · digest e1a4ebbc20be513fa2ccfac4a832ec8a801cb9147c13e5391e2195d1a2f666e4
+- Content: 08\:45\:05\.802 \[error\] \[Thread\-1\]\: Database Error in model stg\_shipment\_events \(models\/staging\/stg\_shipment\_events\.sql\) 403 Access Denied\: BigQuery BigQuery\: Permission \'cloudkms\.cryptoKeyVersions\.useToDecrypt\' denied on resource \'projects\/logistics\-platform\-prod\/locations\/us\-central1\/keyRings\/analytics\-kms\-ring\/cryptoKeys\/bq\-analytics\-key\' \(or it may not exist\)\. Caller\: \[REDACTED\] compiled Code at target\/compiled\/shipment\_analytics\/models\/staging\/stg\_shipment\_events\.sql
 ### Evidence 6c806412-4e4b-5bde-92b5-6fc39e5a08a5
 - log · dbt · digest e1a4ebbc20be513fa2ccfac4a832ec8a801cb9147c13e5391e2195d1a2f666e4
 - Content: 08\:45\:05\.802 \[error\] \[Thread\-1\]\: Database Error in model stg\_shipment\_events \(models\/staging\/stg\_shipment\_events\.sql\) 403 Access Denied\: BigQuery BigQuery\: Permission \'cloudkms\.cryptoKeyVersions\.useToDecrypt\' denied on resource \'projects\/logistics\-platform\-prod\/locations\/us\-central1\/keyRings\/analytics\-kms\-ring\/cryptoKeys\/bq\-analytics\-key\' \(or it may not exist\)\. Caller\: \[REDACTED\] compiled Code at target\/compiled\/shipment\_analytics\/models\/staging\/stg\_shipment\_events\.sql
-### Evidence 82764d8a-938f-5e72-b86d-debe6fa97589
-- log · dbt · digest e1a4ebbc20be513fa2ccfac4a832ec8a801cb9147c13e5391e2195d1a2f666e4
-- Content: 08\:45\:05\.802 \[error\] \[Thread\-1\]\: Database Error in model stg\_shipment\_events \(models\/staging\/stg\_shipment\_events\.sql\) 403 Access Denied\: BigQuery BigQuery\: Permission \'cloudkms\.cryptoKeyVersions\.useToDecrypt\' denied on resource \'projects\/logistics\-platform\-prod\/locations\/us\-central1\/keyRings\/analytics\-kms\-ring\/cryptoKeys\/bq\-analytics\-key\' \(or it may not exist\)\. Caller\: \[REDACTED\] compiled Code at target\/compiled\/shipment\_analytics\/models\/staging\/stg\_shipment\_events\.sql
-### Evidence 9883f6f9-c288-581b-967f-53f29a2a3b11
-- past_incident · airflow · digest 0c851d43f9235dfee6292e6684fdc1fa9f3bf07cc65d4bf82bfc9411a484da17
-- Content: Incident INC\-3902\: dbt\_aggregate\_shipments failed due to missing column \'carrier\_code\' after upstream schema change\. Resolution\: Updated dbt model schema definition\.
-### Evidence 7c6cc9d9-ec2b-50ae-b062-f02da5fc630b
-- metric · bigquery · digest 2b8b7a3f3ccae9d28cc603c090c5dfeb0e92d6817f9fe8de163feed26d9b1965
-- Content: metric\: bigquery\.googleapis\.com\/query\/count filter\: dataset\_id\=\"shipment\_analytics\_prod\" AND status\=\"FAILURE\" timestamps\: \[\"08\:20\:00\"\, \"08\:30\:00\"\, \"08\:40\:00\"\, \"08\:50\:00\"\] values\: \[0\, 4\, 38\, 42\]
+### Evidence 8e6ec8ca-9e3b-57a4-a0b0-3e063c45ac7b
+- configuration · terraform · digest 1fe313d4ada50e9255cb83edc940ae3e49dc1b9a3b8a5c7ec1315a47788e7ce2
+- Content: resource \"google\_kms\_crypto\_key\_iam\_binding\" \"bq\_kms\_binding\" \{ crypto\_key\_id \= google\_kms\_crypto\_key\.bq\_key\.id role \= \"roles\/cloudkms\.cryptoKeyEncrypterDecrypter\" members \= \[ \"serviceAccount\:\[REDACTED\]\"\, \] \}
+### Evidence d4d4214e-1458-506a-aa83-429a01ef00a7
+- change · terraform · digest 603d18a079005817cd2060ce9707720098c94a5dd6dcc914be35966e5386637c
+- Content: Terraform Cloud Run ID\: run\-9fK3mN7qP0xL2 Workspace\: infra\-security\-prod Applied by\: deployment\-bot Diff summary\: \~ resource \"google\_kms\_crypto\_key\_iam\_binding\" \"bq\_kms\_binding\" \{ id \= \"projects\/logistics\-platform\-prod\/locations\/us\-central1\/keyRings\/analytics\-kms\-ring\/cryptoKeys\/bq\-analytics\-key\/roles\/cloudkms\.cryptoKeyEncrypterDecrypter\" role \= \"roles\/cloudkms\.cryptoKeyEncrypterDecrypter\" \~ members \= \[ \- \"serviceAccount\:\[REDACTED\]\"\, \+ \"serviceAccount\:\[REDACTED\]\"\, \] \}
+### Evidence 0a0d3a5d-c1bd-5133-b25a-b393b0a98333
+- execution · airflow · digest 8e806afe29e95ef80a6f29d8e23b434a02ce8bf6dc0d9280c1cc193a3c3690a9
+- Content: \[2026\-12\-20 08\:45\:08\,114\] \{taskinstance\.py\:1150\} ERROR \- Task failed with exception\: Traceback \(most recent call last\)\: File \"\/usr\/local\/lib\/python3\.10\/site\-packages\/airflow\/operators\/bash\.py\"\, line 180\, in execute raise AirflowException\(f\"Bash command failed\. Exit code \{returncode\}\"\) airflow\.exceptions\.AirflowException\: Bash command failed\. Exit code 1
+### Evidence f7d4f929-d65c-5b80-8cde-426b347eb338
+- execution · airflow · digest 8e806afe29e95ef80a6f29d8e23b434a02ce8bf6dc0d9280c1cc193a3c3690a9
+- Content: \[2026\-12\-20 08\:45\:08\,114\] \{taskinstance\.py\:1150\} ERROR \- Task failed with exception\: Traceback \(most recent call last\)\: File \"\/usr\/local\/lib\/python3\.10\/site\-packages\/airflow\/operators\/bash\.py\"\, line 180\, in execute raise AirflowException\(f\"Bash command failed\. Exit code \{returncode\}\"\) airflow\.exceptions\.AirflowException\: Bash command failed\. Exit code 1
 
 ## Usage
 
-- Total model calls: 2
+- Total model calls: 5
 - Total tool calls: 8
 - Provider: deterministic · model playbook\-v1
   - Prompt version: playbook\-1
   - Model calls: 0 · tool calls: 8
-  - Elapsed: 5 ms
-- Provider: gemini · model gemini\-3\.1\-flash\-lite
-  - Prompt version: reason\-v3
+  - Elapsed: 4 ms
+- Provider: groq · model openai\/gpt\-oss\-20b
+  - Prompt version: reason\-v5
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 6786 ms
+  - Elapsed: 2465 ms
+- Provider: groq · model openai\/gpt\-oss\-120b
+  - Prompt version: reason\-v5
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 4969 ms
+- Provider: groq · model openai\/gpt\-oss\-120b
+  - Prompt version: reason\-v5
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 246 ms
 - Provider: gemini · model gemini\-3\.5\-flash\-lite
-  - Prompt version: reason\-v3
+  - Prompt version: reason\-v5
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 6166 ms
+  - Elapsed: 2586 ms
+- Provider: groq · model qwen\/qwen3\.8\-27b
+  - Prompt version: reason\-v5
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 1880 ms

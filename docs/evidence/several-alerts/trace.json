@@ -1,0 +1,611 @@
+{
+  "run": {
+    "schema_version": "1.0",
+    "id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+    "incident_id": "1da9d3b1-768a-5bf5-aa9d-109922211631",
+    "revision": 1,
+    "state": "awaiting_review",
+    "created_at": "2026-12-26T05:50:38.520422Z",
+    "model_calls": 6,
+    "tool_calls": 9
+  },
+  "events": [
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 1,
+      "occurred_at": "2026-12-26T05:50:38.520391Z",
+      "kind": "state",
+      "summary": "Observed incident bundle and validated read-only scope",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 2,
+      "occurred_at": "2026-12-26T05:50:38.520556Z",
+      "kind": "state",
+      "summary": "investigating",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 3,
+      "occurred_at": "2026-12-26T05:50:38.521690Z",
+      "kind": "tool",
+      "summary": "read 10 records at offset 0",
+      "evidence_ids": [
+        "8b83cd3a-a7f3-5530-93c3-c7fe16d09560",
+        "8315be50-ac76-53fc-8c71-e3f961c0ff94",
+        "298511a1-a576-57eb-8adb-5018648fb143",
+        "a90b1290-9b2b-5a3f-9d8a-cb1cae645a38",
+        "38b84c5e-5dd9-586e-8894-f2c41a199089",
+        "b0c2c830-f078-5499-8f2e-cb6ce237e144",
+        "ab3ed4bc-1301-5e6f-aeda-71367254801f",
+        "77488736-e5c6-55fd-ac5c-da95b78c2a6a",
+        "5a9c4613-c105-52a9-999c-5ec5ef48a370",
+        "3bfef646-e6f5-55a0-b386-09909fdc76a6"
+      ],
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 4,
+      "occurred_at": "2026-12-26T05:50:38.524191Z",
+      "kind": "tool",
+      "summary": "searched for evidence contradicting the pipeline hypothesis",
+      "evidence_ids": [],
+      "tool_event_id": "30792b92-53a7-50e5-b643-5e9396985d3f"
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 5,
+      "occurred_at": "2026-12-26T05:50:38.524995Z",
+      "kind": "tool",
+      "summary": "searched for evidence contradicting the pipeline hypothesis",
+      "evidence_ids": [],
+      "tool_event_id": "0d63f76c-6c52-57fd-b530-da3cda6c2bba"
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 6,
+      "occurred_at": "2026-12-26T05:50:38.525782Z",
+      "kind": "tool",
+      "summary": "searched for evidence contradicting the pipeline hypothesis",
+      "evidence_ids": [],
+      "tool_event_id": "0c62a62e-20a7-577e-b860-17331d68037e"
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 7,
+      "occurred_at": "2026-12-26T05:50:38.527904Z",
+      "kind": "diagnosis",
+      "summary": "complete",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 8,
+      "occurred_at": "2026-12-26T05:50:38.527909Z",
+      "kind": "recommendation",
+      "summary": "Raise the memory limit of airflow.dag_inventory_analytics or reduce its batch size, then rerun the failed batch",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 9,
+      "occurred_at": "2026-12-26T05:50:38.527911Z",
+      "kind": "state",
+      "summary": "awaiting_review",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 10,
+      "occurred_at": "2026-12-26T05:50:46.861753Z",
+      "kind": "hypothesis",
+      "summary": "opened schema_contract in dbt.stg_inventory_snapshots: The database schema change of warehouse_id from INT32 to STRING caused the dbt casting logic to fail, blocking the downstream pipeline.",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 11,
+      "occurred_at": "2026-12-26T05:50:46.862014Z",
+      "kind": "hypothesis",
+      "summary": "opened pipeline in airflow.dag_inventory_analytics: The pipeline is stuck in an UPSTREAM_FAILED state because the dbt test failure was not automatically remediated or bypassed.",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 12,
+      "occurred_at": "2026-12-26T05:50:46.862172Z",
+      "kind": "hypothesis",
+      "summary": "opened infrastructure_configuration in gke.cluster-prod-us-central1: The GKE cluster scale-up event indicates resource contention that might have delayed or killed the dbt execution process, appearing as a test failure.",
+      "evidence_ids": [],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 13,
+      "occurred_at": "2026-12-26T05:50:46.866170Z",
+      "kind": "tool",
+      "summary": "searched records for \"stg_inventory_snapshots\": 2 found",
+      "evidence_ids": [
+        "124929e5-c254-5afc-a8ae-c09f9aaeb87a",
+        "15181722-aea2-5f76-b1a4-bf1ff2248be7"
+      ],
+      "tool_event_id": "c763bc8a-0f3a-5acf-a43c-229b09fcff4d"
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 14,
+      "occurred_at": "2026-12-26T05:50:46.869229Z",
+      "kind": "tool",
+      "summary": "searched records for \"safe_cast\": 1 found",
+      "evidence_ids": [
+        "b4ca1b20-86c4-529f-9aaa-acc011753059"
+      ],
+      "tool_event_id": "ae34da40-ac6e-5032-9681-9622ae53fe3c"
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 15,
+      "occurred_at": "2026-12-26T05:50:46.871591Z",
+      "kind": "tool",
+      "summary": "searched records for \"dag_inventory_analytics\": 0 found",
+      "evidence_ids": [],
+      "tool_event_id": "7755549c-1dee-5595-b150-f6c915cae495"
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 16,
+      "occurred_at": "2026-12-26T05:50:46.873684Z",
+      "kind": "tool",
+      "summary": "searched records for \"UPSTREAM_FAILED\": 1 found",
+      "evidence_ids": [
+        "d95f268d-f9a4-515c-94af-298f9a7cf26c"
+      ],
+      "tool_event_id": "cddb716b-c9cf-5336-a3b8-a72061099dbf"
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 17,
+      "occurred_at": "2026-12-26T05:50:46.875398Z",
+      "kind": "tool",
+      "summary": "searched records for \"cluster-autoscaler\": 1 found",
+      "evidence_ids": [
+        "9dd5f214-e49a-53ed-ba24-4e5f0d339a0d"
+      ],
+      "tool_event_id": "13f6736b-dcd8-540e-b66a-9a81293dd1ee"
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 18,
+      "occurred_at": "2026-12-26T05:50:52.883075Z",
+      "kind": "hypothesis",
+      "summary": "closed as supported: The database schema change of warehouse_id from INT32 to STRING caused the dbt casting logic to fail, blocking the downstream pipeline.",
+      "evidence_ids": [
+        "8b83cd3a-a7f3-5530-93c3-c7fe16d09560",
+        "38b84c5e-5dd9-586e-8894-f2c41a199089"
+      ],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 19,
+      "occurred_at": "2026-12-26T05:50:52.883211Z",
+      "kind": "hypothesis",
+      "summary": "closed as supported: The pipeline is stuck in an UPSTREAM_FAILED state because the dbt test failure was not automatically remediated or bypassed.",
+      "evidence_ids": [
+        "5a9c4613-c105-52a9-999c-5ec5ef48a370"
+      ],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 20,
+      "occurred_at": "2026-12-26T05:50:52.883307Z",
+      "kind": "hypothesis",
+      "summary": "closed as rejected: The GKE cluster scale-up event indicates resource contention that might have delayed or killed the dbt execution process, appearing as a test failure.",
+      "evidence_ids": [
+        "298511a1-a576-57eb-8adb-5018648fb143",
+        "38b84c5e-5dd9-586e-8894-f2c41a199089"
+      ],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 21,
+      "occurred_at": "2026-12-26T05:50:52.889293Z",
+      "kind": "diagnosis",
+      "summary": "root cause in warehouse_inventory_db: An upstream SQL migration altered the datatype of the warehouse_id column in inventory_snapshots from INT32 to VARCHAR(32), breaking the downstream dbt casting logic. (confidence 0.75)",
+      "evidence_ids": [
+        "8b83cd3a-a7f3-5530-93c3-c7fe16d09560",
+        "8315be50-ac76-53fc-8c71-e3f961c0ff94"
+      ],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 22,
+      "occurred_at": "2026-12-26T05:51:05.169898Z",
+      "kind": "recommendation",
+      "summary": "proposed a infrastructure change in V4.12__alpha_warehouse_code_migration.sql, patch check: unsupported. Nothing was applied",
+      "evidence_ids": [
+        "8b83cd3a-a7f3-5530-93c3-c7fe16d09560",
+        "8315be50-ac76-53fc-8c71-e3f961c0ff94"
+      ],
+      "tool_event_id": null
+    },
+    {
+      "run_id": "2ad90cba-3be4-5e2e-8f0e-159c720867b7",
+      "sequence": 23,
+      "occurred_at": "2026-12-26T05:51:05.170217Z",
+      "kind": "state",
+      "summary": "Finalized validated package and trace",
+      "evidence_ids": [],
+      "tool_event_id": null
+    }
+  ],
+  "tool_events": [
+    {
+      "id": "2f9798b6-f8ef-5080-927f-e3bf64d07406",
+      "tool": "list_records",
+      "started_at": "2026-12-26T05:50:38.520579Z",
+      "finished_at": "2026-12-26T05:50:38.521653Z",
+      "status": "success",
+      "evidence_ids": [
+        "8b83cd3a-a7f3-5530-93c3-c7fe16d09560",
+        "8315be50-ac76-53fc-8c71-e3f961c0ff94",
+        "298511a1-a576-57eb-8adb-5018648fb143",
+        "a90b1290-9b2b-5a3f-9d8a-cb1cae645a38",
+        "38b84c5e-5dd9-586e-8894-f2c41a199089",
+        "b0c2c830-f078-5499-8f2e-cb6ce237e144",
+        "ab3ed4bc-1301-5e6f-aeda-71367254801f",
+        "77488736-e5c6-55fd-ac5c-da95b78c2a6a",
+        "5a9c4613-c105-52a9-999c-5ec5ef48a370",
+        "3bfef646-e6f5-55a0-b386-09909fdc76a6"
+      ],
+      "error_code": null
+    },
+    {
+      "id": "30792b92-53a7-50e5-b643-5e9396985d3f",
+      "tool": "search",
+      "started_at": "2026-12-26T05:50:38.523381Z",
+      "finished_at": "2026-12-26T05:50:38.524178Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "0d63f76c-6c52-57fd-b530-da3cda6c2bba",
+      "tool": "search",
+      "started_at": "2026-12-26T05:50:38.524207Z",
+      "finished_at": "2026-12-26T05:50:38.524986Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "0c62a62e-20a7-577e-b860-17331d68037e",
+      "tool": "search",
+      "started_at": "2026-12-26T05:50:38.525008Z",
+      "finished_at": "2026-12-26T05:50:38.525773Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "c763bc8a-0f3a-5acf-a43c-229b09fcff4d",
+      "tool": "search",
+      "started_at": "2026-12-26T05:50:46.862437Z",
+      "finished_at": "2026-12-26T05:50:46.866100Z",
+      "status": "success",
+      "evidence_ids": [
+        "124929e5-c254-5afc-a8ae-c09f9aaeb87a",
+        "15181722-aea2-5f76-b1a4-bf1ff2248be7"
+      ],
+      "error_code": null
+    },
+    {
+      "id": "ae34da40-ac6e-5032-9681-9622ae53fe3c",
+      "tool": "search",
+      "started_at": "2026-12-26T05:50:46.866297Z",
+      "finished_at": "2026-12-26T05:50:46.869185Z",
+      "status": "success",
+      "evidence_ids": [
+        "b4ca1b20-86c4-529f-9aaa-acc011753059"
+      ],
+      "error_code": null
+    },
+    {
+      "id": "7755549c-1dee-5595-b150-f6c915cae495",
+      "tool": "search",
+      "started_at": "2026-12-26T05:50:46.869322Z",
+      "finished_at": "2026-12-26T05:50:46.871547Z",
+      "status": "success",
+      "evidence_ids": [],
+      "error_code": null
+    },
+    {
+      "id": "cddb716b-c9cf-5336-a3b8-a72061099dbf",
+      "tool": "search",
+      "started_at": "2026-12-26T05:50:46.871680Z",
+      "finished_at": "2026-12-26T05:50:46.873652Z",
+      "status": "success",
+      "evidence_ids": [
+        "d95f268d-f9a4-515c-94af-298f9a7cf26c"
+      ],
+      "error_code": null
+    },
+    {
+      "id": "13f6736b-dcd8-540e-b66a-9a81293dd1ee",
+      "tool": "search",
+      "started_at": "2026-12-26T05:50:46.873753Z",
+      "finished_at": "2026-12-26T05:50:46.875370Z",
+      "status": "success",
+      "evidence_ids": [
+        "9dd5f214-e49a-53ed-ba24-4e5f0d339a0d"
+      ],
+      "error_code": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "8b83cd3a-a7f3-5530-93c3-c7fe16d09560",
+      "source": "change",
+      "component": "warehouse_inventory_db",
+      "locator": "bundle:1da9d3b1-768a-5bf5-aa9d-109922211631/a2dcc697-ef97-544f-b674-9695e8bbd426",
+      "retrieved_at": "2026-12-26T05:50:38.520579Z",
+      "observed_at": "2026-12-20T06:18:40Z",
+      "redacted_content": "Flyway Community Edition 9.16.0 by Redgate\nDatabase: jdbc:postgresql://inv-db-prod.internal:5432/inventory\nExecuting SQL migration: V4.12__alpha_warehouse_code_migration.sql\n[INFO] Migration V4.12__alpha_warehouse_code_migration.sql applied successfully (Execution time: 1.42s)\nSQL Statement executed: ALTER TABLE inventory_snapshots ALTER COLUMN warehouse_id TYPE VARCHAR(32);",
+      "sha256": "7fe1cc175da492345ecd6796b8cab7bb0169d85fa3578850fce3e2fee4c1842f",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "8315be50-ac76-53fc-8c71-e3f961c0ff94",
+      "source": "log",
+      "component": "kafka_connect.cdc_inventory",
+      "locator": "bundle:1da9d3b1-768a-5bf5-aa9d-109922211631/e991a1fe-91f5-55f5-b8fc-8b1b8cf07477",
+      "retrieved_at": "2026-12-26T05:50:38.520579Z",
+      "observed_at": "2026-12-20T06:20:01Z",
+      "redacted_content": "2026-12-20 06:20:01,811 INFO [cdc_inventory|task-0] [io.debezium.connector.postgresql.PostgresSchema] Processing schema change event for relation public.inventory_snapshots: field 'warehouse_id' schema modified from INT32 to STRING. Kafka Topic: cdc.inventory.public.inventory_snapshots",
+      "sha256": "cc2d636aea17abd42dacb840ea94ed094363415f1323d661750179092066db20",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "298511a1-a576-57eb-8adb-5018648fb143",
+      "source": "log",
+      "component": "gke.cluster-prod-us-central1",
+      "locator": "bundle:1da9d3b1-768a-5bf5-aa9d-109922211631/a7299636-585a-5174-b804-7b8c04bf26a4",
+      "retrieved_at": "2026-12-26T05:50:38.520579Z",
+      "observed_at": "2026-12-20T06:45:12Z",
+      "redacted_content": "{\"timestamp\": \"2026-12-20T06:45:12Z\", \"logger\": \"cluster-autoscaler\", \"message\": \"Scale-up triggered. Adding node group node-pool-highmem-8 (+2 nodes) due to unschedulable pods in namespace default.\", \"decision\": \"SCALE_UP\"}",
+      "sha256": "6d3e1aebda302e84e1ee80c960339575e11ae62644a5d2f8ee3383a2917b33a8",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "a90b1290-9b2b-5a3f-9d8a-cb1cae645a38",
+      "source": "change",
+      "component": "argo_cd.billing-service",
+      "locator": "bundle:1da9d3b1-768a-5bf5-aa9d-109922211631/40290c4a-f61d-56a7-bbba-ebaa1ebfb77e",
+      "retrieved_at": "2026-12-26T05:50:38.520579Z",
+      "observed_at": "2026-12-20T07:00:15Z",
+      "redacted_content": "{\"timestamp\": \"2026-12-20T07:00:15Z\", \"application\": \"billing-service\", \"sync_status\": \"Synced\", \"health_status\": \"Healthy\", \"revision\": \"commit 9f8a12d\", \"target_tag\": \"v2.14.0\"}",
+      "sha256": "3a7a3da31b54a8602824bd54e03dd97927a4467e7aa1553f6496347a913c1e90",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "38b84c5e-5dd9-586e-8894-f2c41a199089",
+      "source": "execution",
+      "component": "dbt.stg_inventory_snapshots",
+      "locator": "bundle:1da9d3b1-768a-5bf5-aa9d-109922211631/8a4ac025-f4aa-5d34-924f-04c33a3c2fc3",
+      "retrieved_at": "2026-12-26T05:50:38.520579Z",
+      "observed_at": "2026-12-20T07:12:03Z",
+      "redacted_content": "07:12:03.119283 [info ] [Thread-1  ]: Running 1 test...\n07:12:03.401821 [info ] [Thread-1  ]: Executing compiled query for test: not_null_stg_inventory_snapshots_warehouse_id\n07:12:03.401990 [debug] [Thread-1  ]: Compiled SQL: SELECT count(*) AS failures FROM `prod-data-platform`.`analytics_staging`.`stg_inventory_snapshots` WHERE warehouse_id IS NULL\n07:12:04.582109 [error] [Thread-1  ]: FAIL 482100 not_null_stg_inventory_snapshots_warehouse_id ..... [FAIL 482100 in 4.12s]\nModel compilation context: safe_cast(json_extract_scalar(raw_payload, '$.warehouse_id') as int64) as warehouse_id",
+      "sha256": "2bd0132c1cb34a73512486bc6d5ae4789cf891956cd93baeecd76722e46eb3fa",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "b0c2c830-f078-5499-8f2e-cb6ce237e144",
+      "source": "log",
+      "component": "airflow.dag_inventory_analytics",
+      "locator": "bundle:1da9d3b1-768a-5bf5-aa9d-109922211631/d0716e95-292c-5e73-a922-beb66089e5ad",
+      "retrieved_at": "2026-12-26T05:50:38.520579Z",
+      "observed_at": "2026-12-20T07:12:05Z",
+      "redacted_content": "[2026-12-20 07:12:05,421] {taskinstance.py:1851} ERROR - Task failed with exception:\nCommand 'dbt test --select stg_inventory_snapshots' returned non-zero exit status 1.\nLogs: Completed with 1 failure. Upstream models compiled, downstream execution halted for job run id 849102.",
+      "sha256": "68aa7be3bc556d334f14781e4aac1f00d9b6740f56d518a5a6c2bb51116dfe19",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "ab3ed4bc-1301-5e6f-aeda-71367254801f",
+      "source": "metric",
+      "component": "kafka.broker-3",
+      "locator": "bundle:1da9d3b1-768a-5bf5-aa9d-109922211631/af574961-3a15-522b-89df-29e910befa2c",
+      "retrieved_at": "2026-12-26T05:50:38.520579Z",
+      "observed_at": "2026-12-20T07:30:00Z",
+      "redacted_content": "{\"metric\": \"kafka_server_brokermetric_bytesinpersec\", \"topic\": \"telemetry.events\", \"broker_id\": 3, \"value\": 14892011, \"unit\": \"bytes/sec\", \"status\": \"NORMAL\"}",
+      "sha256": "aea214dc802b4c0aedd456bcf1cb3c805c413cea924ff9e0065e508f8e55c30f",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "77488736-e5c6-55fd-ac5c-da95b78c2a6a",
+      "source": "execution",
+      "component": "airflow.dag_carrier_settlements",
+      "locator": "bundle:1da9d3b1-768a-5bf5-aa9d-109922211631/299f7fe4-0afd-51c0-b523-9fdc76f92f7a",
+      "retrieved_at": "2026-12-26T05:50:38.520579Z",
+      "observed_at": "2026-12-20T08:00:00Z",
+      "redacted_content": "[2026-12-20 08:00:00,004] {dagrun.py:612} INFO - Marked run <DagRun dag_carrier_settlements @ 2026-12-20 07:00:00+00:00> as SUCCESS. Total execution time: 142.18s.",
+      "sha256": "3d18e476db12b002c0f178bfda74ebe177292582dcf47b0bffb5a4b6cef75371",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "5a9c4613-c105-52a9-999c-5ec5ef48a370",
+      "source": "log",
+      "component": "airflow.dag_inventory_analytics",
+      "locator": "bundle:1da9d3b1-768a-5bf5-aa9d-109922211631/19787108-f539-58d7-afc2-0d287d446d64",
+      "retrieved_at": "2026-12-26T05:50:38.520579Z",
+      "observed_at": "2026-12-20T08:12:00Z",
+      "redacted_content": "[2026-12-20 08:12:00,102] {taskinstance.py:1104} INFO - Dependencies not met for task 'build_fct_daily_inventory_summary': Task 'dbt_test_staging' is in state 'FAILED'. Task state set to UPSTREAM_FAILED.",
+      "sha256": "506978507546a414e889102e980970a24977a914ffbb540d0e28e8937b54a313",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "3bfef646-e6f5-55a0-b386-09909fdc76a6",
+      "source": "metric",
+      "component": "bigquery.telemetry_mart.fct_daily_inventory_summary",
+      "locator": "bundle:1da9d3b1-768a-5bf5-aa9d-109922211631/69a2548e-32d4-5522-b8a0-1d63506fdf42",
+      "retrieved_at": "2026-12-26T05:50:38.520579Z",
+      "observed_at": "2026-12-20T08:45:00Z",
+      "redacted_content": "{\"table_id\": \"prod-data-platform:telemetry_mart.fct_daily_inventory_summary\", \"last_modified_timestamp\": \"2026-12-20T06:15:22Z\", \"row_count\": 18491022, \"freshness_lag_seconds\": 8978}",
+      "sha256": "4c2c93d4d18777bc4946dde5feef6e8831208da6525c443731009724fd0043b2",
+      "tool_event_id": "2f9798b6-f8ef-5080-927f-e3bf64d07406"
+    },
+    {
+      "id": "124929e5-c254-5afc-a8ae-c09f9aaeb87a",
+      "source": "execution",
+      "component": "dbt.stg_inventory_snapshots",
+      "locator": "bundle:1da9d3b1-768a-5bf5-aa9d-109922211631/8a4ac025-f4aa-5d34-924f-04c33a3c2fc3",
+      "retrieved_at": "2026-12-26T05:50:46.862437Z",
+      "observed_at": "2026-12-20T07:12:03Z",
+      "redacted_content": "07:12:03.119283 [info ] [Thread-1  ]: Running 1 test...\n07:12:03.401821 [info ] [Thread-1  ]: Executing compiled query for test: not_null_stg_inventory_snapshots_warehouse_id\n07:12:03.401990 [debug] [Thread-1  ]: Compiled SQL: SELECT count(*) AS failures FROM `prod-data-platform`.`analytics_staging`.`stg_inventory_snapshots` WHERE warehouse_id IS NULL\n07:12:04.582109 [error] [Thread-1  ]: FAIL 482100 not_null_stg_inventory_snapshots_warehouse_id ..... [FAIL 482100 in 4.12s]\nModel compilation context: safe_cast(json_extract_scalar(raw_payload, '$.warehouse_id') as int64) as warehouse_id",
+      "sha256": "2bd0132c1cb34a73512486bc6d5ae4789cf891956cd93baeecd76722e46eb3fa",
+      "tool_event_id": "c763bc8a-0f3a-5acf-a43c-229b09fcff4d"
+    },
+    {
+      "id": "15181722-aea2-5f76-b1a4-bf1ff2248be7",
+      "source": "log",
+      "component": "airflow.dag_inventory_analytics",
+      "locator": "bundle:1da9d3b1-768a-5bf5-aa9d-109922211631/d0716e95-292c-5e73-a922-beb66089e5ad",
+      "retrieved_at": "2026-12-26T05:50:46.862437Z",
+      "observed_at": "2026-12-20T07:12:05Z",
+      "redacted_content": "[2026-12-20 07:12:05,421] {taskinstance.py:1851} ERROR - Task failed with exception:\nCommand 'dbt test --select stg_inventory_snapshots' returned non-zero exit status 1.\nLogs: Completed with 1 failure. Upstream models compiled, downstream execution halted for job run id 849102.",
+      "sha256": "68aa7be3bc556d334f14781e4aac1f00d9b6740f56d518a5a6c2bb51116dfe19",
+      "tool_event_id": "c763bc8a-0f3a-5acf-a43c-229b09fcff4d"
+    },
+    {
+      "id": "b4ca1b20-86c4-529f-9aaa-acc011753059",
+      "source": "execution",
+      "component": "dbt.stg_inventory_snapshots",
+      "locator": "bundle:1da9d3b1-768a-5bf5-aa9d-109922211631/8a4ac025-f4aa-5d34-924f-04c33a3c2fc3",
+      "retrieved_at": "2026-12-26T05:50:46.866297Z",
+      "observed_at": "2026-12-20T07:12:03Z",
+      "redacted_content": "07:12:03.119283 [info ] [Thread-1  ]: Running 1 test...\n07:12:03.401821 [info ] [Thread-1  ]: Executing compiled query for test: not_null_stg_inventory_snapshots_warehouse_id\n07:12:03.401990 [debug] [Thread-1  ]: Compiled SQL: SELECT count(*) AS failures FROM `prod-data-platform`.`analytics_staging`.`stg_inventory_snapshots` WHERE warehouse_id IS NULL\n07:12:04.582109 [error] [Thread-1  ]: FAIL 482100 not_null_stg_inventory_snapshots_warehouse_id ..... [FAIL 482100 in 4.12s]\nModel compilation context: safe_cast(json_extract_scalar(raw_payload, '$.warehouse_id') as int64) as warehouse_id",
+      "sha256": "2bd0132c1cb34a73512486bc6d5ae4789cf891956cd93baeecd76722e46eb3fa",
+      "tool_event_id": "ae34da40-ac6e-5032-9681-9622ae53fe3c"
+    },
+    {
+      "id": "d95f268d-f9a4-515c-94af-298f9a7cf26c",
+      "source": "log",
+      "component": "airflow.dag_inventory_analytics",
+      "locator": "bundle:1da9d3b1-768a-5bf5-aa9d-109922211631/19787108-f539-58d7-afc2-0d287d446d64",
+      "retrieved_at": "2026-12-26T05:50:46.871680Z",
+      "observed_at": "2026-12-20T08:12:00Z",
+      "redacted_content": "[2026-12-20 08:12:00,102] {taskinstance.py:1104} INFO - Dependencies not met for task 'build_fct_daily_inventory_summary': Task 'dbt_test_staging' is in state 'FAILED'. Task state set to UPSTREAM_FAILED.",
+      "sha256": "506978507546a414e889102e980970a24977a914ffbb540d0e28e8937b54a313",
+      "tool_event_id": "cddb716b-c9cf-5336-a3b8-a72061099dbf"
+    },
+    {
+      "id": "9dd5f214-e49a-53ed-ba24-4e5f0d339a0d",
+      "source": "log",
+      "component": "gke.cluster-prod-us-central1",
+      "locator": "bundle:1da9d3b1-768a-5bf5-aa9d-109922211631/a7299636-585a-5174-b804-7b8c04bf26a4",
+      "retrieved_at": "2026-12-26T05:50:46.873753Z",
+      "observed_at": "2026-12-20T06:45:12Z",
+      "redacted_content": "{\"timestamp\": \"2026-12-20T06:45:12Z\", \"logger\": \"cluster-autoscaler\", \"message\": \"Scale-up triggered. Adding node group node-pool-highmem-8 (+2 nodes) due to unschedulable pods in namespace default.\", \"decision\": \"SCALE_UP\"}",
+      "sha256": "6d3e1aebda302e84e1ee80c960339575e11ae62644a5d2f8ee3383a2917b33a8",
+      "tool_event_id": "13f6736b-dcd8-540e-b66a-9a81293dd1ee"
+    }
+  ],
+  "usage": [
+    {
+      "provider": "deterministic",
+      "model": "playbook-v1",
+      "prompt_version": "playbook-1",
+      "seed": null,
+      "input_tokens": null,
+      "output_tokens": null,
+      "model_calls": 0,
+      "tool_calls": 9,
+      "elapsed_ms": 7,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "prompt_version": "reason-v5",
+      "seed": null,
+      "input_tokens": 2499,
+      "output_tokens": 298,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 8325,
+      "cost_microusd": null
+    },
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "reason-v5",
+      "seed": 7,
+      "input_tokens": null,
+      "output_tokens": null,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 735,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reason-v5",
+      "seed": null,
+      "input_tokens": 4162,
+      "output_tokens": 1884,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 5244,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reason-v5",
+      "seed": null,
+      "input_tokens": 2036,
+      "output_tokens": 301,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 7765,
+      "cost_microusd": null
+    },
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "reason-v5",
+      "seed": 7,
+      "input_tokens": 1867,
+      "output_tokens": 1025,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 2434,
+      "cost_microusd": null
+    },
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "reason-v5",
+      "seed": 7,
+      "input_tokens": 1915,
+      "output_tokens": 928,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 2054,
+      "cost_microusd": null
+    }
+  ]
+}
