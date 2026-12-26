@@ -202,7 +202,7 @@ export type DecisionEntry = {
 /** Every human decision in the package, newest first. Older recordings have none. */
 export function decisionRecord(pkg: ApprovalPackage): DecisionEntry[] {
   return [...(pkg.reviews ?? [])]
-    .sort((a, b) => b.decided_at.localeCompare(a.decided_at))
+    .sort((a, b) => Date.parse(b.decided_at) - Date.parse(a.decided_at))
     .map((review) => ({
       what: DECIDED[review.request.decision],
       who: review.actor_id,

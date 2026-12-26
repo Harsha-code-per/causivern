@@ -16,23 +16,22 @@ Non-negotiable design rules:
 ## 2. Architecture
 
 ```mermaid
-flowchart LR
-    Bundle["Incident export (folder, zip or JSON)"] --> Adapter["Normalizer + BundleAdapter (read-only)"]
-    Adapter --> Tools["ReadOnlyEvidenceTools (redact + cap + hash)"]
-    Tools --> Detect["Detection, Grouping & Severity"]
-    Detect --> Playbooks["9 Generic Playbooks + Refutation Search"]
-    Playbooks --> Reason["Model: plan, diagnose"]
-    Reason -->|searches| Tools
-    Reason --> Check["Code: quotes verified in records"]
-    Check -->|one retry with the exact problems| Reason
-    Check --> Diag["Timeline, Blast Radius & Causal Diagnosis"]
-    Diag --> Rec["Fix step: patch, reason, risks, rollback"]
-    Rec --> PC["Code: patch lines compared with records"]
-    PC -->|one retry if a line is not in the records| Rec
-    PC --> Pkg["ApprovalPackage (v1 JSON + Markdown)"]
-    Pkg --> API["Authenticated Run API (SQLite durable store)"]
-    API --> UI["Next.js Reviewer Workspace (server proxy)"]
-    Pool["Free ModelPool + BYOK Vault"] -.-> Reason
+flowchart TB
+    subgraph read["1. Read"]
+        direction LR
+        A["Incident export<br/>folder, zip or JSON"] --> B["Normalizer and<br/>BundleAdapter"] --> C["Three read-only tools<br/>mask, cap and hash"] --> D["Group alerts, severity,<br/>nine playbooks"]
+    end
+    subgraph think["2. Diagnose"]
+        direction LR
+        E["Model: explanations<br/>and searches"] --> F["Model: diagnosis<br/>with quotes"] --> G["Code: is every quote<br/>in its record?"] --> H["Timeline, impact,<br/>confidence"]
+        G -->|"no: one retry"| F
+    end
+    subgraph fix["3. Fix and decide"]
+        direction LR
+        I["Model: patch, reason,<br/>risks, rollback"] --> J["Code: are the old lines<br/>in the records?"] --> K["Approval package<br/>and trace"] --> L["A person approves,<br/>rejects or asks for more"]
+        J -->|"no: one retry"| I
+    end
+    read --> think --> fix
 ```
 
 Workspace boundaries:
@@ -51,7 +50,7 @@ Workspace boundaries:
 4. **Timeline & blast radius:** Clock-conflicting records (observed after retrieval) are excluded from the timeline. Dependency links come from declared `depends_on` data and from links the model reads out of the records. Code keeps a proposed link only when a quoted record names both components, or when records from both name the same topic, table or job. The blast radius starts at the proven cause and reports cycles and undeclared links as explicit limits.
 5. **Reason with a model, trust only what code can check:** The model lists competing hypotheses and the searches that could prove or refute each. Causivern runs those searches with the read-only tools. The model then diagnoses, and must quote the record behind every claim. Code confirms that each quote exists in the cited record; it cannot judge whether a sentence says more than its quote, so every claim keeps its records beside it for the reviewer. Claims that fail are dropped, and the model gets one retry with the exact problems. No verified cause, or confidence below 0.5, means the cause is withheld. If no model answers, the playbook result stands and the package says so.
    Confidence is capped at 0.65 when a quoted record speaks against the cause, and a symptom is not accepted as a cause.
-6. **Write the fix:** Only a proven cause gets a fix. A separate model step sees the whole changed files and returns the action, exact location, reason, risks, validation, rollback and an optional patch.
+6. **Write the fix:** Only a proven cause gets a fix. A separate model step sees the most relevant records at their full retrieved length, up to 4,000 characters each, and returns the action, exact location, reason, risks, validation, rollback and an optional patch.
 7. **Check the patch:** Code compares every removed and unchanged line of the patch with the retrieved records. `supported` means all of them were found, `unsupported` means one was not, and `not_checked` means there was nothing to compare. An unsupported patch goes back once, then is dropped with a note. The check cannot prove that the new lines are right.
 8. **Human review gate:** `ReviewStore` supports `approve` (complete or false-alarm only), `reject`, and `request_investigation` (capped at 3 revisions) with stale-revision checks (`409`), idempotency-key replay, secret-free feedback enforcement, and immutable prior snapshots. The package carries `approval_status` and every review with reviewer, time and reason, and always says that nothing was applied. JSON and escaped Markdown (`GET /runs/{id}/package.md`) derive from the same validated contract.
 
@@ -74,7 +73,7 @@ The OpenAI-compatible gateway supports explicit profiles for NVIDIA NIM, AMD/Fir
 ## 6. Known Limitations
 
 - All incidents are synthetic. The 15 offline scenarios were written alongside the playbooks, so they are a regression check. The 18 live ones were written by another model, not by an organizer.
-- Code proves that a quoted record exists and says what is quoted. It cannot prove that the record is sufficient; that judgement is the model's and then the reviewer's.
+- Code proves that a quoted record exists and says what is quoted. It cannot prove that the record is sufficient; that judgement is the model's and then the reviewer's. The same holds for a ruled-out explanation: code proves the quoted record, not that it rules the idea out. In `secret-in-log` and `sql-join-fanout` some ideas were ruled out on thin evidence.
 - Failure classes overlap: a permission change made in Terraform can fairly be identity, cloud service or configuration. The component is the more reliable answer.
 - Live results depend on which free models answer that day. CI stays deterministic and credential-free.
 - Local durability uses SQLite; the scoped multi-worker API supports workspace-scoped WAL storage (#47) and hosted PostgreSQL (#87). Long runs continue in the background of the API process, two at a time; there is no separate job queue.

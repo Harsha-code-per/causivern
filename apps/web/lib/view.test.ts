@@ -188,6 +188,10 @@ test("the decision record lists every decision, newest first, and copes with old
     ["Approved", 2, "2026-12-22 09:30 UTC", "reviewer-1", null],
     ["Asked for more investigation", 1, "2026-12-21 09:30 UTC", "reviewer-1", "Check the extract"],
   ]);
+  // The contract allows fractions of a second, which do not sort as plain text.
+  const at = (decided_at: string, feedback: string) => ({ ...review(1, "approve", feedback), decided_at });
+  const close = [at("2026-12-22T09:30:15Z", "first"), at("2026-12-22T09:30:15.500000Z", "second")];
+  assert.deepEqual(decisionRecord({ ...ready, reviews: close }).map((e) => e.note), ["second", "first"]);
   assert.deepEqual(decisionRecord({ ...ready, reviews: undefined }), []);
 });
 

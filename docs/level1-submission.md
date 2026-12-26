@@ -3,8 +3,8 @@
 The file keeps its first name so that links from the Level 1 submission still work.
 
 - Repository: https://github.com/Harsha-code-per/causivern
-- Presentation, 20 slides: https://drive.google.com/file/d/1NjEt-ZcAC0eTKM2FIcFH3Slu0C283xer/view
-- Demonstration video, 4 min 53 s: https://drive.google.com/file/d/1ltv1TPnL40tkIpIFwzPHNapAwKtnSie2/view
+- Presentation, 23 slides: https://drive.google.com/file/d/1NjEt-ZcAC0eTKM2FIcFH3Slu0C283xer/view
+- Demonstration video, 5 min: https://drive.google.com/file/d/1ltv1TPnL40tkIpIFwzPHNapAwKtnSie2/view
 - Live site: https://causivern.vercel.app
 
 ## Preflight Verification
@@ -44,7 +44,7 @@ Create an account at https://causivern.vercel.app/signup, then run a sample or u
 - [x] Model reasoning loop with quotes verified in code, one retry and honest withholding (`packages/agent/reasoner.py`)
 - [x] Any folder, zip or JSON export accepted (`packages/connectors/normalize.py`)
 - [x] Fix step with a reason, exact location, risks, validation, rollback and optional patch (`packages/agent/fixer.py`)
-- [x] Every patch compared with the retrieved records (`packages/agent/patch_check.py`)
+- [x] Every removed or unchanged line of a patch compared with the retrieved records; a snippet with no such lines is marked `not_checked` for the reviewer (`packages/agent/patch_check.py`)
 - [x] Approval status and every human decision in the API, JSON, Markdown and review page (`packages/agent/review.py`)
 - [x] Fixes scored on 16 unseen incidents, and 8 kinds of difficult evidence tested ([report](evaluation-report.md))
 - [x] A small platform to break live (`demo/platform`)

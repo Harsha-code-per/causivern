@@ -132,8 +132,13 @@ def _check_recorded_packages(
         except (OSError, ValueError) as exc:
             issues.append(f"{folder.name}: could not be read ({type(exc).__name__})")
             continue
-        if trace.run.id != package.run.id:
-            issues.append(f"{folder.name}: the trace belongs to another run")
+        if (trace.run.id, trace.run.revision) != (
+            package.run.id,
+            package.run.revision,
+        ):
+            issues.append(
+                f"{folder.name}: the trace belongs to another run or revision"
+            )
         # The models default to "pending", so check that the file itself says so.
         if "approval_status" not in json.loads(files["package.json"]):
             issues.append(f"{folder.name}: no approval status")

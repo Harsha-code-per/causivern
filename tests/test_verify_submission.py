@@ -37,6 +37,14 @@ def test_recorded_packages_must_hold_the_level_two_fields(tmp_path: Path) -> Non
     check = verify_submission._check_recorded_packages
     assert check(tmp_path) == (1, [])
 
+    # A trace of the same run but another revision does not belong to this package.
+    original = (folder / "trace.json").read_text()
+    trace = json.loads(original)
+    trace["run"]["revision"] = 2
+    (folder / "trace.json").write_text(json.dumps(trace))
+    assert check(tmp_path)[1] == ["case: the trace belongs to another run or revision"]
+    (folder / "trace.json").write_text(original)
+
     package = json.loads((folder / "package.json").read_text())
     del package["approval_status"]
     package["recommendations"][0]["justification"] = None

@@ -19,4 +19,4 @@ Ten real runs with free models, recorded on 26 December 2026 by `scripts/record_
 | [maintenance-false-alarm](maintenance-false-alarm/package.md) | False alarm | None | None | None needed | 13 s |
 | [two-candidates-abstain](two-candidates-abstain/package.md) | Cause withheld, evidence is ambiguous | None | 30% | Asks a person | 17 s |
 
-All incidents are synthetic. The first six and the false alarm come from the set that another model wrote, and `several-alerts` is one of those with two more alerts added. The other three come from our own set. No one had decided on these packages when they were recorded, so each one says that approval is pending.
+All incidents are synthetic. The first six and the false alarm come from the set that another model wrote, and `several-alerts` is one of those with two more alerts added. The other three come from our own set. No one had decided on these packages when they were recorded, so each one says that approval is pending. Commands in a fix are model output and can be wrong, such as the missing `--select` in `schema-nested-weight`. Check them before use.

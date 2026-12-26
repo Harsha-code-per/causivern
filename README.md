@@ -121,7 +121,7 @@ flowchart LR
 2. **Ask.** A model lists competing explanations and the searches that could prove or refute each one.
 3. **Test.** Causivern runs those searches, and the model quotes a record for every claim it makes.
 4. **Check.** Code, not the model, confirms that each quote is really in the record. The model gets one retry. If the cause is still not proven, Causivern withholds it and says what is missing.
-5. **Fix.** A separate step reads the whole changed files and writes the smallest fix, with its reason, risks, validation and rollback. Code then checks that every line the patch removes or keeps is really in the records. A patch that fails twice is dropped.
+5. **Fix.** A separate step reads the most relevant records at full retrieved length (up to 4,000 characters each) and writes the smallest fix, with its reason, risks, validation and rollback. Code then checks that every line the patch removes or keeps is really in the records. A patch that fails twice is dropped.
 6. **Decide.** A person approves, rejects or asks for more. Nothing is ever applied.
 
 If no model answers, nine generic playbooks and an `unknown` fallback take over, so an investigation always ends in an honest result.
@@ -134,7 +134,7 @@ If no model answers, nine generic playbooks and an `unknown` fallback take over,
 | Investigate | Competing hypotheses, evidence for and against, dependencies, timeline, full tool trace |
 | Diagnose | Symptom, root cause and its location, causal chain, confidence, missing evidence |
 | Recommend | Smallest proposed change with its reason, patch check, risks, validation and rollback |
-| Review | Approve, reject or request more investigation. The decision, reviewer, time and reason are in every export |
+| Review | Approve, reject or request more investigation. The decision, reviewer, time and reason are in the JSON and Markdown packages |
 
 ### What goes in, and what comes out
 
