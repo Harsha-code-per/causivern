@@ -576,6 +576,8 @@
 /* A pick-up slip: torn edge, waiting for a signature. */
 .slip {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 1.1rem;
   min-width: 0;
   padding: clamp(1.25rem, 3vw, 2rem) clamp(1.25rem, 3vw, 2rem) 2.25rem;
@@ -633,6 +635,7 @@
 }
 
 .again > p {
+  overflow-wrap: anywhere;
   max-width: 42rem;
   color: var(--ink-soft);
   font-size: 1.125rem;
