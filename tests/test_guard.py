@@ -174,6 +174,27 @@ def test_the_versions_before_and_after_a_change_are_read_from_its_record(
     assert after in new and before not in new
 
 
+@pytest.mark.parametrize(
+    "record",
+    [
+        "steps:\n  - name: build\n  - name: test",
+        "@@ -1,2 +1,3 @@\n steps:\n   - name: build\n+  # note",
+    ],
+)
+def test_a_yaml_list_is_never_mistaken_for_removed_lines(record: str) -> None:
+    old, new = versions(record)
+    assert "- name: build" in old and "- name: build" in new
+
+
+def test_a_member_list_that_names_no_role_is_judged_by_its_accounts() -> None:
+    check = rule("access", roles=["roles/x"], accounts=["serviceAccount:loader"])
+    old, new = versions(
+        'Diff:\n~ binding.editor\n  ~ members: [\n   - "loader@[REDACTED]",\n  ]'
+    )
+    assert run_rule(check, old) == "passes"
+    assert run_rule(check, new) == "blocked"
+
+
 def test_the_fix_is_judged_in_the_whole_file_not_only_its_changed_lines() -> None:
     current = "select a\nfrom t\nwhere paid\njoin c on c.id = t.id"
     patched = with_patch(

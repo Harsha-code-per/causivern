@@ -4,8 +4,9 @@ The author model sees only the official failure classes and the bundle format. I
 sees the playbooks, prompts or product code, so its wording is not tuned to them. The
 diagnosing pool must use different models. Opt-in, synthetic data only:
 
-    CAUSIVERN_LIVE_SMOKE=1 uv run python evaluations/author_unseen.py OUT_DIR
+    CAUSIVERN_LIVE_SMOKE=1 uv run python evaluations/author_unseen.py OUT_DIR [EARLIER_DIR]
 
+With EARLIER_DIR the author is told the causes of that set, so it does not repeat them.
 Existing scenarios are kept, so an interrupted run can be resumed.
 """
 
@@ -51,7 +52,7 @@ PROMPT = """You write realistic synthetic incidents for testing an incident-diag
 logistics company's data platform (Airflow, Dataflow, BigQuery, Pub/Sub, Kafka, dbt, GKE).
 
 Scenario type: {kind}. Variant {variant}: {twist}
-
+{avoid}
 Rules:
 - 9 to 14 records from varied sources. The alert fires on a symptom downstream of the cause.
 - Include 3 to 5 plausible but irrelevant records (other deploys, healthy components, noise).
@@ -76,6 +77,7 @@ async def author(
     out: Path,
     kind: str,
     variant: int,
+    earlier: Path | None,
 ) -> str:
     target = out / f"{kind}-{variant}.json"
     if target.exists():
@@ -85,7 +87,12 @@ async def author(
         if kind == "false_alarm"
         else CLASSES[kind]
     )
+    used = [
+        json.loads(path.read_text())["label"]["root_cause"]
+        for path in (sorted(earlier.glob(f"{kind}-*.json")) if earlier else ())
+    ]
     prompt = PROMPT.format(
+        avoid=f"\nUse a different cause from these: {' '.join(used)}\n" if used else "",
         kind=text,
         kind_id=kind.replace("_", "-"),
         variant=variant,
@@ -141,13 +148,16 @@ async def author(
 
 
 async def main() -> None:
-    if os.getenv("CAUSIVERN_LIVE_SMOKE") != "1" or len(sys.argv) != 2:
+    if os.getenv("CAUSIVERN_LIVE_SMOKE") != "1" or len(sys.argv) not in (2, 3):
         raise SystemExit(__doc__)
     out = Path(sys.argv[1])
+    earlier = Path(sys.argv[2]) if len(sys.argv) == 3 else None
     out.mkdir(parents=True, exist_ok=True)
     gate = asyncio.Semaphore(8)
     async with httpx.AsyncClient(timeout=120) as client:
-        tasks = [author(client, gate, out, kind, variant) for kind, variant in CASES]
+        tasks = [
+            author(client, gate, out, kind, variant, earlier) for kind, variant in CASES
+        ]
         for done in asyncio.as_completed(tasks):
             print(await done, flush=True)
 

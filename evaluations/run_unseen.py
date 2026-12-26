@@ -3,7 +3,8 @@
     uv run python evaluations/run_unseen.py            # playbooks only, no network
     CAUSIVERN_FREE_MODELS=1 uv run python evaluations/run_unseen.py --live [--out FILE]
 
-`--rescore FILE` scores a saved run again, for example after a person has rated its
+`--cases DIR` runs another set of incidents, without fix scoring unless that folder is the
+first set. `--rescore FILE` scores a saved run again, for example after a person has rated its
 fixes. It investigates nothing and writes back to the same file unless --out is given.
 
 Labels are read only after each investigation. A component is correct when it is the
@@ -108,20 +109,26 @@ async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--cases", type=Path, default=UNSEEN)
     parser.add_argument("--rescore", type=Path)
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--expected-fixes", type=Path, default=EXPECTED_FIXES)
     parser.add_argument("--ratings", type=Path, default=FIX_RATINGS)
     args = parser.parse_args()
     # Check the scoring files first, so a mistake in them never wastes a live run.
-    expected_fixes = load_expected_fixes(args.expected_fixes)
-    paths = sorted(UNSEEN.glob("*.json"))
-    if set(expected_fixes) != {path.stem for path in paths}:
+    scored = args.cases.resolve() == UNSEEN.resolve()
+    expected_fixes = load_expected_fixes(args.expected_fixes) if scored else {}
+    paths = sorted(args.cases.glob("*.json"))
+    if scored and set(expected_fixes) != {path.stem for path in paths}:
         raise SystemExit("expected fixes must match the unseen cases")
     out = args.out or args.rescore
     # A person rates a saved run. A new run has new fixes, so it starts without ratings.
-    ratings = load_ratings(
-        args.ratings, expected_fixes, args.rescore.name if args.rescore else None
+    ratings = (
+        load_ratings(
+            args.ratings, expected_fixes, args.rescore.name if args.rescore else None
+        )
+        if scored
+        else None
     )
     saved = json.loads(args.rescore.read_text()) if args.rescore else None
     pool = None
@@ -138,14 +145,19 @@ async def main() -> None:
         if saved
         else await asyncio.gather(*(run_case(path, pool, gate) for path in paths))
     )
-    fix_report = evaluate_fix_predictions(
-        expected_fixes,
-        {row["id"]: {"recommendations": row.get("recommendations")} for row in rows},
-        ratings,
-    )
-    fix_cases = {case["id"]: case for case in fix_report["cases"]}
-    for row in rows:
-        row["fix"] = fix_cases[row["id"]]
+    fix_report: dict[str, Any] = {}
+    if scored:
+        fix_report = evaluate_fix_predictions(
+            expected_fixes,
+            {
+                row["id"]: {"recommendations": row.get("recommendations")}
+                for row in rows
+            },
+            ratings,
+        )
+        fix_cases = {case["id"]: case for case in fix_report["cases"]}
+        for row in rows:
+            row["fix"] = fix_cases[row["id"]]
     total = len(rows)
     summary = {
         "mode": saved["summary"]["mode"] if saved else "live" if pool else "offline",

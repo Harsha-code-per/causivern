@@ -311,7 +311,10 @@ def run_rule(
     if rule.kind == "access":
         # ponytail: looks for the role and the accounts in the same text, not the same
         # binding. Parse the policy if one file ever holds several bindings.
-        ok = any(squash(role) in code for role in rule.roles) and all(
+        # A member list often leaves out the role it belongs to, so then only the accounts
+        # can be checked.
+        named = "roles/" in code or not rule.accounts
+        ok = (not named or any(squash(role) in code for role in rule.roles)) and all(
             squash(account.rsplit(":", 1)[-1]) in code for account in rule.accounts
         )
         return "passes" if ok else "blocked"
@@ -443,14 +446,22 @@ def versions(record: str) -> tuple[str, str]:
             record = "\n".join(diffs)
         elif pairs:
             return "\n".join(p[0] for p in pairs), "\n".join(p[1] for p in pairs)
+    unified = re.search(r"^@@", record, re.MULTILINE) is not None
+    # A list in YAML also starts with a dash. Without a sign of a diff nothing was removed,
+    # or a version that never existed would count as proof.
+    if not unified and not re.search(
+        r"^(?:--- |\s*~ |\s*\+\s*\S)|\bdiff\b", record, re.MULTILINE | re.IGNORECASE
+    ):
+        return record, record
+    indent = "" if unified else r"\s*"
     before: list[str] = []
     after = []
     for line in record.split("\n"):
         if _HEADER.match(line):
             continue
-        if re.match(r"\s*-(?!-)(?=\s|\w|\"|$)", line):
+        if re.match(indent + r"-(?!-)", line):
             before.append(line.replace("-", " ", 1))
-        elif re.match(r"\s*\+(?=\s|\w|\"|$)", line):
+        elif re.match(indent + r"\+", line):
             after.append(line.replace("+", " ", 1))
         else:
             before.append(line)
