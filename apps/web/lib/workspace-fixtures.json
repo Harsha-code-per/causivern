@@ -142,6 +142,8 @@
           "description": "Cap extract_orders batches at 25,000 rows, or raise its memory limit",
           "location": "deploy/orders-extract.yaml",
           "proposed_patch": null,
+          "justification": null,
+          "patch_check": null,
           "risks": [
             "Smaller batches run longer",
             "A higher limit raises memory cost per run"
@@ -220,7 +222,9 @@
       "missing_evidence": [
         "Batch size metric for run 88"
       ],
-      "completion": "complete"
+      "completion": "complete",
+      "approval_status": "pending",
+      "reviews": []
     },
     {
       "schema_version": "1.0",
@@ -311,7 +315,9 @@
         }
       ],
       "missing_evidence": [],
-      "completion": "false_alarm"
+      "completion": "false_alarm",
+      "approval_status": "pending",
+      "reviews": []
     },
     {
       "schema_version": "1.0",
@@ -435,7 +441,9 @@
       "missing_evidence": [
         "Logs for 06:00 to 07:00 were not in the bundle"
       ],
-      "completion": "partial"
+      "completion": "partial",
+      "approval_status": "pending",
+      "reviews": []
     }
   ]
 }

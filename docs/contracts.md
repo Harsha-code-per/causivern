@@ -10,6 +10,13 @@ Records are frozen and nested collections are tuples. Use `model_validate` on ma
 
 `ApprovalPackage.blast_radius` is optional and additive (`BlastRadius`: `origin`, `upstream`, `downstream`, `evidence_ids`, `limits`). Its evidence IDs must belong to the declared dependency edges included in the same package.
 
+Level 2 adds four backward-compatible fields while keeping `schema_version` at `"1.0"`:
+
+- `Recommendation.justification` (optional `Text`): why this fix was chosen and why it is the smallest safe change.
+- `Recommendation.patch_check` (optional `PatchCheck`): deterministic verification result with `status` (`"supported"`, `"unsupported"`, or `"not_checked"`) and `notes` (tuple of short text items).
+- `ApprovalPackage.approval_status` (default `"pending"`): `"pending"`, `"approved"`, `"rejected"`, or `"superseded"`. This sits beside the immutable investigation snapshot (`run.state` keeps its existing finished-snapshot rule: `awaiting_review` or `failed`).
+- `ApprovalPackage.reviews` (default `()`): tuple of `ReviewRecord` entries for this run. Every entry must match `run.id`; `"approved"` or `"rejected"` requires a matching `ReviewRecord` (`approve` or `reject`) for `run.revision`.
+
 ## HTTP contract
 
 The API implementation is tracked by #13 and #19. The table defines agreed payloads without publishing unimplemented routes. Requests carrying an idempotency key must be replay-safe; authenticated server supplies actor identity and validates the current revision.
