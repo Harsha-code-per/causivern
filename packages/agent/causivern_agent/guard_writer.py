@@ -110,7 +110,8 @@ Choose exactly one kind:
 - access: accounts = the accounts that need access, written as the records write them. roles = the roles that are
   enough, any one of them. Include wider roles that also work.
 place = the file, setting group or resource to watch, copied from a record.
-change_ref = the record (r1, r2, ...) that shows the version of that place that failed.
+change_ref = the label from the "--- record" line (E1, E2, ...) of the record that shows the version of that place that
+failed.
 title = one plain sentence that says what the guard stops. Leave out every part your kind does not use."""
 
 
@@ -166,6 +167,15 @@ def _minutes(
     return minutes if minutes > 0 else None
 
 
+def _record(ref: str, items: Mapping[str, Evidence]) -> Evidence | None:
+    """The record with this label, or the only one that holds this id in its text."""
+    if ref in items:
+        return items[ref]
+    holds = re.compile(rf"(?<![\w-]){re.escape(ref)}(?![\w-])") if ref else None
+    found = [i for i in items.values() if holds and holds.search(i.redacted_content)]
+    return found[0] if len(found) == 1 else None
+
+
 def prove(
     draft: DraftGuard,
     fix: Recommendation,
@@ -173,9 +183,9 @@ def prove(
     package: ApprovalPackage,
 ) -> tuple[Guard | None, str | None]:
     """Run the rule on every version the records show. Returns (guard, reason to retry)."""
-    record = items.get(draft.change_ref.strip("[] "))
+    record = _record(draft.change_ref.strip("[] "), items)
     if record is None:
-        return None, "change_ref is not one of the records"
+        return None, f"change_ref must be one of {', '.join(items)}"
     text = "\n".join(item.redacted_content for item in items.values())
     if problem := _values_problem(draft, text):
         return None, problem

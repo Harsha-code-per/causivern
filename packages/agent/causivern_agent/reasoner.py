@@ -65,7 +65,7 @@ from .patch_check import normalize_for_match
 from .playbooks import PLAYBOOKS
 from .timeline import build_blast_radius, build_dependencies
 
-PROMPT_VERSION = "reason-v6"
+PROMPT_VERSION = "reason-v7"
 SEED = 7
 MAX_ROUNDS = 2
 MAX_PROMPT_CHARS = 26_000

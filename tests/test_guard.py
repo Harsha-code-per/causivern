@@ -511,3 +511,29 @@ def test_a_guard_on_the_value_replaces_one_on_the_text_of_the_fix() -> None:
     package, _ = _run(bundle, pool)
     assert "so use value_fits" in [p for p in pool.prompts if is_guard(p)][1]
     assert package.guard is not None and package.guard.rule.kind == "value_fits"
+
+
+def test_a_record_named_by_its_own_id_is_found() -> None:
+    """A model may name a change by the id inside it. The proof decides, not the label."""
+    bundle = _bundle(
+        [
+            _rec("c1", "change", "orders-extract", f"change chg-002\n{DIFF}"),
+            _rec(
+                "l1", "log", "orders-extract", "task killed: OOMKilled, exit code 137"
+            ),
+        ]
+    )
+    pool = ScriptedPool(
+        diagnosis,
+        fixes=[lambda prompt: fix(prompt, proposed_patch=FIX)],
+        guards=[lambda prompt: _limit(prompt, change_ref="chg-002")],
+    )
+    package, _ = _run(bundle, pool)
+    assert package.guard is not None and package.guard.status == "proven"
+
+
+def test_an_unknown_record_name_is_answered_with_the_valid_ones() -> None:
+    _, _, pool = _with(lambda prompt: _limit(prompt, change_ref="nowhere"), _limit)
+    first, second = [prompt for prompt in pool.prompts if is_guard(prompt)][:2]
+    assert "change_ref must be one of E" in second
+    assert "r1, r2" not in first
