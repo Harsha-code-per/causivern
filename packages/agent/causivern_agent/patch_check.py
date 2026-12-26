@@ -9,12 +9,8 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
-from typing import Literal
 
-from causivern_contracts.models import Evidence
-
-PatchCheckStatus = Literal["supported", "unsupported", "not_checked"]
+from causivern_contracts.models import Evidence, PatchCheck
 
 _COMMON_WORDS = frozenset(
     {
@@ -83,24 +79,35 @@ _COMMON_WORDS = frozenset(
 _IDENT_RE = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]{2,}\b")
 _DIFF_HEADER_RE = re.compile(r"^(?:diff --git |--- |\+\+\+ |@@ )")
 _META_LINE_RE = re.compile(
-    r"^(?:diff --git |index |--- |\+\+\+ |@@ |new file mode|deleted file mode|\\ No newline)"
+    r"^(?:diff --git |index [0-9a-f]+\.\.|@@ |new file mode|deleted file mode|\\ No newline)"
 )
 _LOCATION_SPLIT_RE = re.compile(r"[\s(),;:]+")
 _MAX_NEW_NAMES = 10
 _MAX_LINE_PREVIEW = 120
 
 
-@dataclass(frozen=True)
-class PatchCheckResult:
-    """Result of comparing a proposed patch against retrieved evidence."""
-
-    status: PatchCheckStatus
-    notes: tuple[str, ...] = ()
-
-
 def normalize_for_match(text: str) -> str:
     """Normalize text the same way as reasoner._normal (ignore quotes/escapes/space)."""
     return re.sub(r"[\s\"'`\\]+", "", text).casefold()
+
+
+def _without_headers(lines: list[str]) -> list[str]:
+    """Drop file and hunk headers.
+
+    A removed SQL comment also starts with `--- `, so that prefix is a file header only
+    when the next line is `+++ `.
+    """
+    kept: list[str] = []
+    in_header = False
+    for index, line in enumerate(lines):
+        following = lines[index + 1] if index + 1 < len(lines) else ""
+        if line.startswith("--- ") and following.startswith("+++ "):
+            in_header = True
+        elif in_header and line.startswith("+++ "):
+            in_header = False
+        elif not _META_LINE_RE.match(line):
+            kept.append(line)
+    return kept
 
 
 def _is_diff(lines: list[str]) -> bool:
@@ -168,7 +175,7 @@ def check_patch(
     patch: str | None,
     location: str | None,
     evidence: Sequence[Evidence],
-) -> PatchCheckResult:
+) -> PatchCheck:
     """Compare a proposed patch and location against retrieved Evidence records."""
     if not patch or not patch.strip():
         notes: list[str] = [
@@ -186,7 +193,7 @@ def check_patch(
             notes.append(
                 f"Target location '{_short(location)}' was not named in the retrieved records."
             )
-        return PatchCheckResult(status="not_checked", notes=tuple(notes))
+        return PatchCheck(status="not_checked", notes=tuple(notes))
 
     record_norms = [
         normalize_for_match(f"{item.locator}\n{item.redacted_content}")
@@ -216,13 +223,11 @@ def check_patch(
                 "Name(s) not seen in the retrieved records, please confirm: "
                 + ", ".join(unseen)
             )
-        return PatchCheckResult(status="not_checked", notes=tuple(notes))
+        return PatchCheck(status="not_checked", notes=tuple(notes))
 
     must_exist: list[str] = []
     added_lines: list[str] = []
-    for raw in lines:
-        if _META_LINE_RE.match(raw):
-            continue
+    for raw in _without_headers(lines):
         if raw.startswith("-"):
             content = raw[1:].strip()
             if content:
@@ -255,7 +260,7 @@ def check_patch(
             0,
             "Diff contains no removed or context lines to compare against retrieved records.",
         )
-        return PatchCheckResult(status="not_checked", notes=tuple(notes))
+        return PatchCheck(status="not_checked", notes=tuple(notes))
 
     if missing_lines:
         for line in missing_lines[:5]:
@@ -263,10 +268,10 @@ def check_patch(
                 0,
                 f"Removed/context line was not found in any retrieved record: {_short(line)}",
             )
-        return PatchCheckResult(status="unsupported", notes=tuple(notes))
+        return PatchCheck(status="unsupported", notes=tuple(notes))
 
     notes.insert(
         0,
         f"All {len(must_exist)} removed/context line(s) matched retrieved records.",
     )
-    return PatchCheckResult(status="supported", notes=tuple(notes))
+    return PatchCheck(status="supported", notes=tuple(notes))

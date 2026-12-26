@@ -71,6 +71,24 @@ def test_invented_context_line_is_unsupported() -> None:
     _assert_no_forbidden_claims(result.notes)
 
 
+def test_removed_sql_comment_is_compared_like_any_other_line() -> None:
+    ev = _ev("repo:models/daily.sql", "-- one row per order\nJOIN orders USING (id)\n")
+    header = "--- a/models/daily.sql\n+++ b/models/daily.sql\n@@ -1,2 +1 @@\n"
+    known = check_patch(
+        header + "--- one row per order\n JOIN orders USING (id)\n",
+        "models/daily.sql",
+        [ev],
+    )
+    assert known.status == "supported"
+    invented = check_patch(
+        header + "--- never in the file\n JOIN orders USING (id)\n",
+        "models/daily.sql",
+        [ev],
+    )
+    assert invented.status == "unsupported"
+    assert any("never in the file" in note for note in invented.notes)
+
+
 def test_wrong_target_location_adds_note() -> None:
     ev = _ev("repo:config/real.yaml", 'TIMEOUT_SECONDS: "5"\n')
     patch = '- TIMEOUT_SECONDS: "5"\n+ TIMEOUT_SECONDS: "30"\n'
