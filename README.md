@@ -74,6 +74,19 @@ uv run python -m causivern_agent PATH_TO_INCIDENT --out result
 
 Setting `CAUSIVERN_FREE_MODELS=1` is your statement that these accounts are free-only, with no paid overage, and may receive masked incident records.
 
+## Break a live platform
+
+[`demo/platform`](demo/platform/README.md) is a small parcel pipeline in plain Python and SQLite, with no cloud or extra dependencies. Reset, run it, break it in one of five documented ways, and investigate the packed export with the same CLI:
+
+```bash
+uv run python -m demo.platform reset
+uv run python -m demo.platform run
+uv run python -m demo.platform break wrong-join
+uv run python -m demo.platform investigate
+```
+
+The four faults make the real check fail and write an alert; the fifth, planned maintenance, is a false alarm. The investigator only receives the archive packed from `export/`, which never names the injected choice. See the [platform README](demo/platform/README.md) for every choice.
+
 ## How it works
 
 ```mermaid
@@ -206,6 +219,7 @@ Tests use synthetic data and block network sockets. Reproduce the results with `
 | [`apps/web`](apps/web) | Next.js site and workspace |
 | [`evaluations`](evaluations) | Test incidents, scoring and recorded results |
 | [`docs/evidence`](docs/evidence) | Nine investigations with approval packages and reasoning traces |
+| [`demo/platform`](demo/platform/README.md) | Small breakable parcel pipeline for live demos |
 
 ## Documentation
 

@@ -32,3 +32,4 @@ evaluations/.dataset-previous/
 /data/*.db*
 
 /data/demo-replay/
+/data/demo-platform/
