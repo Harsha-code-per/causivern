@@ -13,11 +13,14 @@ alarms are scored separately: the expected answer is no proposed patch.
 from __future__ import annotations
 
 import json
+import re
 import statistics
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+
+from causivern_agent.patch_check import is_diff
 
 ACTIONS = frozenset(
     {
@@ -122,7 +125,9 @@ def validate_expected_fixes(
             unknown = sorted(set(actions) - ACTIONS)
             if unknown:
                 raise ValueError(f"expected fix {case_id}: unknown actions: {unknown}")
-        expected[case_id.strip()] = {
+        if case_id != case_id.strip():
+            raise ValueError(f"expected-fix case id has outer spaces: {case_id!r}")
+        expected[case_id] = {
             "no_patch": no_patch,
             "allowed_actions": actions,
             "accepted_targets": targets,
@@ -141,12 +146,15 @@ def validate_ratings(
 ) -> dict[str, Any]:
     """Validate human fix ratings with a one-line reason each."""
     if payload is None:
-        return {"rater": None, "ratings": {}}
+        return {"rater": None, "run": None, "ratings": {}}
     if not isinstance(payload, Mapping):
         raise TypeError("ratings file must be an object")
     rater = payload.get("rater")
     if rater is not None and (not isinstance(rater, str) or not rater.strip()):
         raise ValueError("ratings rater must be a non-blank string or null")
+    run = payload.get("run")
+    if run is not None and (not isinstance(run, str) or not run.strip()):
+        raise ValueError("ratings run must name a results file or be null")
     raw_ratings = payload.get("ratings", {})
     if not isinstance(raw_ratings, Mapping):
         raise TypeError("ratings.ratings must be a mapping")
@@ -176,18 +184,23 @@ def validate_ratings(
         ratings[str(case_id)] = {"rating": str(rating), "reason": reason.strip()}
     if ratings and (not isinstance(rater, str) or not rater.strip()):
         raise ValueError("ratings with entries require a non-blank rater")
+    if ratings and not run:
+        raise ValueError("ratings with entries must name the results file they judge")
     return {
         "rater": rater.strip() if isinstance(rater, str) else None,
+        "run": run,
         "ratings": ratings,
     }
 
 
 def load_ratings(
-    path: Path, expected: Mapping[str, Mapping[str, Any]]
+    path: Path, expected: Mapping[str, Mapping[str, Any]], results: str | None
 ) -> dict[str, Any]:
+    """Ratings for one results file. A person judged those fixes, not a later run's."""
     if not path.exists():
         return validate_ratings(None, expected)
-    return validate_ratings(json.loads(path.read_text(encoding="utf-8")), expected)
+    ratings = validate_ratings(json.loads(path.read_text(encoding="utf-8")), expected)
+    return ratings if ratings["run"] == results else validate_ratings(None, expected)
 
 
 def serialize_recommendations(recommendations: Iterable[Any]) -> list[dict[str, Any]]:
@@ -235,17 +248,28 @@ def _target_matches(targets: Sequence[str], location: Any) -> bool:
     if not isinstance(location, str) or not location.strip():
         return False
     normalized_location = _norm(location)
+    # A whole name only: `telemetry_raw` is not `telemetry_raw_backup`.
     return any(
-        (target := _norm(value)) and target in normalized_location for value in targets
+        re.search(rf"(?<![\w-]){re.escape(_norm(value))}(?![\w-])", normalized_location)
+        for value in targets
     )
 
 
 def _change_text(recommendation: Mapping[str, Any]) -> str:
+    """What the fix says and adds. Removed and unchanged diff lines are not the change."""
     parts = [
         value
-        for key in ("description", "justification", "proposed_patch")
+        for key in ("description", "justification")
         if isinstance(value := recommendation.get(key), str)
     ]
+    patch = recommendation.get("proposed_patch")
+    if isinstance(patch, str):
+        lines = patch.splitlines()
+        parts += (
+            [line[1:] for line in lines if line.startswith("+")]
+            if is_diff(lines)
+            else lines
+        )
     return _norm("\n".join(parts))
 
 
@@ -275,8 +299,8 @@ def _patch_check(recommendation: Mapping[str, Any]) -> tuple[str, list[str]]:
 
 
 def count_changed_lines(patch: Any) -> int:
-    """Count added and removed diff lines, excluding file headers."""
-    if not isinstance(patch, str) or not patch.strip():
+    """Count added and removed diff lines, excluding file headers. A snippet has none."""
+    if not isinstance(patch, str) or not is_diff(patch.splitlines()):
         return 0
     count = 0
     for line in patch.splitlines():

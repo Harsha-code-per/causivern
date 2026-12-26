@@ -1,5 +1,6 @@
 """Held-out scenario set: coverage, label isolation, drift and scorer behavior."""
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ from fix_scoring import (
     count_changed_lines,
     evaluate_fix_predictions,
     load_expected_fixes,
+    load_ratings,
     score_fix_case,
     serialize_recommendations,
     validate_expected_fixes,
@@ -495,7 +497,7 @@ def _bad_fix() -> dict[str, Any]:
         "status": "proposed",
         "description": "Increase memory in an unrelated worker.",
         "location": "src/unrelated.py",
-        "proposed_patch": "+memory: 8Gi",
+        "proposed_patch": "--- a/src/unrelated.py\n+++ b/src/unrelated.py\n+memory: 8Gi",
         "justification": "",
         "patch_check": {"status": "unsupported", "notes": ["Invented line."]},
         "risks": [],
@@ -593,6 +595,57 @@ def test_deliberately_wrong_fix_scores_badly_and_reports_misses() -> None:
     )
     assert good["misses"] == []
     assert good["incident_metrics"]["mean_fix_score"] == 1.0
+
+
+def test_a_longer_name_that_contains_the_target_is_another_target() -> None:
+    expected = {**_expected_fix(), "accepted_targets": ["telemetry_raw"]}
+    for location, right in (
+        ("datasets/telemetry_raw", True),
+        ("datasets/telemetry_raw_backup", False),
+        ("other-telemetry_raw", False),
+    ):
+        fix = _good_fix(location=location)
+        result = score_fix_case("case-1", expected, {"recommendations": [fix]})
+        assert result["right_target"] is right, location
+
+
+def test_a_removed_line_does_not_count_as_the_required_change() -> None:
+    expected = {**_expected_fix(), "must_change": [["sandbox"]]}
+    for patch, right in (
+        ("-key: sandbox\n+key: prod\n", False),
+        ("-key: prod\n+key: sandbox\n", True),
+    ):
+        fix = _good_fix(
+            description="Swap the key.", justification="Small.", proposed_patch=patch
+        )
+        result = score_fix_case("case-1", expected, {"recommendations": [fix]})
+        assert result["right_change"] is right, patch
+
+
+def test_a_yaml_list_snippet_has_no_changed_lines() -> None:
+    assert count_changed_lines("args:\n- --batch\n- --retry\n") == 0
+
+
+def test_ratings_only_apply_to_the_run_that_was_rated(tmp_path: Path) -> None:
+    expected = {"case-1": _expected_fix()}
+    path = tmp_path / "ratings.json"
+    entry = {"rating": "partly", "reason": "Misses the rollback."}
+    path.write_text(
+        json.dumps({"rater": "b", "run": "one.json", "ratings": {"case-1": entry}})
+    )
+    assert load_ratings(path, expected, "one.json")["ratings"] == {"case-1": entry}
+    assert load_ratings(path, expected, "two.json")["ratings"] == {}
+    assert load_ratings(path, expected, None)["ratings"] == {}
+
+
+def test_the_original_unseen_incidents_and_labels_are_unchanged() -> None:
+    digest = hashlib.sha256()
+    for path in sorted(UNSEEN_DIR.glob("*.json")):
+        digest.update(path.name.encode() + path.read_bytes())
+    assert (
+        digest.hexdigest()
+        == "3dc71c6c93c2764facada81885c1f49945fc93b81cc8160bf73411c03aae976f"
+    )
 
 
 def test_missing_prediction_is_reported_as_a_miss() -> None:
@@ -695,6 +748,7 @@ def test_human_ratings_report_rater_reasons_and_unrated_cases() -> None:
         predictions,
         {
             "rater": "reviewer-b",
+            "run": "fix-live.json",
             "ratings": {
                 "case-1": {
                     "rating": "would fix it",
@@ -719,6 +773,7 @@ def test_human_ratings_report_rater_reasons_and_unrated_cases() -> None:
         predictions,
         {
             "rater": "reviewer-b",
+            "run": "fix-live.json",
             "ratings": {
                 "case-1": {
                     "rating": "would fix it",
@@ -791,6 +846,8 @@ def test_malformed_expected_fixes_are_rejected(payload: dict[str, Any]) -> None:
         },
         {"rater": None, "ratings": {"case-1": {"rating": "partly", "reason": "x"}}},
         {"rater": " ", "ratings": {}},
+        {"rater": "b", "ratings": {"case-1": {"rating": "partly", "reason": "x"}}},
+        {"rater": "b", "run": " ", "ratings": {}},
     ],
 )
 def test_malformed_ratings_are_rejected(ratings: dict[str, Any]) -> None:

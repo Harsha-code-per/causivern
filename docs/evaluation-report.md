@@ -39,48 +39,32 @@ Nine complete runs, each with its approval package, Markdown report and reasonin
 
 ## Fix quality on the unseen incidents (#118)
 
-Measured offline with the deterministic playbooks only on `main` (`589736a`), **before #114 and #115 merge**. Expected fixes are in the evaluator-only file `evaluations/unseen-expected-fixes.json`, separate from the original unseen labels (which stay unchanged). The scorer is `evaluations/fix_scoring.py`; results and saved recommendations are in [fix-baseline-offline.json](../evaluations/unseen-runs/fix-baseline-offline.json). The final live comparison with the new fix step and patch check is pending those merges.
+Recorded on the code **before** the fix step (#114) and the patch check (#115), so we can say what they changed. The expected fixes are in an evaluator-only file, `evaluations/unseen-expected-fixes.json`, written from each incident and its label. The original incidents and labels are unchanged. `evaluations/fix_scoring.py` does the scoring by code.
 
-Sample size: **18 cases** — **16 incidents** and **2 false alarms** (reported separately). The incident fix score is the mean of eight checks: right action, right target, required change described, patch-check result acceptable, and presence of justification, risks, validation and rollback. Changed lines are counted from diff added/removed lines excluding file headers.
+Sample: **18 cases, of which 16 are incidents and 2 are false alarms**. The score of a fix is the share of eight checks it passes. False alarms are reported separately, because the right answer there is no patch.
 
-| Baseline metric (offline playbooks) | Result |
-|---|---:|
-| Mean incident fix score | 0.4766 |
-| Right action | 10 / 16 (0.625) |
-| Right target | 3 / 16 (0.1875) |
-| Required change described | 0 / 16 |
-| Patch-check result acceptable | 0 / 16 (`missing` on all 16) |
-| Justification present | 0 / 16 |
-| Risks present | 16 / 16 |
-| Validation present | 16 / 16 |
-| Rollback present | 16 / 16 |
-| Patches proposed / changed lines | 0 / 16 patches; 0 changed lines total |
-| False alarms with no proposed patch | 2 / 2 (reported separately; no misses) |
+| Baseline | Playbooks only | Live, free models |
+|---|---:|---:|
+| Mean fix score | 0.48 | **0.70** |
+| Right action | 10 / 16 | 16 / 16 |
+| Right target | 3 / 16 | 13 / 16 |
+| Required change described or added | 0 / 16 | 12 / 16 |
+| Patch checked against the records | 0 / 16 | 0 / 16 |
+| Justification | 0 / 16 | 0 / 16 |
+| Risks, validation and rollback | 16 / 16 | 16 / 16 |
+| Fixes with a patch | 0 / 16 | 16 / 16 |
+| False alarms left without a patch | 2 / 2 | 1 / 2 |
 
-Every incident miss is listed here and in the raw results file:
+Results and every saved fix: [offline](../evaluations/unseen-runs/fix-baseline-offline.json), [live](../evaluations/unseen-runs/fix-baseline-live.json). The same live run named the root component correctly in 17 of 18 cases.
 
-| Case | Proposed action / location | Score | Failed checks |
-|---|---|---:|---|
-| `api_dependency-1` | configuration / carrier-integration-service | 0.5 | right target, required change, patch check, justification |
-| `api_dependency-2` | configuration / airflow | 0.5 | right target, required change, patch check, justification |
-| `application_framework-1` | code / carrier-ingestion-service | 0.625 | required change, patch check, justification |
-| `data_quality-1` | escalate / partner-gateway-service | 0.5 | right action, required change, patch check, justification |
-| `data_quality-2` | escalate / dbt-runner | 0.375 | right action, right target, required change, patch check, justification |
-| `gcp_service-1` | permission / dbt | 0.5 | right target, required change, patch check, justification |
-| `gcp_service-2` | permission / GCP IAM | 0.5 | right target, required change, patch check, justification |
-| `identity_connectivity-1` | permission / GKE | 0.5 | right target, required change, patch check, justification |
-| `infrastructure_configuration-1` | configuration / airflow | 0.5 | right target, required change, patch check, justification |
-| `infrastructure_configuration-2` | permission / gcp.iam.dataset_telemetry_raw | 0.625 | required change, patch check, justification |
-| `pipeline-1` | configuration / airflow.dag_inventory_analytics | 0.5 | right target, required change, patch check, justification |
-| `pipeline-2` | code / dbt-analytics | 0.5 | right target, required change, patch check, justification |
-| `schema_contract-1` | escalate / dbt | 0.375 | right action, right target, required change, patch check, justification |
-| `schema_contract-2` | escalate / dbt-analytics | 0.375 | right action, right target, required change, patch check, justification |
-| `sql_transformation-1` | configuration / dag_finance_nightly_audit | 0.375 | right action, right target, required change, patch check, justification |
-| `sql_transformation-2` | escalate / GKE | 0.375 | right action, right target, required change, patch check, justification |
+What the live baseline got wrong:
 
-The baseline is weak on purpose-visible dimensions: playbooks propose no concrete patches or justifications, and the patch-check field does not exist yet. The three 16/16 fields are the existing generic risk, validation and rollback text.
+- `false_alarm-1`: planned maintenance was called an incident with confidence 0.85, and got a patch.
+- `gcp_service-1`, `gcp_service-2`, `identity_connectivity-1`: no exact target, and the account name is missing. The account is masked before a model sees it, so a person must fill it in.
+- `infrastructure_configuration-2`: right target, but the account name is masked here too.
+- `sql_transformation-1`: passes the code checks, but the patch is broken. The model saw only the first 700 characters of the file. The score cannot see this, which is why a person also rates each fix.
 
-**Human fix ratings: pending — 0 / 16 rated; who rated: nobody yet (`rater: null`).** A person other than the #114 author must fill [unseen-fix-ratings.json](../evaluations/unseen-fix-ratings.json) after #114 merges, using `would fix it`, `partly` or `would not` with a one-line reason per incident fix. The report keeps sample size, the rater identity, every unrated ID and every miss visible.
+**Ratings by a person: pending, 0 of 16.** Someone who did not write the fix step fills [unseen-fix-ratings.json](../evaluations/unseen-fix-ratings.json) for the final run.
 
 ## Offline regression set
 

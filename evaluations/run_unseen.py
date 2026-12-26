@@ -3,6 +3,9 @@
     uv run python evaluations/run_unseen.py            # playbooks only, no network
     CAUSIVERN_FREE_MODELS=1 uv run python evaluations/run_unseen.py --live [--out FILE]
 
+`--rescore FILE` scores a saved run again, for example after a person has rated its
+fixes. It investigates nothing and writes back to the same file unless --out is given.
+
 Labels are read only after each investigation. A component is correct when it is the
 labeled one or one the author listed as acceptable. Results, including misses, are
 written as they are. Each case's proposed recommendations and deterministic fix
@@ -104,12 +107,21 @@ async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--rescore", type=Path)
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--expected-fixes", type=Path, default=EXPECTED_FIXES)
     parser.add_argument("--ratings", type=Path, default=FIX_RATINGS)
     args = parser.parse_args()
+    # Check the scoring files first, so a mistake in them never wastes a live run.
+    expected_fixes = load_expected_fixes(args.expected_fixes)
+    paths = sorted(UNSEEN.glob("*.json"))
+    if set(expected_fixes) != {path.stem for path in paths}:
+        raise SystemExit("expected fixes must match the unseen cases")
+    out = args.out or args.rescore
+    ratings = load_ratings(args.ratings, expected_fixes, out.name if out else None)
+    saved = json.loads(args.rescore.read_text()) if args.rescore else None
     pool = None
-    if args.live:
+    if args.live and saved is None:
         config = pool_config_from_env()
         if config is None:
             raise SystemExit(
@@ -117,18 +129,11 @@ async def main() -> None:
             )
         pool = ModelPool(config)
     gate = asyncio.Semaphore(args.workers)
-    rows = await asyncio.gather(
-        *(run_case(path, pool, gate) for path in sorted(UNSEEN.glob("*.json")))
+    rows = (
+        saved["cases"]
+        if saved
+        else await asyncio.gather(*(run_case(path, pool, gate) for path in paths))
     )
-    expected_fixes = load_expected_fixes(args.expected_fixes)
-    row_ids = {row["id"] for row in rows}
-    if set(expected_fixes) != row_ids:
-        missing = sorted(row_ids - set(expected_fixes))
-        extra = sorted(set(expected_fixes) - row_ids)
-        raise SystemExit(
-            f"expected fixes must match unseen cases: missing={missing} extra={extra}"
-        )
-    ratings = load_ratings(args.ratings, expected_fixes)
     fix_report = evaluate_fix_predictions(
         expected_fixes,
         {row["id"]: {"recommendations": row["recommendations"]} for row in rows},
@@ -139,7 +144,7 @@ async def main() -> None:
         row["fix"] = fix_cases[row["id"]]
     total = len(rows)
     summary = {
-        "mode": "live" if pool else "offline",
+        "mode": saved["summary"]["mode"] if saved else "live" if pool else "offline",
         "cases": total,
         "class_correct": sum(row["class_ok"] for row in rows),
         "root_correct": sum(row["root_ok"] for row in rows),
@@ -158,10 +163,8 @@ async def main() -> None:
         },
     }
     print(json.dumps(summary, indent=2))
-    if args.out:
-        args.out.write_text(
-            json.dumps({"summary": summary, "cases": rows}, indent=2) + "\n"
-        )
+    if out:
+        out.write_text(json.dumps({"summary": summary, "cases": rows}, indent=2) + "\n")
 
 
 if __name__ == "__main__":

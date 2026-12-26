@@ -12,6 +12,7 @@
 ```json
 {
   "rater": "name or handle",
+  "run": "fix-live.json",
   "ratings": {
     "api_dependency-1": {
       "rating": "would fix it",
@@ -20,6 +21,8 @@
   }
 }
 ```
+
+`run` names the results file that was rated, so an old rating never attaches to a new fix. After rating, run `uv run python evaluations/run_unseen.py --rescore evaluations/unseen-runs/FILE` to add the ratings to that file.
 
 False alarms are not human-rated as fixes; their no-patch result is scored separately. The report shows the rater, rated and unrated case IDs, counts, and one-line reasons, and keeps `pending`/`partial` status visible instead of hiding gaps.
 - `unseen-runs/fix-baseline-offline.json`: offline playbook-only baseline recorded before #114 and #115 merge. It includes each case's saved recommendations, per-case fix result, all misses, and the pending human-ratings block.
