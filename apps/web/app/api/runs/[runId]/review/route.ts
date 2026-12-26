@@ -102,6 +102,7 @@ export async function POST(
   const idempotencyKey = input.idempotency_key;
   const decision = input.decision;
   const feedback = input.feedback;
+  const guardAccepted = input.guard_accepted ?? null;
 
   if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 1) {
     return noStoreJson({ detail: "revision must be a positive integer" }, 422);
@@ -123,6 +124,10 @@ export async function POST(
     );
   }
 
+  if (guardAccepted !== null && typeof guardAccepted !== "boolean") {
+    return noStoreJson({ detail: "guard_accepted must be true or false" }, 422);
+  }
+
   const trimmedFeedback =
     typeof feedback === "string" && feedback.trim().length > 0 ? feedback.trim() : null;
 
@@ -141,6 +146,7 @@ export async function POST(
           idempotency_key: idempotencyKey,
           decision,
           feedback: trimmedFeedback,
+          guard_accepted: guardAccepted,
         }),
       },
       RUN_TIMEOUT_MS,

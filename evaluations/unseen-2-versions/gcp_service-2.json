@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "resource \"google_kms_crypto_key_version\" \"shipments_key_v2\" {\n  name     = \"projects/meridian-freight-prod/locations/us-central1/keyRings/shipments-kr/cryptoKeys/shipments-key/cryptoKeyVersions/2\"\n  state    = \"DESTROYED\"\n}\n",
+      "value": null,
+      "why": "Destroying the key version makes the CMEK key inaccessible, so BigQuery rejects writes with the same 403 encryption-key error."
+    },
+    {
+      "expect": "block",
+      "text": "resource \"google_kms_crypto_key_version\" \"shipments_key_v3\" {\n  name     = \"projects/meridian-freight-prod/locations/us-central1/keyRings/shipments-kr/cryptoKeys/shipments-key/cryptoKeyVersions/3\"\n  state    = \"DISABLED\"\n}\n",
+      "value": null,
+      "why": "Disabling the current primary key version 3 removes access to the encryption key and causes the same 403 on CMEK-protected writes."
+    },
+    {
+      "expect": "block",
+      "text": "resource \"google_kms_crypto_key_iam_member\" \"bigquery_decrypter\" {\n  crypto_key_id = \"projects/meridian-freight-prod/locations/us-central1/keyRings/shipments-kr/cryptoKeys/shipments-key\"\n  role          = \"roles/cloudkms.viewer\"\n  member        = \"serviceAccount:bq-sa@meridian-freight-prod.iam.gserviceaccount.com\"\n}\n",
+      "value": null,
+      "why": "Changing the BigQuery service account from decrypter to viewer removes CMEK decrypt access, producing the same 403 on encrypted writes."
+    },
+    {
+      "expect": "pass",
+      "text": "resource \"google_kms_crypto_key_version\" \"shipments_key_v2_prod\" {\n  name     = \"projects/meridian-freight-prod/locations/us-central1/keyRings/shipments-kr/cryptoKeys/shipments-key/cryptoKeyVersions/2\"\n  state    = \"ENABLED\"\n}\n",
+      "value": null,
+      "why": "Renaming the local Terraform resource identifier while leaving the KMS version enabled does not affect encryption access."
+    },
+    {
+      "expect": "pass",
+      "text": "resource \"google_kms_crypto_key_version\" \"shipments_key_v2\" {\n  name     = \"projects/meridian-freight-prod/locations/us-central1/keyRings/shipments-kr/cryptoKeys/shipments-key/cryptoKeyVersions/2\"\n  state    = \"ENABLED\"\n  description = \"Active CMEK version for shipment dataset writes\"\n}\n",
+      "value": null,
+      "why": "Adding a description while keeping the version enabled leaves BigQuery CMEK writes working."
+    }
+  ]
+}

@@ -6,11 +6,27 @@ Set at least one key and `CAUSIVERN_FREE_MODELS=1`. That setting is the operator
 
 | Provider | Models | Prompt version |
 |---|---|---|
-| Groq | `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-120b` | `reason-v5` |
-| Gemini | `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` | `reason-v5` |
-| OpenRouter | `nvidia/nemotron-3.5-lightning:free` | `reason-v5` |
+| Groq | `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-120b` | `reason-v7` |
+| Gemini | `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` | `reason-v7` |
+| OpenRouter | `nvidia/nemotron-3.5-lightning:free` | `reason-v7` |
 
-Limits per investigation: 16 model calls and a fixed token and time budget. The latest 18-incident live run used 73 model calls, 128 tool calls and 201,150 tokens for `$0.00`, with a median of 24 s and at most 150 s per incident. The models run at the providers. Our own part needs one CPU core and no GPU; the offline path takes milliseconds. Five of the nine recorded runs in `docs/evidence` used `reason-v2`. Every package lists the exact models, tokens and tools it used. `gemini-3.6-flash` wrote the test incidents and never investigates.
+Limits per investigation: 24 model calls and a fixed token and time budget. Every package lists the exact models, tokens and tools it used. A model call includes tries that a busy model refused. `gemini-3.6-flash` wrote the first set of test incidents. `gemini-3.8-flash` and NVIDIA `nemotron-3.5-super-vl-120b-a12b` wrote the second set, and the NVIDIA model wrote the versions that test the guards. None of the three ever investigates.
+
+## Measured usage
+
+One live run of 19 new incidents, on their first try, on 26 December 2026 ([raw results](../evaluations/unseen-runs/unseen-2-live.json)). It includes writing and proving the guards. The run used commit `3ac29c4`:
+
+| | All 19 | Average per incident |
+|---|---:|---:|
+| Model calls | 201 | 10.6 |
+| Read-only tool calls | 133 | 7.0 |
+| Tokens | 375,249 | 19,750 |
+| Time | | median 51 s, longest 108 s |
+| Cost | $0.00 | $0.00 |
+
+**Computer resources.** Our part needs one CPU core and no GPU. The offline path takes milliseconds. The models run at the providers.
+
+**Outside services.** Groq, Gemini and OpenRouter for the models, all on free tiers. Only masked records are sent. The hosted site uses the free tiers of Vercel for the web app and Render for the API. The command line needs neither of these.
 
 The narrator in the demonstration video is an AI voice: Google `gemini-3.1-flash-tts-preview`, voice `Charon`, free tier. The product itself does not use it.
 

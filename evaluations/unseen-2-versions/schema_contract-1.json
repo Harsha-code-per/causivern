@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "{\n  \"type\": \"record\",\n  \"name\": \"DeliveryConfirmation\",\n  \"fields\": [\n    {\"name\": \"confirmation_id\", \"type\": \"string\"},\n    {\"name\": \"shipment_id\", \"type\": \"string\"},\n    {\"name\": \"confirmed_at\", \"type\": \"int\"},\n    {\"name\": \"confirmed_by\", \"type\": \"string\"},\n    {\"name\": \"location_code\", \"type\": \"string\"}\n  ]\n}",
+      "value": null,
+      "why": "INT32 epoch seconds cannot be mapped to BigQuery TIMESTAMP, so confirmed_at is written as null and the not-null test fails."
+    },
+    {
+      "expect": "block",
+      "text": "{\n  \"type\": \"record\",\n  \"name\": \"DeliveryConfirmation\",\n  \"fields\": [\n    {\"name\": \"confirmation_id\", \"type\": \"string\"},\n    {\"name\": \"shipment_id\", \"type\": \"string\"},\n    {\"name\": \"confirmed_at\", \"type\": \"long\"},\n    {\"name\": \"confirmed_by\", \"type\": \"string\"},\n    {\"name\": \"location_code\", \"type\": \"string\"}\n  ]\n}",
+      "value": null,
+      "why": "A raw INT64 without the timestamp-millis logicalType is incompatible with BigQuery TIMESTAMP, producing null confirmed_at values that violate not-null."
+    },
+    {
+      "expect": "block",
+      "text": "{\n  \"type\": \"record\",\n  \"name\": \"DeliveryConfirmation\",\n  \"fields\": [\n    {\"name\": \"confirmation_id\", \"type\": \"string\"},\n    {\"name\": \"shipment_id\", \"type\": \"string\"},\n    {\"name\": \"confirmed_at\", \"type\": \"bytes\"},\n    {\"name\": \"confirmed_by\", \"type\": \"string\"},\n    {\"name\": \"location_code\", \"type\": \"string\"}\n  ]\n}",
+      "value": null,
+      "why": "Bytes cannot be converted to BigQuery TIMESTAMP, so confirmed_at becomes null and the not-null test fails."
+    },
+    {
+      "expect": "pass",
+      "text": "{\n  \"type\": \"record\",\n  \"name\": \"DeliveryConfirmation\",\n  \"fields\": [\n    {\"name\": \"confirmation_id\", \"type\": \"string\"},\n    {\"name\": \"shipment_id\", \"type\": \"string\"},\n    {\"name\": \"confirmed_at\", \"type\": \"string\"},\n    {\"name\": \"confirmed_by\", \"type\": \"string\"},\n    {\"name\": \"location_code\", \"type\": \"string\"},\n    {\"name\": \"notes\", \"type\": [\"null\", \"string\"], \"default\": null}\n  ]\n}",
+      "value": null,
+      "why": "Adding a nullable notes field leaves confirmed_at as a string, so the Dataflow job still writes valid timestamps and the not-null test passes."
+    },
+    {
+      "expect": "pass",
+      "text": "{\n  \"type\": \"record\",\n  \"name\": \"DeliveryConfirmation\",\n  \"fields\": [\n    {\"name\": \"confirmation_id\", \"type\": \"string\"},\n    {\"name\": \"shipment_id\", \"type\": \"string\"},\n    {\"name\": \"confirmed_at\", \"type\": \"string\", \"doc\": \"Delivery confirmation timestamp\"},\n    {\"name\": \"confirmed_by\", \"type\": \"string\"},\n    {\"name\": \"location_code\", \"type\": \"string\"}\n  ]\n}",
+      "value": null,
+      "why": "Adding documentation to confirmed_at does not change its string type, so downstream ingestion and the not-null test continue to work."
+    }
+  ]
+}

@@ -14,6 +14,8 @@ Level 2 adds four backward-compatible fields while keeping `schema_version` at `
 
 - `Recommendation.justification` (optional `Text`): why this fix was chosen and why it is the smallest safe change.
 - `Recommendation.patch_check` (optional `PatchCheck`): deterministic verification result with `status` (`"supported"`, `"unsupported"`, or `"not_checked"`) and `notes` (tuple of short text items).
+- `ApprovalPackage.guard` (optional `Guard`): a check that stops this kind of failure next time. `status` is `"proven"` or `"partly_proven"`, `rule` is one of seven kinds, and `checks` holds the result on the version before the change, the bad version and the proposed fix. Validation refuses a guard that lets the failure through or blocks a working version. Packages without the field still load.
+- `ReviewRequest.guard_accepted` (optional boolean): the reviewer's decision on the guard. It is refused when the package has no guard, and with `request_investigation`.
 - `ApprovalPackage.approval_status` (default `"pending"`): `"pending"`, `"approved"`, `"rejected"`, or `"superseded"`. This sits beside the immutable investigation snapshot (`run.state` keeps its existing finished-snapshot rule: `awaiting_review` or `failed`).
 - `ApprovalPackage.reviews` (default `()`): tuple of `ReviewRecord` entries for this run. Every entry must match `run.id`; `"approved"` or `"rejected"` requires a matching `ReviewRecord` (`approve` or `reject`) for `run.revision`.
 

@@ -163,6 +163,7 @@
           ]
         }
       ],
+      "guard": null,
       "tool_events": [
         {
           "id": "c03242be-f591-5ce2-b32f-4727419f51f5",
@@ -287,6 +288,7 @@
       "blast_radius": null,
       "diagnosis": null,
       "recommendations": [],
+      "guard": null,
       "tool_events": [
         {
           "id": "000ed416-fa41-5c3a-af4e-d72b4eb436d3",
@@ -400,6 +402,7 @@
       "blast_radius": null,
       "diagnosis": null,
       "recommendations": [],
+      "guard": null,
       "tool_events": [
         {
           "id": "26fd5d2d-6f62-5b18-8a30-75868db9bef5",

@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "-- models/staging/stg_billing_events.sql\nWITH src AS (\n  SELECT\n    event_id,\n    event_type,\n    JSON_EXTRACT_SCALAR(raw_payload, '$.charge.amount') AS charge_amount_cents,\n    JSON_EXTRACT_SCALAR(raw_payload, '$.occurred_at') AS occurred_at\n  FROM logistics_raw.raw_billing_events\n)\nSELECT * FROM src",
+      "value": "{\"event_id\":\"evt_94001\",\"event_type\":\"charge_created\",\"amount\":1999,\"currency\":\"USD\",\"occurred_at\":\"2026-12-21T09:00:00Z\"}",
+      "why": "The producer promotes amount to the top level, so $.charge.amount returns NULL and revenue collapses."
+    },
+    {
+      "expect": "block",
+      "text": "-- models/staging/stg_billing_events.sql\nWITH src AS (\n  SELECT\n    event_id,\n    event_type,\n    JSON_EXTRACT_SCALAR(raw_payload, '$.charge.amount_cents') AS charge_amount_cents,\n    JSON_EXTRACT_SCALAR(raw_payload, '$.occurred_at') AS occurred_at\n  FROM logistics_raw.raw_billing_events\n)\nSELECT * FROM src",
+      "value": "{\"event_id\":\"evt_94002\",\"event_type\":\"charge_created\",\"charge\":{\"amount\":2499,\"currency\":\"USD\"},\"occurred_at\":\"2026-12-21T09:05:00Z\"}",
+      "why": "The SQL reads amount_cents while the nested charge object still uses amount, so the extraction returns NULL."
+    },
+    {
+      "expect": "block",
+      "text": "-- models/staging/stg_billing_events.sql\nWITH src AS (\n  SELECT\n    event_id,\n    event_type,\n    JSON_EXTRACT_SCALAR(raw_payload, '$.charge.amount') AS charge_amount_cents,\n    JSON_EXTRACT_SCALAR(raw_payload, '$.occurred_at') AS occurred_at\n  FROM logistics_raw.raw_billing_events\n)\nSELECT * FROM src",
+      "value": "{\"event_id\":\"evt_94003\",\"event_type\":\"charge_created\",\"charge\":\"1299\",\"currency\":\"USD\",\"occurred_at\":\"2026-12-21T09:10:00Z\"}",
+      "why": "Charge is now a string instead of an object, so $.charge.amount cannot resolve and returns NULL."
+    },
+    {
+      "expect": "pass",
+      "text": "-- models/staging/stg_billing_events.sql\nWITH src AS (\n  SELECT\n    event_id,\n    event_type,\n    JSON_EXTRACT_SCALAR(raw_payload, '$.charge.amount') AS charge_amount_cents, -- cents as ingested\n    JSON_EXTRACT_SCALAR(raw_payload, '$.occurred_at') AS occurred_at\n  FROM logistics_raw.raw_billing_events\n)\nSELECT * FROM src",
+      "value": null,
+      "why": "Only a comment was added; the extraction path still matches the nested charge payload."
+    },
+    {
+      "expect": "pass",
+      "text": "-- models/staging/stg_billing_events.sql\nWITH src AS (\n  SELECT\n    event_id,\n    event_type,\n    JSON_EXTRACT_SCALAR(raw_payload, '$.charge.amount') AS charge_amount_cents,\n    JSON_EXTRACT_SCALAR(raw_payload, '$.charge.currency') AS charge_currency,\n    JSON_EXTRACT_SCALAR(raw_payload, '$.occurred_at') AS occurred_at\n  FROM logistics_raw.raw_billing_events\n)\nSELECT * FROM src",
+      "value": null,
+      "why": "An unrelated charge_currency column was added; the charge_amount_cents path still resolves against the nested charge object."
+    }
+  ]
+}

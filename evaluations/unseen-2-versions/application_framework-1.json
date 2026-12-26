@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "<dependency><groupId>com.meridian.logistics</groupId><artifactId>telemetry-proto-java</artifactId><version>2.4.1</version></dependency>\npublic class TelemetryEnrichFn extends DoFn<PubsubMessage, TableRow> {\n  private final TelemetryEventV2 parser = TelemetryEventV2.getDefaultInstance();\n  @ProcessElement\n  public void processElement(ProcessContext c) {\n    TelemetryEventV2 event = TelemetryEventV2.parseFrom(c.element().getPayload());\n    ...\n  }\n}",
+      "value": "{\"event_id\":\"evt-9935\",\"vehicle_id\":\"VH-4425\",\"timestamp_ms\":1734687600000,\"location\":{\"lat\":48.8566,\"lon\":2.3522}}",
+      "why": "The consumer still deserializes with TelemetryEventV2, which has no location field, so the arriving record fails with UnrecognizedPropertyException."
+    },
+    {
+      "expect": "block",
+      "text": "public class TelemetryEnrichFn extends DoFn<PubsubMessage, TableRow> {\n  private static final ObjectMapper MAPPER = new ObjectMapper()\n      .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true);\n  @ProcessElement\n  public void processElement(ProcessContext c) {\n    TelemetryEventV2 event = MAPPER.readValue(c.element().getPayload().toStringUtf8(), TelemetryEventV2.class);\n    ...\n  }\n}",
+      "value": "{\"event_id\":\"evt-9936\",\"vehicle_id\":\"VH-4426\",\"timestamp_ms\":1734687700000,\"altitude\":320}",
+      "why": "Strict Jackson deserialization rejects the unknown altitude field that the producer now includes."
+    },
+    {
+      "expect": "block",
+      "text": "<dependency><groupId>com.meridian.logistics</groupId><artifactId>telemetry-proto-java</artifactId><version>2.4.1</version></dependency>\npublic class TelemetryEnrichFn extends DoFn<PubsubMessage, TableRow> {\n  // Parses events using the fleet telemetry schema\n  private final TelemetryEventV2 parser = TelemetryEventV2.getDefaultInstance();\n  @ProcessElement\n  public void processElement(ProcessContext c) {\n    TelemetryEventV2 event = TelemetryEventV2.parseFrom(c.element().getPayload());\n    ...\n  }\n}",
+      "value": "{\"event_id\":\"evt-9937\",\"vehicle_id\":\"VH-4427\",\"timestamp_ms\":1734687800000,\"odometer_km\":145000}",
+      "why": "The pinned consumer dependency lacks the new odometer_km field, so deserialization of the arriving record fails."
+    },
+    {
+      "expect": "pass",
+      "text": "public class TelemetryEnrichmentFn extends DoFn<PubsubMessage, TableRow> {\n  // Enriches raw telemetry before BigQuery load\n  private final TelemetryEventV2 parser = TelemetryEventV2.getDefaultInstance();\n  @ProcessElement\n  public void processElement(ProcessContext c) {\n    TelemetryEventV2 event = TelemetryEventV2.parseFrom(c.element().getPayload());\n    ...\n  }\n}",
+      "value": null,
+      "why": "Renaming the class and adding a comment does not change the schema contract, so valid records still deserialize."
+    },
+    {
+      "expect": "pass",
+      "text": "public class TelemetryEnrichFn extends DoFn<PubsubMessage, TableRow> {\n  private final TelemetryEventV2 parser = TelemetryEventV2.getDefaultInstance();\n  @ProcessElement\n  public void processElement(ProcessContext c) {\n    TelemetryEventV2 event = TelemetryEventV2.parseFrom(c.element().getPayload());\n    enrichAndWrite(event);\n    ...\n  }\n  private void enrichAndWrite(TelemetryEventV2 event) { ... }\n}",
+      "value": null,
+      "why": "Extracting the enrichment logic into a private method with the same signature does not change the deserialization contract."
+    }
+  ]
+}

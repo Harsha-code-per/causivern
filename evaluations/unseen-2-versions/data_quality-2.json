@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "{\"type\":\"record\",\"name\":\"DeliveryEvent\",\"fields\":[{\"name\":\"hazmat\",\"type\":\"boolean\"}]}",
+      "value": "{\"schema_version\":\"12\",\"shipment_id\":\"HME-8842\",\"event_type\":\"delivery_confirmed\",\"hazmat\":\"yes\",\"gross_weight_kg\":1240.5}",
+      "why": "The schema requires hazmat to be a boolean, but the arriving message sends the string \"yes\", so the compatibility check must block it."
+    },
+    {
+      "expect": "block",
+      "text": "{\"type\":\"record\",\"name\":\"DeliveryEvent\",\"fields\":[{\"name\":\"hazmat\",\"type\":\"boolean\"}]}",
+      "value": "{\"schema_version\":\"12\",\"shipment_id\":\"HME-8847\",\"event_type\":\"delivery_confirmed\",\"hazmat\":\"no\",\"gross_weight_kg\":310.0}",
+      "why": "The schema requires hazmat to be a boolean, but the arriving message sends the string \"no\", so the compatibility check must block it."
+    },
+    {
+      "expect": "block",
+      "text": "{\"type\":\"record\",\"name\":\"DeliveryEvent\",\"fields\":[{\"name\":\"hazmat\",\"type\":\"boolean\"}]}",
+      "value": "{\"schema_version\":\"12\",\"shipment_id\":\"HME-8851\",\"event_type\":\"delivery_confirmed\",\"hazmat\":\"1\",\"gross_weight_kg\":450.0}",
+      "why": "The schema requires hazmat to be a boolean, but the arriving message sends the string \"1\", which cannot be read as a boolean."
+    },
+    {
+      "expect": "pass",
+      "text": "{\"type\":\"record\",\"name\":\"DeliveryEvent\",\"fields\":[{\"name\":\"hazmat\",\"type\":\"boolean\"},{\"name\":\"carrier_code\",\"type\":[\"null\",\"string\"],\"default\":null}]}",
+      "value": null,
+      "why": "Adding an unrelated optional carrier_code field does not weaken the boolean validation on hazmat."
+    },
+    {
+      "expect": "pass",
+      "text": "{\"type\":\"record\",\"name\":\"DeliveryEvent\",\"fields\":[{\"name\":\"hazmat\",\"type\":\"boolean\",\"description\":\"Hazmat flag\"},{\"name\":\"event_ts\",\"type\":[\"null\",\"long\"],\"default\":null}]}",
+      "value": null,
+      "why": "Adding a description and an unrelated optional timestamp field keeps the hazmat boolean requirement intact."
+    }
+  ]
+}

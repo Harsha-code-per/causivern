@@ -1,0 +1,106 @@
+{
+  "author_model": "gemini-3.8-flash",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-infrastructure-configuration-2",
+    "created_at": "2026-12-20T05:35:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "airflow/dag_finance_daily_reconciliation",
+        "observed_at": "2026-12-20T05:15:12Z",
+        "summary": "AirflowTaskTimeout: Task dbt_run_financials in DAG dag_finance_daily_reconciliation timed out after 3600.0s"
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "alert",
+        "component": "airflow/dag_finance_daily_reconciliation",
+        "observed_at": "2026-12-20T05:15:12Z",
+        "content": "{\"alert_name\": \"TaskExecutionTimeout\", \"dag_id\": \"dag_finance_daily_reconciliation\", \"task_id\": \"dbt_run_financials\", \"execution_date\": \"2026-12-20T04:00:00Z\", \"duration\": 3600.18, \"max_active_tis_per_dag\": 16, \"state\": \"failed\"}"
+      },
+      {
+        "source_id": "r2",
+        "source": "change",
+        "component": "git/dbt-freight-analytics",
+        "observed_at": "2026-12-20T03:45:10Z",
+        "content": "commit e5ab2084c71ef628771120de840ffbc412354c0e\nAuthor: Data Eng <dev-pipelines@internal.net>\nDate: Sun Dec 20 03:44:22 2026 +0000\n\n    feat(finance): refactor waybill financials model to recursive CTE with rolling 90-day window partition\n\n- models/finance/fct_waybill_financials.sql (24 additions, 12 deletions)\n- models/finance/schema.yml (4 additions)"
+      },
+      {
+        "source_id": "r3",
+        "source": "log",
+        "component": "airflow/dag_finance_daily_reconciliation",
+        "observed_at": "2026-12-20T04:05:30Z",
+        "content": "[2026-12-20 04:05:30,112] {subprocess.py:89} INFO - 04:05:30  Running with dbt=1.8.2\n[2026-12-20 04:05:31,440] {subprocess.py:89} INFO - 04:05:31  1 of 1 START sql table model finance.fct_waybill_financials ......... [RUN]\n[2026-12-20 04:05:32,801] {subprocess.py:89} INFO - 04:05:32  Sending query to BigQuery (job_id: bqjob_r219f091ac1_00000193e2b_1, location: us-central1, reservation: projects/logistics-data-prod/locations/us-central1/reservations/batch-scavenger)\n[2026-12-20 04:35:32,805] {subprocess.py:89} INFO - 04:35:32  Job bqjob_r219f091ac1_00000193e2b_1 still running: status=PENDING, executionGraph: [], reservationAssignment: projects/logistics-data-prod/locations/us-central1/reservations/batch-scavenger"
+      },
+      {
+        "source_id": "r4",
+        "source": "change",
+        "component": "terraform/bigquery-capacity",
+        "observed_at": "2026-12-20T02:30:15Z",
+        "content": "diff --git a/terraform/modules/bq_reservations/assignments.tf b/terraform/modules/bq_reservations/assignments.tf\n--- a/terraform/modules/bq_reservations/assignments.tf\n+++ b/terraform/modules/bq_reservations/assignments.tf\n@@ -18,7 +18,7 @@ resource \"google_bigquery_reservation_assignment\" \"prod_analytics_assignment\" {\n   assignee_id   = \"logistics-data-prod\"\n   job_type      = \"QUERY\"\n-  reservation   = google_bigquery_reservation.prod_analytics_pool.id\n+  reservation   = google_bigquery_reservation.batch_scavenger.id\n }"
+      },
+      {
+        "source_id": "r5",
+        "source": "execution",
+        "component": "terraform/bigquery-capacity",
+        "observed_at": "2026-12-20T02:35:48Z",
+        "content": "Terraform Cloud Apply Log - Workspace: bq-capacity-prod\nApply complete! Resources: 0 added, 1 changed, 0 destroyed.\nOutputs:\n  prod_analytics_assignment_id = \"projects/logistics-data-prod/locations/us-central1/reservations/batch-scavenger/assignments/assign-prod-analytics\""
+      },
+      {
+        "source_id": "r6",
+        "source": "configuration",
+        "component": "bigquery/reservations",
+        "observed_at": "2026-12-20T05:20:00Z",
+        "content": "{\"reservations\": [{\"name\": \"projects/logistics-data-prod/locations/us-central1/reservations/prod-analytics-pool\", \"slot_capacity\": 2000, \"edition\": \"ENTERPRISE\", \"ignore_idle_slots\": false}, {\"name\": \"projects/logistics-data-prod/locations/us-central1/reservations/batch-scavenger\", \"slot_capacity\": 0, \"edition\": \"STANDARD\", \"ignore_idle_slots\": true}]}"
+      },
+      {
+        "source_id": "r7",
+        "source": "log",
+        "component": "airflow/dag_shipment_kpis",
+        "observed_at": "2026-12-20T04:22:18Z",
+        "content": "[2026-12-20 04:22:18,491] {subprocess.py:89} INFO - 04:22:18  Sending query to BigQuery (job_id: bqjob_r843a890db2_00000193e2e_1, location: us-central1, reservation: projects/logistics-data-prod/locations/us-central1/reservations/batch-scavenger)\n[2026-12-20 04:52:18,502] {subprocess.py:89} INFO - 04:52:18  Job bqjob_r843a890db2_00000193e2e_1 still running: status=PENDING, executionGraph: [], reservationAssignment: projects/logistics-data-prod/locations/us-central1/reservations/batch-scavenger"
+      },
+      {
+        "source_id": "r8",
+        "source": "metric",
+        "component": "bigquery/reservations",
+        "observed_at": "2026-12-20T05:10:00Z",
+        "content": "{\"metric\": \"bigquery.googleapis.com/reservation/queued_queries\", \"resource\": {\"project_id\": \"logistics-data-prod\", \"reservation_name\": \"batch-scavenger\"}, \"points\": [{\"time\": \"2026-12-20T03:00:00Z\", \"value\": 0}, {\"time\": \"2026-12-20T04:15:00Z\", \"value\": 8}, {\"time\": \"2026-12-20T04:45:00Z\", \"value\": 27}, {\"time\": \"2026-12-20T05:10:00Z\", \"value\": 46}]}"
+      },
+      {
+        "source_id": "r9",
+        "source": "log",
+        "component": "kafka/telemetry-cluster",
+        "observed_at": "2026-12-20T04:00:15Z",
+        "content": "2026-12-20T04:00:15.823Z INFO [GroupCoordinator 2]: Preparing to rebalance group telemetry-dataflow-reader in state PreparingRebalance with old generation 142 (__consumer_offsets-12) (reason: updated member list)"
+      },
+      {
+        "source_id": "r10",
+        "source": "metric",
+        "component": "dataflow/telemetry-pipeline",
+        "observed_at": "2026-12-20T05:00:00Z",
+        "content": "{\"job_id\": \"2026-12-19_20_00_10-91823901\", \"job_name\": \"telemetry-stream-ingest\", \"system_lag_seconds\": 1.14, \"elements_per_sec\": 14820, \"status\": \"JOB_STATE_RUNNING\"}"
+      },
+      {
+        "source_id": "r11",
+        "source": "change",
+        "component": "gke/analytics-cluster",
+        "observed_at": "2026-12-20T01:15:00Z",
+        "content": "{\"event\": \"NODE_POOL_UPGRADE_COMPLETE\", \"cluster\": \"gke-analytics-prod\", \"node_pool\": \"worker-pool-compute\", \"version\": \"1.30.5-gke.1443001\", \"status\": \"SUCCESS\"}"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "terraform/bigquery-capacity",
+    "acceptable_components": [
+      "bigquery/reservations",
+      "terraform/bigquery-capacity"
+    ],
+    "root_cause": "A Terraform configuration update reassigned BigQuery query jobs for the production analytics project from the 2000-slot pool to a zero-slot batch scavenger reservation, causing all queries to hang indefinitely in PENDING status.",
+    "failure_class": "infrastructure_configuration",
+    "is_incident": true
+  }
+}

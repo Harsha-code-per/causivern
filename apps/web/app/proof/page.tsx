@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { AppShell } from "../../components/AppShell";
-import { failureClassLabel } from "../../lib/view";
+import { failureClassLabel, GUARD_KIND } from "../../lib/view";
 import proof from "../../lib/proof.json";
 
 export const metadata: Metadata = { title: "Results | Causivern" };
@@ -9,7 +9,19 @@ export const metadata: Metadata = { title: "Results | Causivern" };
 const pct = (value: number) => `${Math.round(value * 100)}%`;
 
 export default function ProofPage() {
-  const { offline, live, runs } = proof.unseen;
+  const { offline, live, runs, fixes } = proof.unseen;
+  const guards = proof.guards;
+  const outOf = (count: number) => `${count} of ${fixes.now.incidents}`;
+  const fixRows = [
+    { check: "Average score", values: [fixes.playbooks, fixes.before, fixes.now].map((f) => pct(f.mean_score)) },
+    { check: "Right kind of fix", values: [fixes.playbooks, fixes.before, fixes.now].map((f) => outOf(f.right_action)) },
+    { check: "Right place", values: [fixes.playbooks, fixes.before, fixes.now].map((f) => outOf(f.right_target)) },
+    { check: "Says or adds the needed change", values: [fixes.playbooks, fixes.before, fixes.now].map((f) => outOf(f.right_change)) },
+    { check: "Patch check passed, or none needed", values: [fixes.playbooks, fixes.before, fixes.now].map((f) => outOf(f.patch_check_ok)) },
+    { check: "Gives a reason", values: [fixes.playbooks, fixes.before, fixes.now].map((f) => outOf(f.has_justification)) },
+    { check: "Risks, validation and rollback", values: [fixes.playbooks, fixes.before, fixes.now].map((f) => outOf(Math.min(f.has_risks, f.has_validation, f.has_rollback))) },
+    { check: "False alarms left without a patch", values: [fixes.playbooks, fixes.before, fixes.now].map((f) => `${f.false_alarms_without_patch} of ${f.false_alarms}`) },
+  ];
   const rows = [
     { metric: "Claims citing retrieved evidence", result: `${proof.cited_claims} of ${proof.claims}`, gate: "All", pass: proof.gates.citation_integrity },
     { metric: "Packages passing schema validation", result: `${proof.schema_valid} of ${proof.scenarios}`, gate: "All", pass: proof.schema_valid === proof.scenarios },
@@ -26,8 +38,8 @@ export default function ProofPage() {
       <main id="main" className="page page-narrow" tabIndex={-1}>
         <h1 className="page-title">How Causivern is measured</h1>
         <p className="prose">
-          Two sets of synthetic incidents. The first was written by another model and is investigated live with free
-          models. The second is our own regression set, scored offline on every change.
+          All incidents are synthetic. Other models wrote two sets, which are investigated live with free models. A
+          third set is our own, scored offline on every change.
         </p>
 
         <section aria-labelledby="unseen-title" className="panel">
@@ -63,11 +75,11 @@ export default function ProofPage() {
           </div>
           <p className="note">
             Runs 1 and 2 exposed two bugs: answers that mentioned a service account were thrown away, and planned
-            maintenance was not recognised as a false alarm. We also changed how it waits out rate limits, so runs 3 and
-            4 are not blind tests. Run 4 also had to state the impact and the links between systems, and it did worse:
-            it called one planned maintenance window an incident. The code now refuses that answer. We have not repeated
-            all 18 since. Failure class is harder to score: the set labels near-identical permission changes with three
-            different classes.
+            maintenance was not recognised as a false alarm. We fixed both, so every later run is not a blind test. From
+            run 4 the models also state the impact and the links between systems. Run 6 added the separate step that
+            writes the fix, and run 7 is the submitted code. A difference of one or two cases between runs is normal
+            variation, not progress. Failure class is harder to score: the set labels near-identical permission changes
+            with three different classes.
           </p>
           <details className="cases">
             <summary>Every case in the last run</summary>
@@ -84,6 +96,87 @@ export default function ProofPage() {
                       <td>{failureClassLabel(row.got[0] ?? "unknown")}</td>
                       <td>{row.class_ok ? "Same" : failureClassLabel(row.expected[0] ?? "false_alarm")}</td>
                       <td>{row.seconds.toFixed(0)} s</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+
+        <section aria-labelledby="fixes-title" className="panel">
+          <h2 id="fixes-title" className="panel-title">The fixes it proposed</h2>
+          <p className="prose">
+            The same incidents, {fixes.now.incidents} of them with something to fix. Code compares each proposal with an
+            expected fix that the product never sees.
+          </p>
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr><th scope="col">Check</th><th scope="col">Playbooks only</th><th scope="col">Run 5, before the fix step</th><th scope="col">Run 7, submitted code</th></tr>
+              </thead>
+              <tbody>
+                {fixRows.map((row) => (
+                  <tr key={row.check}>
+                    <td>{row.check}</td>
+                    <td>{row.values[0]}</td>
+                    <td>{row.values[1]}</td>
+                    <td><strong>{row.values[2]}</strong></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="note">
+            Most of the higher score comes from two things we added: a reason for every fix, and a check of every patch
+            against the records. The fixes contain the needed change as often as before. When an account name is
+            masked, the fix cannot name it and a person must fill it in.
+            {fixes.now.rated_by_a_person === 0 && " No person has rated these fixes yet."}
+          </p>
+        </section>
+
+        <section aria-labelledby="guards-title" className="panel">
+          <h2 id="guards-title" className="panel-title">The guards it left behind</h2>
+          <p className="prose">
+            A guard is a small check that stops the same failure next time. Other models wrote {guards.run.cases} new
+            incidents after we had finished the guard code. Then they wrote later versions of each place that failed:
+            some that fail again in a new form, and some harmless edits. The guard sees none of them in advance.
+          </p>
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr><th scope="col">Check</th><th scope="col">Result</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Component where the incident began, first try</td><td><strong>{guards.run.root_correct} of {guards.run.cases}</strong></td></tr>
+                <tr><td>Incidents with a guard proven on every version</td><td><strong>{guards.proven} of {guards.incidents}</strong></td></tr>
+                <tr><td>Incidents with a partly proven guard</td><td>{guards.partly_proven} of {guards.incidents}</td></tr>
+                <tr><td>Incidents with no guard</td><td>{guards.no_guard} of {guards.incidents}</td></tr>
+                <tr><td>New forms of the failure stopped</td><td><strong>{guards.altered_failures_stopped[0]} of {guards.altered_failures_stopped[1]}</strong></td></tr>
+                <tr><td>Harmless edits let through</td><td><strong>{guards.harmless_edits_let_through[0]} of {guards.harmless_edits_let_through[1]}</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="prose">
+            These are the first tries. A second run, with other free models answering, found{" "}
+            {guards.again.root_correct} of {guards.run.cases} components and left {guards.again.guards} of{" "}
+            {guards.incidents} guards.
+          </p>
+          <details className="cases">
+            <summary>Every guard</summary>
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Every guard">
+              <table className="data-table">
+                <thead>
+                  <tr><th scope="col">Incident</th><th scope="col">Guard</th><th scope="col">What it checks</th><th scope="col">Failures stopped</th><th scope="col">Harmless edits let through</th></tr>
+                </thead>
+                <tbody>
+                  {guards.results.map((row) => (
+                    <tr key={row.id}>
+                      <td><code>{row.id}</code></td>
+                      <td>{row.guard === "proven" ? "Proven" : row.guard ? "Partly proven" : "None"}</td>
+                      <td>{row.kind ? GUARD_KIND[row.kind as keyof typeof GUARD_KIND] : ""}</td>
+                      <td>{row.guard ? `${row.stopped} of ${row.failures}` : ""}</td>
+                      <td>{row.guard ? `${row.let_through} of ${row.harmless}` : ""}</td>
                     </tr>
                   ))}
                 </tbody>

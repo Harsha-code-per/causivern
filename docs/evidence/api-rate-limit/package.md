@@ -11,60 +11,61 @@ Approval records a decision. It never applies the change.
 - Revision: 1
 - Completion: complete
 - Outcome: incident
-- Failure class: infrastructure_configuration
+- Failure class: api_dependency
 - Severity: high
-- First affected component: Airflow\:dag\_carrier\_rate\_ingest
+- First affected component: carrier\-integration\-service
 - Classification evidence: [40c831ee-9d9e-5c73-b933-724f4cad7b01](#evidence-40c831ee-9d9e-5c73-b933-724f4cad7b01)
-- Rationale: Freshness check failed for logistics\_analytics\.fct\_shipment\_quotes due to an API integration rate limit configuration change that blocked new carrier rates from being published and ingested\. Severity high is estimated from the cited records because no business impact was declared
-- Business impact: Unknown\: no usable business impact declaration was retrieved
+- Rationale: The carrier\-integration\-service configuration was changed to reduce rate limits and tier keys\, causing API failures that stopped data ingestion and violated freshness thresholds\. Severity high is estimated from the cited records because no business impact was declared
+- Business impact: Data freshness threshold for logistics\_analytics\.fct\_shipment\_quotes was violated\, causing downstream analytics and models relying on shipment rates to receive stale data \(read from the alert\, not declared\)
 - Root cause location: carrier\-integration\-service
-- Confidence: 0.75
+- Confidence: 0.95
 
 ## Diagnosis
 
 - Symptom: Airflow task test\_fct\_shipment\_quotes\_freshness in DAG dag\_carrier\_rate\_ingest failed\: Data freshness threshold \(120m\) violated for logistics\_analytics\.fct\_shipment\_quotes\. ([05c3b16e-cc0e-5570-ae9a-c34d5201672d](#evidence-05c3b16e-cc0e-5570-ae9a-c34d5201672d), [b086b945-1805-58e3-ba21-3c7f75062b42](#evidence-b086b945-1805-58e3-ba21-3c7f75062b42))
-- Root cause: The carrier\-integration\-service configuration was updated to downgrade the rate limit and API tier key\, causing rate limit exceeded errors when dispatching requests to the external API\.
-- Confidence rationale: The configuration change in carrier\-integration\-service directly correlates with the 429 rate limit error logs\, zero message publishing metrics\, and downstream freshness test failures\. Verified against 4 quoted record\(s\)\: signatures also matched api\_dependency\.
+- Root cause: The carrier\-integration\-service ConfigMap was updated with a reduced rate limit and lower tier key\, causing API requests to be rejected with 429 rate limit exceeded errors\.
+- Confidence rationale: Clear configuration change evidence showing rate limit reduction\, followed immediately by 429 API errors\, zero messages in Pub\/Sub\, and downstream freshness test failure\. Verified against 5 quoted record\(s\)\.
 - Root cause evidence: [40c831ee-9d9e-5c73-b933-724f4cad7b01](#evidence-40c831ee-9d9e-5c73-b933-724f4cad7b01)
-- Causal claim: The carrier\-integration\-service configuration was modified to downgrade the request rate limit and API tier key\. ([40c831ee-9d9e-5c73-b933-724f4cad7b01](#evidence-40c831ee-9d9e-5c73-b933-724f4cad7b01))
-- Causal claim: The service began encountering 429 Too Many Requests errors when dispatching payloads to the external partner API\. ([b529fff7-53a3-5ac2-8b69-62fa6b32bf57](#evidence-b529fff7-53a3-5ac2-8b69-62fa6b32bf57))
-- Causal claim: Publishing of carrier rates ceased\, resulting in zero messages sent to the Pub\/Sub topic and stale data in BigQuery\. ([9b54299d-e54f-5cf8-a2bb-0a7080c49232](#evidence-9b54299d-e54f-5cf8-a2bb-0a7080c49232))
-- Causal claim: The Airflow freshness check failed because data in logistics\_analytics\.fct\_shipment\_quotes exceeded the 120\-minute threshold\. ([b086b945-1805-58e3-ba21-3c7f75062b42](#evidence-b086b945-1805-58e3-ba21-3c7f75062b42))
+- Causal claim: The carrier\-integration\-service configuration was modified to lower rate limits and API tier\. ([40c831ee-9d9e-5c73-b933-724f4cad7b01](#evidence-40c831ee-9d9e-5c73-b933-724f4cad7b01))
+- Causal claim: API requests failed due to rate limiting\, stopping message dispatch to Pub\/Sub\. ([b529fff7-53a3-5ac2-8b69-62fa6b32bf57](#evidence-b529fff7-53a3-5ac2-8b69-62fa6b32bf57), [9b54299d-e54f-5cf8-a2bb-0a7080c49232](#evidence-9b54299d-e54f-5cf8-a2bb-0a7080c49232))
+- Causal claim: Downstream Dataflow job read no messages\, resulting in stale data and freshness test failure\. ([0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40](#evidence-0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40), [b086b945-1805-58e3-ba21-3c7f75062b42](#evidence-b086b945-1805-58e3-ba21-3c7f75062b42))
 - Causal link 464d9569-d0ee-5943-8afa-1036f24c9762 → 515c3879-9d86-5275-9eed-e86a83e7802c: [40c831ee-9d9e-5c73-b933-724f4cad7b01](#evidence-40c831ee-9d9e-5c73-b933-724f4cad7b01)
-- Causal link 515c3879-9d86-5275-9eed-e86a83e7802c → 8b3401a3-8fff-54c4-b155-8d9751be6f44: [40c831ee-9d9e-5c73-b933-724f4cad7b01](#evidence-40c831ee-9d9e-5c73-b933-724f4cad7b01), [b529fff7-53a3-5ac2-8b69-62fa6b32bf57](#evidence-b529fff7-53a3-5ac2-8b69-62fa6b32bf57)
-- Causal link 8b3401a3-8fff-54c4-b155-8d9751be6f44 → b8a74f25-55fe-53ba-880b-1391ffdb8208: [b529fff7-53a3-5ac2-8b69-62fa6b32bf57](#evidence-b529fff7-53a3-5ac2-8b69-62fa6b32bf57), [9b54299d-e54f-5cf8-a2bb-0a7080c49232](#evidence-9b54299d-e54f-5cf8-a2bb-0a7080c49232)
-- Causal link b8a74f25-55fe-53ba-880b-1391ffdb8208 → db028cf5-2fa9-55a1-87b5-12a2d22c58a7: [9b54299d-e54f-5cf8-a2bb-0a7080c49232](#evidence-9b54299d-e54f-5cf8-a2bb-0a7080c49232), [b086b945-1805-58e3-ba21-3c7f75062b42](#evidence-b086b945-1805-58e3-ba21-3c7f75062b42)
-- Causal link db028cf5-2fa9-55a1-87b5-12a2d22c58a7 → d465450c-33a7-5fef-a689-ad1a8f56ca3c: [b086b945-1805-58e3-ba21-3c7f75062b42](#evidence-b086b945-1805-58e3-ba21-3c7f75062b42), [05c3b16e-cc0e-5570-ae9a-c34d5201672d](#evidence-05c3b16e-cc0e-5570-ae9a-c34d5201672d)
+- Causal link 515c3879-9d86-5275-9eed-e86a83e7802c → 8b3401a3-8fff-54c4-b155-8d9751be6f44: [40c831ee-9d9e-5c73-b933-724f4cad7b01](#evidence-40c831ee-9d9e-5c73-b933-724f4cad7b01), [b529fff7-53a3-5ac2-8b69-62fa6b32bf57](#evidence-b529fff7-53a3-5ac2-8b69-62fa6b32bf57), [9b54299d-e54f-5cf8-a2bb-0a7080c49232](#evidence-9b54299d-e54f-5cf8-a2bb-0a7080c49232)
+- Causal link 8b3401a3-8fff-54c4-b155-8d9751be6f44 → b8a74f25-55fe-53ba-880b-1391ffdb8208: [b529fff7-53a3-5ac2-8b69-62fa6b32bf57](#evidence-b529fff7-53a3-5ac2-8b69-62fa6b32bf57), [9b54299d-e54f-5cf8-a2bb-0a7080c49232](#evidence-9b54299d-e54f-5cf8-a2bb-0a7080c49232), [0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40](#evidence-0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40), [b086b945-1805-58e3-ba21-3c7f75062b42](#evidence-b086b945-1805-58e3-ba21-3c7f75062b42)
+- Causal link b8a74f25-55fe-53ba-880b-1391ffdb8208 → d465450c-33a7-5fef-a689-ad1a8f56ca3c: [0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40](#evidence-0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40), [b086b945-1805-58e3-ba21-3c7f75062b42](#evidence-b086b945-1805-58e3-ba21-3c7f75062b42), [05c3b16e-cc0e-5570-ae9a-c34d5201672d](#evidence-05c3b16e-cc0e-5570-ae9a-c34d5201672d)
 
 ## Dependency radius
-- Origin: Airflow\:dag\_carrier\_rate\_ingest
+- Origin: carrier\-integration\-service
 - Upstream: None recorded
 - Downstream: None recorded
 - Evidence: None recorded
-- No declared dependency edges connect to Airflow\:dag\_carrier\_rate\_ingest\; additional dependencies may exist
+- No declared dependency edges connect to carrier\-integration\-service\; additional dependencies may exist
+- 1 dependency link was read from the records\, not declared
 
 ## Hypotheses
-- The carrier integration service’s API key downgrade to standard caused rate‑limit exceeded errors\, preventing new carrier rates from being fetched and published to Pub\/Sub\, leading to stale data in fct\_shipment\_quotes\. (supported)
+- The reduction in API rate limits and tier downgrade caused the carrier\-integration\-service to fail\, stopping the flow of data into the pipeline\. (supported)
   - Supporting: [40c831ee-9d9e-5c73-b933-724f4cad7b01](#evidence-40c831ee-9d9e-5c73-b933-724f4cad7b01), [b529fff7-53a3-5ac2-8b69-62fa6b32bf57](#evidence-b529fff7-53a3-5ac2-8b69-62fa6b32bf57)
   - Refuting: None recorded
-- The Dataflow job failed to read messages because the Pub\/Sub subscription carrier‑rates‑raw‑sub was paused or misconfigured\, causing no data to be processed into BigQuery\. (rejected)
+- The Dataflow job stopped processing messages due to an upstream source failure\, causing the downstream freshness check to fail\. (supported)
+  - Supporting: [0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40](#evidence-0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40), [b086b945-1805-58e3-ba21-3c7f75062b42](#evidence-b086b945-1805-58e3-ba21-3c7f75062b42)
+  - Refuting: None recorded
+- The dbt\-runner upgrade to 1\.8\.1 introduced a regression in how freshness tests are calculated or executed\. (rejected)
   - Supporting: None recorded
-  - Refuting: [9b54299d-e54f-5cf8-a2bb-0a7080c49232](#evidence-9b54299d-e54f-5cf8-a2bb-0a7080c49232), [b529fff7-53a3-5ac2-8b69-62fa6b32bf57](#evidence-b529fff7-53a3-5ac2-8b69-62fa6b32bf57)
-- The dbt freshness test threshold is incorrectly set to 120 minutes\, causing a false alarm when data is actually fresh enough\. (rejected)
-  - Supporting: None recorded
-  - Refuting: [b086b945-1805-58e3-ba21-3c7f75062b42](#evidence-b086b945-1805-58e3-ba21-3c7f75062b42), [9b54299d-e54f-5cf8-a2bb-0a7080c49232](#evidence-9b54299d-e54f-5cf8-a2bb-0a7080c49232)
+  - Refuting: [fed20089-f7bf-5b79-9ee5-46b73d6d99d2](#evidence-fed20089-f7bf-5b79-9ee5-46b73d6d99d2), [b086b945-1805-58e3-ba21-3c7f75062b42](#evidence-b086b945-1805-58e3-ba21-3c7f75062b42)
 
 ## Recommendations
 
 ### configuration at ConfigMap\/carrier\-integration\-config
 
-Revert the carrier\-integration\-service configuration to restore enterprise tier settings and the higher rate limit\.
+Restore the carrier\-integration\-service ConfigMap to use the previous higher rate limit and enterprise tier key\, resolving API rate limit errors\.
+
+**Why this change:** Restoring the original rate limit and tier key immediately removes the API\-level rate limiting \(429 errors\)\, allowing carrier rate messages to flow back into Pub\/Sub and resolving the downstream freshness test failure\. This is the smallest and safest configuration rollback directly tied to the incident cause\.
 
 Proposed patch (not applied):
 
 ```diff
 --- ConfigMap/carrier-integration-config (active)
-+++ ConfigMap/carrier-integration-config (corrected)
++++ ConfigMap/carrier-integration-config (applied 2026-12-20T07:12:00Z)
 @@ -8,4 +8,4 @@
    TARGET_ENDPOINT: "https://api.apex-logistics-partner.net/v2/rates"
 - RATE_LIMIT_REQUESTS_PER_MIN: "60"
@@ -73,19 +74,39 @@ Proposed patch (not applied):
 + API_TIER_KEY: "prod_tier_enterprise"
 ```
 
+Patch check: Matches the retrieved records
+- All 3 removed\/context line\(s\) matched retrieved records\.
+
 - Evidence: [40c831ee-9d9e-5c73-b933-724f4cad7b01](#evidence-40c831ee-9d9e-5c73-b933-724f4cad7b01)
 - Impacted components: carrier\-integration\-service\, Airflow\:dag\_carrier\_rate\_ingest
 
 Risks:
-- Exceeding external API quotas if partner side limits are strict\.
+- Temporarily increasing request rate back to previous high levels if downstream demand has shifted\.
+- Potential billing impact if the enterprise tier key enforces usage limits\.
 
 Validation:
-- Check carrier\-integration\-service logs for absence of 429 errors\.
-- Verify Pub\/Sub send\_message\_count metric returns to expected throughput\.
+- Check carrier\-integration\-service logs for absence of 429 status codes and successful dispatch responses\. Expected result\: HTTP 200\/2xx responses\.
+- Verify Pub\/Sub topic send\_message\_count metric for carrier\-rates\-raw\. Expected result\: Return to baseline rate around 74\.2 msg\/s\.
+- Run Airflow DAG dag\_carrier\_rate\_ingest freshness task\. Expected result\: SUCCESS\.
 
 Rollback:
-- Re\-apply the previous ConfigMap configuration if rate\-limiting persists\.
+- Reapply the reduced rate limit configuration\: set RATE\_LIMIT\_REQUESTS\_PER\_MIN to \'60\' and API\_TIER\_KEY to \'prod\_tier\_standard\' in ConfigMap\/carrier\-integration\-config\.
 
+
+## Guard against a repeat
+
+**Stops reduction of the carrier integration service rate limit below the enterprise threshold.** Proposed only. Nothing was installed.
+
+- Watches: ConfigMap\/carrier\-integration\-config
+- Setting or field: RATE\_LIMIT\_REQUESTS\_PER\_MIN
+- Must be at least: 5000
+
+Proven on this incident's own records ([40c831ee-9d9e-5c73-b933-724f4cad7b01](#evidence-40c831ee-9d9e-5c73-b933-724f4cad7b01)):
+- Version before the change: lets it through
+- Version that failed: stops it
+- Proposed fix: lets it through
+
+It would have stopped this incident 93 minutes before the first alert.
 
 ## Timeline
 - 2026-12-20T06:40:00+00:00 · dbt\-runner · change record from dbt\-runner ([fed20089-f7bf-5b79-9ee5-46b73d6d99d2](#evidence-fed20089-f7bf-5b79-9ee5-46b73d6d99d2))
@@ -100,19 +121,20 @@ Rollback:
 - 2026-12-20T08:45:00+00:00 · Airflow\:dag\_carrier\_rate\_ingest · execution record from Airflow\:dag\_carrier\_rate\_ingest ([b086b945-1805-58e3-ba21-3c7f75062b42](#evidence-b086b945-1805-58e3-ba21-3c7f75062b42))
 
 ## Dependencies
+- Dataflow\:stream\-carrier\-rates\-to\-bq depends\_on Pub\/Sub\:carrier\-rates\-raw ([0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40](#evidence-0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40))
 
 ## Tool events
 - 2f9798b6-f8ef-5080-927f-e3bf64d07406 · list\_records · success · [fed20089-f7bf-5b79-9ee5-46b73d6d99d2](#evidence-fed20089-f7bf-5b79-9ee5-46b73d6d99d2), [40c831ee-9d9e-5c73-b933-724f4cad7b01](#evidence-40c831ee-9d9e-5c73-b933-724f4cad7b01), [2fdca94d-6bf4-5d96-b501-2ed53206f141](#evidence-2fdca94d-6bf4-5d96-b501-2ed53206f141), [b529fff7-53a3-5ac2-8b69-62fa6b32bf57](#evidence-b529fff7-53a3-5ac2-8b69-62fa6b32bf57), [9b54299d-e54f-5cf8-a2bb-0a7080c49232](#evidence-9b54299d-e54f-5cf8-a2bb-0a7080c49232), [fb488564-ce95-500d-86f6-72b1f154e74b](#evidence-fb488564-ce95-500d-86f6-72b1f154e74b), [0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40](#evidence-0cb0b3a1-dc2c-5764-a0a9-8ec9140f8f40), [1b90d5e9-13d0-58af-b123-4d843b0cd78c](#evidence-1b90d5e9-13d0-58af-b123-4d843b0cd78c), [05c3b16e-cc0e-5570-ae9a-c34d5201672d](#evidence-05c3b16e-cc0e-5570-ae9a-c34d5201672d), [b086b945-1805-58e3-ba21-3c7f75062b42](#evidence-b086b945-1805-58e3-ba21-3c7f75062b42)
 - aa85f6f7-c789-5c7d-b56c-509413ae13f8 · search · success · None recorded
 - 295a8ac1-6001-51ab-874f-3b49e9e79e8a · search · success · None recorded
-- 2dfd6c0d-748f-5f5f-bc80-39dc2aae0f1e · search · success · [e8fabbc3-8820-52bb-930d-c25ad7c745db](#evidence-e8fabbc3-8820-52bb-930d-c25ad7c745db), [2abbb06c-e110-5214-b0c7-b8b6a54c1e5e](#evidence-2abbb06c-e110-5214-b0c7-b8b6a54c1e5e)
+- 3fe399dd-d68e-55ce-9c65-7aa7058b5534 · search · success · None recorded
 - 106c703f-09b7-5415-9824-4c592dac292f · search · success · [1411f477-b60f-558d-a428-e884fc537eac](#evidence-1411f477-b60f-558d-a428-e884fc537eac)
-- 1ea727c5-160f-50b3-b53f-965c052f236b · search · success · [aa7534fc-285c-5e34-bb42-99626062d258](#evidence-aa7534fc-285c-5e34-bb42-99626062d258)
-- 521013e4-7447-5971-8b67-962b35108e8b · search · success · [8b58ce1d-a4cf-50ec-8058-418c20b3e270](#evidence-8b58ce1d-a4cf-50ec-8058-418c20b3e270)
-- 8b60b05d-f465-547a-8587-1f27febe5e2f · search · success · [85d2b538-9183-583a-ab0a-44fb5f546932](#evidence-85d2b538-9183-583a-ab0a-44fb5f546932)
+- 1d7b3af1-e458-531b-b9e1-f44885dd0cf0 · search · success · None recorded
+- b13d8f3b-80e0-568b-92a9-da12bfef5557 · search · success · [2d1f05d3-c019-5e3c-8135-4cb863e9dd6b](#evidence-2d1f05d3-c019-5e3c-8135-4cb863e9dd6b)
+- bbac866a-ea1f-5a50-90f2-b9cbe44036bd · search · success · [4a88f582-0280-524f-9c32-cf4ec5815b09](#evidence-4a88f582-0280-524f-9c32-cf4ec5815b09)
 ## Missing evidence
 
-- Business impact was not available\; severity is unknown
+None recorded.
 
 ## Evidence index
 
@@ -146,58 +168,65 @@ Rollback:
 ### Evidence b086b945-1805-58e3-ba21-3c7f75062b42
 - execution · Airflow\:dag\_carrier\_rate\_ingest · digest 9a2485282cebe09d27fb08d6136001edf736ac90f5f601ca98274cc8b7f568bb
 - Content: Executing task \'test\_fct\_shipment\_quotes\_freshness\' in DAG \'dag\_carrier\_rate\_ingest\'\. Output\: FAIL 1 \- dbt test dbt\_utils\_source\_freshness\_fct\_shipment\_quotes\. Query result\: max\(loaded\_at\) \= 2026\-12\-20 06\:14\:22 UTC\. Threshold\: 120 minutes\.
-### Evidence e8fabbc3-8820-52bb-930d-c25ad7c745db
-- configuration · carrier\-integration\-service · digest 4f574546f62d2141084f733a54a5bebad677b55b293c4b9208b1983a0133548e
-- Content: \-\-\- ConfigMap\/carrier\-integration\-config \(active\) \+\+\+ ConfigMap\/carrier\-integration\-config \(applied 2026\-12\-20T07\:12\:00Z\) \@\@ \-8\,4 \+8\,4 \@\@ TARGET\_ENDPOINT\: \"https\:​\/\/api\.apex\-logistics\-partner\.net\/v2\/rates\" \- RATE\_LIMIT\_REQUESTS\_PER\_MIN\: \"5000\" \+ RATE\_LIMIT\_REQUESTS\_PER\_MIN\: \"60\" \- API\_TIER\_KEY\: \"prod\_tier\_enterprise\" \+ API\_TIER\_KEY\: \"prod\_tier\_standard\"
-### Evidence 2abbb06c-e110-5214-b0c7-b8b6a54c1e5e
-- log · carrier\-integration\-service · digest 1a2593602b1f1adeeaabc0387711e51fac93c93ae6486365fb6b456b5f4c4b2f
-- Content: 2026\-12\-20T08\:04\:12\.891Z \[ERROR\] com\.apex\.partner\.ClientAdapter\: Batch payload dispatch failed to https\:​\/\/api\.apex\-logistics\-partner\.net\/v2\/rates\. Response code\: 429\, Body\: \{\"code\"\: \"REQUEST\_LIMIT\_EXCEEDED\"\, \"message\"\: \"API key prod\_tier\_standard exceeded max rate of 60 requests per minute\.\"\}
 ### Evidence 1411f477-b60f-558d-a428-e884fc537eac
 - log · carrier\-integration\-service · digest 1a2593602b1f1adeeaabc0387711e51fac93c93ae6486365fb6b456b5f4c4b2f
 - Content: 2026\-12\-20T08\:04\:12\.891Z \[ERROR\] com\.apex\.partner\.ClientAdapter\: Batch payload dispatch failed to https\:​\/\/api\.apex\-logistics\-partner\.net\/v2\/rates\. Response code\: 429\, Body\: \{\"code\"\: \"REQUEST\_LIMIT\_EXCEEDED\"\, \"message\"\: \"API key prod\_tier\_standard exceeded max rate of 60 requests per minute\.\"\}
-### Evidence aa7534fc-285c-5e34-bb42-99626062d258
+### Evidence 2d1f05d3-c019-5e3c-8135-4cb863e9dd6b
 - log · Dataflow\:stream\-carrier\-rates\-to\-bq · digest a8562d348ce1eeab5fa997726533d9a50f557f42a3fb084174b3a69013276004
 - Content: 2026\-12\-20T08\:35\:00\.004Z \[WARN\] org\.apache\.beam\.sdk\.io\.gcp\.pubsub\.PubsubIO\: No messages read from subscription projects\/logistics\-prod\/subscriptions\/carrier\-rates\-raw\-sub during 30\-minute processing window\.
-### Evidence 8b58ce1d-a4cf-50ec-8058-418c20b3e270
-- log · Dataflow\:stream\-carrier\-rates\-to\-bq · digest a8562d348ce1eeab5fa997726533d9a50f557f42a3fb084174b3a69013276004
-- Content: 2026\-12\-20T08\:35\:00\.004Z \[WARN\] org\.apache\.beam\.sdk\.io\.gcp\.pubsub\.PubsubIO\: No messages read from subscription projects\/logistics\-prod\/subscriptions\/carrier\-rates\-raw\-sub during 30\-minute processing window\.
-### Evidence 85d2b538-9183-583a-ab0a-44fb5f546932
-- execution · Airflow\:dag\_carrier\_rate\_ingest · digest 9a2485282cebe09d27fb08d6136001edf736ac90f5f601ca98274cc8b7f568bb
-- Content: Executing task \'test\_fct\_shipment\_quotes\_freshness\' in DAG \'dag\_carrier\_rate\_ingest\'\. Output\: FAIL 1 \- dbt test dbt\_utils\_source\_freshness\_fct\_shipment\_quotes\. Query result\: max\(loaded\_at\) \= 2026\-12\-20 06\:14\:22 UTC\. Threshold\: 120 minutes\.
+### Evidence 4a88f582-0280-524f-9c32-cf4ec5815b09
+- change · dbt\-runner · digest f0349979ca8ccf7eea00d22bb7533c49ff5f2d2151901678309b37eef41c7cb9
+- Content: Helm release upgrade\: chart \'dbt\-runner\-service\' updated from version 1\.8\.0 to 1\.8\.1 by deployer\-bot in namespace \'data\-platform\'\.
 
 ## Usage
 
-- Total model calls: 7
+- Total model calls: 11
 - Total tool calls: 8
 - Provider: deterministic · model playbook\-v1
   - Prompt version: playbook\-1
   - Model calls: 0 · tool calls: 8
-  - Elapsed: 3 ms
+  - Elapsed: 4 ms
 - Provider: groq · model openai\/gpt\-oss\-20b
-  - Prompt version: reason\-v2
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 2164 ms
+  - Elapsed: 66 ms
+- Provider: gemini · model gemini\-3\.1\-flash\-lite
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 4725 ms
 - Provider: groq · model openai\/gpt\-oss\-120b
-  - Prompt version: reason\-v2
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 62 ms
+  - Elapsed: 59 ms
 - Provider: gemini · model gemini\-3\.5\-flash\-lite
-  - Prompt version: reason\-v2
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 3983 ms
+  - Elapsed: 1215 ms
 - Provider: groq · model qwen\/qwen3\.8\-27b
-  - Prompt version: reason\-v2
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 69 ms
-- Provider: groq · model openai\/gpt\-oss\-20b
-  - Prompt version: reason\-v2
-  - Model calls: 1 · tool calls: 0
-  - Elapsed: 63 ms
+  - Elapsed: 71 ms
 - Provider: openrouter · model nvidia\/nemotron\-3\.5\-lightning\:free
-  - Prompt version: reason\-v2
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 81 ms
+  - Elapsed: 55 ms
 - Provider: gemini · model gemini\-3\.5\-flash\-lite
-  - Prompt version: reason\-v2
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 4443 ms
+  - Elapsed: 4137 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 4471 ms
+- Provider: openrouter · model nvidia\/nemotron\-3\.5\-lightning\:free
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 50 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 1840 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 1760 ms

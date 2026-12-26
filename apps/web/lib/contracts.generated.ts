@@ -184,6 +184,7 @@ export type Revision1 = number;
 export type IdempotencyKey2 = string;
 export type Decision = "approve" | "reject" | "request_investigation";
 export type Feedback = string | null;
+export type GuardAccepted = boolean | null;
 export type RunId1 = string;
 export type ActorId = string;
 export type DecidedAt = string;
@@ -194,6 +195,32 @@ export type Hypotheses = Hypothesis[];
 export type Timeline = TimelineEvent[];
 export type Dependencies = DependencyEdge[];
 export type Recommendations = Recommendation[];
+export type Status4 = "proven" | "partly_proven";
+export type Title = string;
+export type Kind1 = "value_fits" | "limit" | "not_expired" | "keep" | "forbid" | "access" | "one_of";
+export type Place = string;
+export type Field = string | null;
+export type GoodValues = string[];
+export type BadValues = string[];
+export type Minimum = string | null;
+export type Maximum = string | null;
+export type Fragments = string[];
+export type Roles = string[];
+export type Accounts = string[];
+export type Allowed = string[];
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Checks = [GuardCheck, GuardCheck, GuardCheck];
+export type Version = "before_change" | "bad_version" | "proposed_fix";
+export type Result = "passes" | "blocked" | "not_shown";
+export type MinutesBeforeAlert = number | null;
+export type Missing = string[];
+/**
+ * @minItems 1
+ */
+export type EvidenceIds9 = [string, ...string[]];
 export type ToolEvents1 = ToolEvent[];
 export type Usage2 = Usage[];
 export type MissingEvidence2 = string[];
@@ -473,6 +500,7 @@ export interface ReviewRequest {
   idempotency_key: IdempotencyKey2;
   decision: Decision;
   feedback?: Feedback;
+  guard_accepted?: GuardAccepted;
 }
 /**
  * This interface was referenced by `ContractCatalog`'s JSON-Schema
@@ -501,10 +529,53 @@ export interface ApprovalPackage {
   blast_radius?: BlastRadius | null;
   diagnosis?: Diagnosis | null;
   recommendations?: Recommendations;
+  guard?: Guard | null;
   tool_events?: ToolEvents1;
   usage?: Usage2;
   missing_evidence?: MissingEvidence2;
   completion: Completion;
   approval_status?: ApprovalStatus;
   reviews?: Reviews;
+}
+/**
+ * A check that stops this kind of failure next time. Proposed, never installed.
+ *
+ * This interface was referenced by `ContractCatalog`'s JSON-Schema
+ * via the `definition` "Guard".
+ */
+export interface Guard {
+  status: Status4;
+  title: Title;
+  rule: GuardRule;
+  checks: Checks;
+  minutes_before_alert?: MinutesBeforeAlert;
+  missing?: Missing;
+  evidence_ids: EvidenceIds9;
+}
+/**
+ * One general check. Code runs it on a new version of the watched place.
+ *
+ * This interface was referenced by `ContractCatalog`'s JSON-Schema
+ * via the `definition` "GuardRule".
+ */
+export interface GuardRule {
+  kind: Kind1;
+  place: Place;
+  field?: Field;
+  good_values?: GoodValues;
+  bad_values?: BadValues;
+  minimum?: Minimum;
+  maximum?: Maximum;
+  fragments?: Fragments;
+  roles?: Roles;
+  accounts?: Accounts;
+  allowed?: Allowed;
+}
+/**
+ * This interface was referenced by `ContractCatalog`'s JSON-Schema
+ * via the `definition` "GuardCheck".
+ */
+export interface GuardCheck {
+  version: Version;
+  result: Result;
 }

@@ -9,8 +9,10 @@ from pathlib import Path
 from .pipeline import (
     DEFAULT_ROOT,
     FAULTS,
+    PipelineRun,
     PlatformError,
     break_platform,
+    install_guard,
     reset,
     run_pipeline,
 )
@@ -50,7 +52,26 @@ def build_parser() -> argparse.ArgumentParser:
         parents=[common],
         help="Zip the exported evidence and invoke python -m causivern_agent.",
     )
+    guard_parser = subcommands.add_parser(
+        "install-guard",
+        parents=[common],
+        help="Install the guard from the last report. Every later run checks it first.",
+    )
+    guard_parser.add_argument("--package", type=Path, help="An approval package.")
     return parser
+
+
+def _report(result: PipelineRun) -> int:
+    if result.status == "BLOCKED":
+        print("Run stopped before it started. Nothing was loaded or published.")
+        for reason in result.blocked_by:
+            print(f"Guard: {reason}")
+        return 3
+    outcome = "passed" if result.check_passed else "failed"
+    print(f"Pipeline run {result.status}; table check {outcome}")
+    if result.failed_stage:
+        print(f"Failed stage: {result.failed_stage}")
+    return 0 if result.check_passed else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -62,28 +83,27 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "run":
             result = run_pipeline(args.root)
-            outcome = "passed" if result.check_passed else "failed"
-            print(f"Pipeline run {result.status}; table check {outcome}")
-            if result.failed_stage:
-                print(f"Failed stage: {result.failed_stage}")
-            metrics = result.metrics
-            print(
-                "Published rows: "
-                f"{metrics['published_rows']} (expected {metrics['expected_shipments']}), "
-                f"freshness minutes: {metrics['freshness_minutes']}"
-            )
-            return 0 if result.check_passed else 1
+            code = _report(result)
+            if metrics := result.metrics:
+                print(
+                    "Published rows: "
+                    f"{metrics['published_rows']} (expected {metrics['expected_shipments']}), "
+                    f"freshness minutes: {metrics['freshness_minutes']}"
+                )
+            return code
         if args.command == "break":
             root = break_platform(args.choice, args.root)
             result = run_pipeline(args.root)
             print(
                 f"Prepared the synthetic platform at {root} for change: {args.choice}"
             )
-            outcome = "passed" if result.check_passed else "failed"
-            print(f"Pipeline run {result.status}; table check {outcome}")
-            if result.failed_stage:
-                print(f"Failed stage: {result.failed_stage}")
-            return 0 if result.check_passed else 1
+            return _report(result)
+        if args.command == "install-guard":
+            package = args.package or args.root / "report" / "package.json"
+            title = install_guard(package, args.root)
+            print(f"Installed: {title}")
+            print("Every later run checks it first, without a model.")
+            return 0
         from .investigate import investigate
 
         investigation = investigate(args.root)

@@ -7,6 +7,7 @@ from .pipeline import (
     PlatformError,
     break_platform,
     export_dir,
+    install_guard,
     reset,
     run_pipeline,
 )
@@ -18,6 +19,7 @@ __all__ = [
     "PlatformError",
     "break_platform",
     "export_dir",
+    "install_guard",
     "reset",
     "run_pipeline",
 ]

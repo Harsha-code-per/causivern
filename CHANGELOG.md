@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Guards, 26 December 2026
+
+- Each solved incident leaves a guard: a small check, run by code, that stops the same kind of failure next time. It is proven on the incident's own records or not shown (#134).
+- A reviewer accepts the guard apart from the fix, and both exports record it (#134).
+- The demo platform checks installed guards before each run, so breaking it the same way twice stops the second time (#134).
+- A correct quote that spans two lines is no longer rejected (#134).
+- A service account keeps its short name after masking, so a report can say which one lost access (#134).
+- A second set of 19 incidents was written after the code was frozen, and run once. The right component was named in 17. The results page shows every guard and what it missed (#134).
+- A guard is no longer lost because the model used a record's own id instead of its label (#134).
+- When the free models stop before a guard is proven, the report says that, and does not say that none could be proven (#134).
+- The ten example investigations are recorded again. One names a cause where it should not, and its page says so (#134).
+
+### Level 2 fixes and review, 26 December 2026
+
+- A separate step writes the fix after the cause is proven, with its reason, risks, validation and rollback (#114).
+- Code compares every removed or unchanged line of a patch with the retrieved records. A patch that does not match goes back once, then is dropped (#115). A bare `@@` marker no longer counts as a missing line (#23).
+- Every exported package shows the human decision: who, when, which revision and why (#116).
+- The fix, its check and the decision are on one screen, and past decisions stay visible (#117).
+- The fixes for the unseen incidents are scored by code, and difficult evidence has its own test set (#118, #119).
+- Confidence goes down when a record contradicts the cause (#119).
+- Ten investigations are recorded again on the final code (#23).
+
 ### Level 2 demo platform, 25 December 2026
 
 - A small synthetic parcel pipeline in plain Python and SQLite can be reset, run, broken in four real ways or planned maintenance, and investigated from its packed export with one command each (#121).

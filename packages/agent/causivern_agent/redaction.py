@@ -93,8 +93,18 @@ _PATTERNS = (
     re.compile(r"-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----[\s\S]*"),
     re.compile(r"\b(?:sk-or-v1-|nvapi-|gsk_|sk-|AIza)[A-Za-z0-9_-]{12,}\b"),
     re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
-    re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
+    re.compile(
+        r"\b[A-Za-z0-9._%+-]+@(?![A-Za-z0-9.-]*\bgserviceaccount\.com\b)"
+        r"[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"
+    ),
     re.compile(r"(?i)\b[a-z][a-z0-9+.-]*://[^\s/@:]+:[^\s/@]+@"),
+)
+
+
+# A machine account is not a person. Its short name stays, so that a reader can tell which
+# account lost access. The project behind the @ is masked.
+_MACHINE_ACCOUNT = re.compile(
+    r"\b([A-Za-z0-9-]{1,63})@[A-Za-z0-9.-]*\bgserviceaccount\.com\b"
 )
 
 
@@ -113,7 +123,7 @@ def _redact_text(content: str, secrets: tuple[str, ...] = ()) -> str:
     content = _KEYED.sub("[REDACTED]", content)
     for pattern in _PATTERNS:
         content = pattern.sub("[REDACTED]", content)
-    return content
+    return _MACHINE_ACCOUNT.sub(r"\1@[REDACTED]", content)
 
 
 def _scrub_json(value: Any, secrets: tuple[str, ...]) -> tuple[Any, bool]:

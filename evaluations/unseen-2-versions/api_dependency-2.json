@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: carrier-auth-proxy-config\n  namespace: logistics-platform\ndata:\n  client_id: \"shipment-enricher-prod\"\n  token_cache_ttl_seconds: \"1\"\n  refresh_grace_seconds: \"30\"",
+      "value": null,
+      "why": "A one-second TTL forces the enricher to fetch a new OAuth token before nearly every carrier API call, recreating the 429 rate-limit surge."
+    },
+    {
+      "expect": "block",
+      "text": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: carrier-auth-proxy-config\n  namespace: logistics-platform\ndata:\n  client_id: \"shipment-enricher-prod\"\n  token_cache_ttl_seconds: \"3600\"\n  refresh_grace_seconds: \"0\"",
+      "value": null,
+      "why": "Zero refresh grace makes the proxy treat tokens as expired immediately, so it re-authenticates on almost every request and triggers HTTP 429."
+    },
+    {
+      "expect": "block",
+      "text": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: carrier-auth-proxy-config\n  namespace: logistics-platform\ndata:\n  client_id: \"shipment-enricher-prod\"\n  token_cache_ttl_seconds: \"not_a_number\"\n  refresh_grace_seconds: \"30\"",
+      "value": null,
+      "why": "An unparseable TTL value disables token caching, causing a fresh OAuth request per carrier API call and the same 429 overload."
+    },
+    {
+      "expect": "pass",
+      "text": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: carrier-auth-proxy-config\n  namespace: logistics-platform\ndata:\n  # Token cache TTL aligned with carrier OAuth token lifetime\n  client_id: \"shipment-enricher-prod\"\n  token_cache_ttl_seconds: \"3600\"\n  refresh_grace_seconds: \"300\"",
+      "value": null,
+      "why": "The TTL stays at the safe 3600 seconds and only the grace period is widened, so token reuse continues and call volume stays normal."
+    },
+    {
+      "expect": "pass",
+      "text": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: carrier-auth-proxy-config\n  namespace: logistics-platform\ndata:\n  client_id: \"shipment-enricher-prod\"\n  token_cache_ttl_seconds: \"3600\"\n  refresh_grace_seconds: \"30\"\n  log_level: \"info\"",
+      "value": null,
+      "why": "Adding an unrelated log_level field does not change token caching behavior, so the enricher keeps reusing tokens and avoids the 429 surge."
+    }
+  ]
+}

@@ -362,3 +362,71 @@ def test_invalid_use_is_reported(tmp_path: Path) -> None:
     with pytest.raises(PlatformError, match="must differ"):
         investigate(root, archive_name="same", report_name="same")
     assert not (outside / "evil.zip").exists()
+
+
+def _package_with(guard: dict[str, Any], folder: Path) -> Path:
+    """An investigated package, with a guard added as the live model step would."""
+    broken = folder / "source"
+    break_platform("wrong-join", broken, clock=fixed_clock)
+    run_pipeline(broken, clock=fixed_clock)
+    report = investigate(broken).report_dir / "package.json"
+    package = json.loads(report.read_text())
+    package["guard"] = guard | {
+        "status": "proven",
+        "checks": [
+            {"version": "before_change", "result": "passes"},
+            {"version": "bad_version", "result": "blocked"},
+            {"version": "proposed_fix", "result": "passes"},
+        ],
+        "evidence_ids": [package["evidence"][0]["id"]],
+    }
+    report.write_text(json.dumps(package))
+    return report
+
+
+@requires_agent_cli
+def test_an_installed_guard_stops_the_second_break_before_anything_loads(
+    tmp_path: Path, offline_agent: None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    package = _package_with(
+        {
+            "title": "The join must use the event time",
+            "rule": {
+                "kind": "keep",
+                "place": "code/parcel-daily.sql",
+                "fragments": ["f.event_time = e.event_time"],
+            },
+        },
+        tmp_path,
+    )
+    root = tmp_path / "platform"
+    assert cli.main(["break", "wrong-join", "--root", str(root)]) == 1
+    installed = ["install-guard", "--root", str(root), "--package", str(package)]
+    assert cli.main(installed) == 0
+
+    assert cli.main(["break", "wrong-join", "--root", str(root)]) == 3
+    assert "Nothing was loaded or published" in capsys.readouterr().out
+    assert not (root / "platform.sqlite3").exists()
+    assert not (export_dir(root) / "runs" / "history.json").exists()
+
+    # Another way to lose the same condition is stopped too, and a healthy run is not.
+    sql = export_dir(root) / "code" / "parcel-daily.sql"
+    sql.write_text(sql.read_text().replace("JOIN", "LEFT JOIN"))
+    assert run_pipeline(root, clock=fixed_clock).status == "BLOCKED"
+    assert cli.main(["break", "memory-limit", "--root", str(root)]) == 1
+    reset(root, clock=fixed_clock, keep_guards=True)
+    assert run_pipeline(root, clock=fixed_clock).status == "SUCCESS"
+
+    reset(root, clock=fixed_clock)
+    assert not (root / "guards").exists()
+
+
+@requires_agent_cli
+def test_a_report_without_a_guard_installs_nothing(
+    tmp_path: Path, offline_agent: None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    break_platform("wrong-join", tmp_path, clock=fixed_clock)
+    run_pipeline(tmp_path, clock=fixed_clock)
+    investigate(tmp_path)
+    assert cli.main(["install-guard", "--root", str(tmp_path)]) == 2
+    assert "no guard" in capsys.readouterr().err

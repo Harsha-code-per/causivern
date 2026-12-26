@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "resource \"google_pubsub_subscription\" \"orders_ingestion_sub\" {\n  name                  = \"orders-ingestion-sub\"\n  project               = \"swifthaul-prod\"\n  topic                 = google_pubsub_topic.orders_topic.id\n  ack_deadline_seconds  = 10\n  retain_acked_messages = false\n}",
+      "value": null,
+      "why": "A 10-second deadline expires before Dataflow finishes enrichment, so messages are redelivered and written again as duplicate order_id rows."
+    },
+    {
+      "expect": "block",
+      "text": "resource \"google_pubsub_subscription\" \"orders_ingestion_sub\" {\n  name                  = \"orders-ingestion-sub\"\n  project               = \"swifthaul-prod\"\n  topic                 = google_pubsub_topic.orders_topic.id\n  ack_deadline_seconds  = 45\n  retain_acked_messages = false\n}",
+      "value": null,
+      "why": "A 45-second deadline is still too short for the enrichment window, causing message redelivery and duplicate order_id inserts."
+    },
+    {
+      "expect": "block",
+      "text": "resource \"google_pubsub_subscription\" \"orders_ingestion_sub\" {\n  name                  = \"orders-ingestion-sub\"\n  project               = \"swifthaul-prod\"\n  topic                 = google_pubsub_topic.orders_topic.id\n  ack_deadline_seconds  = var.subscription_ack_deadline\n  retain_acked_messages = false\n}",
+      "value": "six hundred",
+      "why": "The subscription receives an unreadable string deadline, so the system falls back to a short default and redelivers messages, creating duplicate order enrichment."
+    },
+    {
+      "expect": "pass",
+      "text": "resource \"google_pubsub_subscription\" \"orders_ingestion_sub\" {\n  name                  = \"orders-ingestion-sub\"\n  project               = \"swifthaul-prod\"\n  topic                 = google_pubsub_topic.orders_topic.id\n  ack_deadline_seconds  = 600\n  retain_acked_messages = false\n  # Deadline kept high to avoid order enrichment redelivery\n}",
+      "value": null,
+      "why": "A 600-second deadline lets Dataflow acknowledge each message before redelivery, so order_id values remain unique."
+    },
+    {
+      "expect": "pass",
+      "text": "resource \"google_pubsub_subscription\" \"orders_ingestion_sub_prod\" {\n  name                  = \"orders-ingestion-sub\"\n  project               = \"swifthaul-prod\"\n  topic                 = google_pubsub_topic.orders_topic.id\n  ack_deadline_seconds  = 600\n  retain_acked_messages = false\n  labels = {\n    team = \"logistics\"\n  }\n}",
+      "value": null,
+      "why": "Renaming the Terraform resource local name and adding a label are cosmetic; the subscription name and safe 600-second deadline are unchanged, preventing duplicate redelivery."
+    }
+  ]
+}

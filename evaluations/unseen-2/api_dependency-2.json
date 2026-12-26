@@ -1,0 +1,112 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-api-dependency-2",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:45:00Z",
+        "summary": "Airflow DAG shipment_status_sync failed at task enrich_carrier_status; BigQuery table logistics_dwh.shipment_status_enriched has not received new rows since 2026-12-20T07:30:00Z."
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "log",
+        "component": "shipment-enricher",
+        "observed_at": "2026-12-20T08:12:03Z",
+        "content": "2026-12-20T08:12:01.123Z shipment-enricher-7f9a2b-5m8zp [INFO] GET https://api.carrierhub.example/v1/shipments/SHP-88421?detail=full\n2026-12-20T08:12:01.456Z shipment-enricher-7f9a2b-5m8zp [WARN] Response 429 Too Many Requests; Retry-After: 30\n2026-12-20T08:12:01.457Z shipment-enricher-7f9a2b-5m8zp [ERROR] carrier request failed, backing off 30s"
+      },
+      {
+        "source_id": "r2",
+        "source": "metric",
+        "component": "carrierhub-api",
+        "observed_at": "2026-12-20T08:15:00Z",
+        "content": "# HELP http_response_status_total Total HTTP responses by status code\n# TYPE http_response_status_total counter\nhttp_response_status_total{code=\"200\",instance=\"api.carrierhub.example:443\",job=\"carrierhub-gateway\"} 128450\nhttp_response_status_total{code=\"429\",instance=\"api.carrierhub.example:443\",job=\"carrierhub-gateway\"} 217\nhttp_response_status_total{code=\"429\",instance=\"api.carrierhub.example:443\",job=\"carrierhub-gateway\"} 398"
+      },
+      {
+        "source_id": "r3",
+        "source": "log",
+        "component": "shipment-enricher",
+        "observed_at": "2026-12-20T08:13:00Z",
+        "content": "2026-12-20T08:12:59.901Z shipment-enricher-7f9a2b-5m8zp [DEBUG] requesting carrier OAuth token url=https://auth.carrierhub.example/v1/token\n2026-12-20T08:13:00.112Z shipment-enricher-7f9a2b-5m8zp [DEBUG] token cached, ttl=58s\n2026-12-20T08:13:01.005Z shipment-enricher-7f9a2b-5m8zp [DEBUG] requesting carrier OAuth token url=https://auth.carrierhub.example/v1/token\n2026-12-20T08:13:01.219Z shipment-enricher-7f9a2b-5m8zp [DEBUG] token cached, ttl=58s"
+      },
+      {
+        "source_id": "r4",
+        "source": "change",
+        "component": "carrier-auth-proxy",
+        "observed_at": "2026-12-20T06:00:00Z",
+        "content": "diff --git a/configmaps/carrier-auth-proxy.yaml b/configmaps/carrier-auth-proxy.yaml\nindex 8e34f2a..d1b9c3f 100644\n--- a/configmaps/carrier-auth-proxy.yaml\n+++ b/configmaps/carrier-auth-proxy.yaml\n@@ -4,7 +4,7 @@ data:\n   token_issuer_url: \"https://auth.carrierhub.example/v1\"\n   client_id: \"shipment-enricher-prod\"\n-  token_cache_ttl_seconds: 3600\n+  token_cache_ttl_seconds: 60\n   refresh_grace_seconds: 30"
+      },
+      {
+        "source_id": "r5",
+        "source": "configuration",
+        "component": "carrier-auth-proxy",
+        "observed_at": "2026-12-20T06:05:00Z",
+        "content": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: carrier-auth-proxy-config\n  namespace: logistics-platform\ndata:\n  token_issuer_url: \"https://auth.carrierhub.example/v1\"\n  client_id: \"shipment-enricher-prod\"\n  token_cache_ttl_seconds: \"60\"\n  refresh_grace_seconds: \"30\""
+      },
+      {
+        "source_id": "r6",
+        "source": "metric",
+        "component": "shipment-enricher",
+        "observed_at": "2026-12-20T08:10:00Z",
+        "content": "# HELP http_client_requests_total Total outbound HTTP requests by client\n# TYPE http_client_requests_total counter\nhttp_client_requests_total{method=\"POST\",path=\"/v1/token\",status=\"200\",service=\"shipment-enricher\"} 1782\nhttp_client_requests_total{method=\"GET\",path=\"/v1/shipments\",status=\"429\",service=\"shipment-enricher\"} 44"
+      },
+      {
+        "source_id": "r7",
+        "source": "execution",
+        "component": "airflow",
+        "observed_at": "2026-12-20T08:44:12Z",
+        "content": "[2026-12-20 08:44:10,123] {taskinstance.py:1395} INFO - Task enrich_carrier_status started\n[2026-12-20 08:44:11,456] {taskinstance.py:1452} ERROR - Task failed with exception\nTraceback (most recent call last):\n  File \"/opt/airflow/dags/shipment_status_sync.py\", line 112, in enrich_carrier_status\n    raise CarrierAPIError(\"Max retries exceeded with url: /v1/shipments/SHP-88421 (caused by ResponseError [429])\")\nairflow.exceptions.CarrierAPIError: Max retries exceeded with url: /v1/shipments/SHP-88421 (caused by ResponseError [429])"
+      },
+      {
+        "source_id": "r8",
+        "source": "past_incident",
+        "component": "carrierhub-api",
+        "observed_at": "2026-11-15T14:00:00Z",
+        "content": "INCIDENT-4472: CarrierHub API partial outage\nResolved: 2026-11-15T15:30:00Z\nRoot cause: upstream certificate rotation failure at carrier partner.\nCurrent status: no open incidents."
+      },
+      {
+        "source_id": "r9",
+        "source": "change",
+        "component": "billing-invoice-service",
+        "observed_at": "2026-12-20T07:00:00Z",
+        "content": "Deploy billing-invoice-service v2.1.4 to GKE namespace billing.\nImage: registry.example.com/billing-invoice-service:2.1.4\nReplicas: 3 -> 3\nStatus: healthy"
+      },
+      {
+        "source_id": "r10",
+        "source": "metric",
+        "component": "dataflow-daily-aggregates",
+        "observed_at": "2026-12-20T08:30:00Z",
+        "content": "# HELP dataflow_job_system_lag_seconds Current lag of Dataflow job in seconds\n# TYPE dataflow_job_system_lag_seconds gauge\ndataflow_job_system_lag_seconds{job=\"daily-aggregates-prod\",region=\"us-central1\"} 12"
+      },
+      {
+        "source_id": "r11",
+        "source": "log",
+        "component": "kafka-shipment-ingest",
+        "observed_at": "2026-12-20T08:35:00Z",
+        "content": "2026-12-20T08:35:00.000Z kafka-shipment-ingest-5d6b8c [INFO] consumer-group=shipment-status-sync topic=shipment.events current-lag=0 partition=0..7\n2026-12-20T08:35:00.001Z kafka-shipment-ingest-5d6b8c [INFO] no rebalance in last 2h"
+      },
+      {
+        "source_id": "r12",
+        "source": "metadata",
+        "component": "carrierhub-api",
+        "observed_at": "2026-12-20T08:40:00Z",
+        "content": "{\n  \"provider\": \"carrierhub\",\n  \"status_page\": \"https://status.carrierhub.example\",\n  \"overall_status\": \"operational\",\n  \"open_incidents\": [],\n  \"last_updated\": \"2026-12-20T08:35:00Z\"\n}"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "carrier-auth-proxy",
+    "acceptable_components": [
+      "shipment-enricher"
+    ],
+    "root_cause": "The carrier-auth-proxy token cache TTL was reduced from 3600 to 60 seconds, forcing the shipment-enricher to request a new OAuth token before nearly every carrier API call and inflating request volume until the external API returned HTTP 429 responses.",
+    "failure_class": "api_dependency",
+    "is_incident": true
+  }
+}

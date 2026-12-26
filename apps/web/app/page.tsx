@@ -9,6 +9,7 @@ import { Trails } from "../components/Trails";
 import type { Evidence } from "../lib/contracts.generated";
 import proof from "../lib/proof.json";
 import { clock, minutesBetween, story } from "../lib/story";
+import { GUARD_RESULT, GUARD_VERSION } from "../lib/view";
 
 // Public landing page. It follows one recorded incident from its alert back to its cause.
 // The server sends the complete page; the scripts only add the guess and the motion.
@@ -16,6 +17,7 @@ import { clock, minutesBetween, story } from "../lib/story";
 const { pkg, alert, quiet, refused, cause } = story;
 const demo = `/demo?incident=${pkg.incident.id}`;
 const fix = pkg.recommendations?.[0];
+const guard = pkg.guard;
 const hypotheses = pkg.hypotheses ?? [];
 const rejected = hypotheses.filter((item) => item.status === "rejected").length;
 
@@ -115,7 +117,7 @@ export default function Landing() {
               </h1>
               <p>
                 Causivern follows an incident back to the change that started it, and shows you the record behind
-                every step. You decide what happens next.
+                every step. Then it leaves a check that stops the same failure next time.
               </p>
               <div className="opening-actions">
                 <a className="btn btn-sodium" href={demo}>
@@ -211,6 +213,31 @@ export default function Landing() {
               </dl>
               <p className="slip-foot">Waiting for a person</p>
             </div>
+          </section>
+        )}
+
+        {guard && (
+          <section className="again" aria-labelledby="again-title">
+            <h2 id="again-title" data-reveal className="rise"><span>Next time, it stops before the damage.</span></h2>
+            <p>
+              Most tools explain the last incident. Causivern also leaves a guard: a small check that runs before a new
+              version goes live. Code tries it on this incident’s own records first. If it lets the failure through, or
+              stops a version that works, you never see it.
+            </p>
+            <ol className="again-checks" data-reveal>
+              {guard.checks.map((check, i) => (
+                <li key={check.version} style={at(i)} className={`again-${check.result}`}>
+                  <span>{GUARD_VERSION[check.version]}</span>
+                  <strong>{GUARD_RESULT[check.result].label}</strong>
+                </li>
+              ))}
+            </ol>
+            <p className="again-foot">
+              {guard.title}.
+              {guard.minutes_before_alert
+                ? ` In this incident it would have acted ${guard.minutes_before_alert} minutes before the alert.`
+                : ""}
+            </p>
           </section>
         )}
 

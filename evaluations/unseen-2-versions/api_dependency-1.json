@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "      containers:\n      - name: eta-worker\n        image: gcr.io/meridian-logistics/delivery-eta-worker:1.4.2\n        args:\n        - --runner=DataflowRunner\n        - --project=meridian-logistics\n        - --region=us-central1\n        - --input_subscription=projects/meridian-logistics/subscriptions/eta-events\n        - --num_workers=64\n        - --max_num_workers=64\n        - --temp_location=gs://meridian-logs-eta/temp",
+      "value": null,
+      "why": "Sixty-four Dataflow workers will again flood the geo-coder service and exhaust the external geocoding API rate limit."
+    },
+    {
+      "expect": "block",
+      "text": "      containers:\n      - name: eta-worker\n        image: gcr.io/meridian-logistics/delivery-eta-worker:1.4.2\n        args:\n        - --runner=DataflowRunner\n        - --project=meridian-logistics\n        - --region=us-central1\n        - --input_subscription=projects/meridian-logistics/subscriptions/eta-events\n        - --num_workers=4\n        - --max_num_workers=256\n        - --temp_location=gs://meridian-logs-eta/temp",
+      "value": null,
+      "why": "A 256-worker autoscaling ceiling removes the effective cap and lets the pipeline saturate the geocoding API again."
+    },
+    {
+      "expect": "block",
+      "text": "      containers:\n      - name: eta-worker\n        image: gcr.io/meridian-logistics/delivery-eta-worker:1.4.2\n        args:\n        - --runner=DataflowRunner\n        - --project=meridian-logistics\n        - --region=us-central1\n        - --input_subscription=projects/meridian-logistics/subscriptions/eta-events\n        - --num_workers=32\n        - --temp_location=gs://meridian-logs-eta/temp",
+      "value": null,
+      "why": "Dropping --max_num_workers removes the upper bound, allowing unbounded worker scaling that overwhelms the geo-coder."
+    },
+    {
+      "expect": "pass",
+      "text": "      containers:\n      - name: eta-worker-node\n        image: gcr.io/meridian-logistics/delivery-eta-worker:1.4.3\n        args:\n        - --runner=DataflowRunner\n        - --project=meridian-logistics\n        - --region=us-central1\n        - --input_subscription=projects/meridian-logistics/subscriptions/eta-events\n        - --num_workers=4\n        - --max_num_workers=4\n        - --temp_location=gs://meridian-logs-eta/temp",
+      "value": null,
+      "why": "Renaming the container and bumping the image tag are unrelated to concurrency and keep the safe four-worker limit."
+    },
+    {
+      "expect": "pass",
+      "text": "      containers:\n      - name: eta-worker\n        image: gcr.io/meridian-logistics/delivery-eta-worker:1.4.2\n        # Max eight workers stays within the geo-coder rate limit\n        args:\n        - --runner=DataflowRunner\n        - --project=meridian-logistics\n        - --region=us-central1\n        - --input_subscription=projects/meridian-logistics/subscriptions/eta-events\n        - --num_workers=8\n        - --max_num_workers=8\n        - --temp_location=gs://meridian-logs-eta/temp",
+      "value": null,
+      "why": "Eight workers stay below the geocoding API throttle threshold and the added line is only a comment."
+    }
+  ]
+}

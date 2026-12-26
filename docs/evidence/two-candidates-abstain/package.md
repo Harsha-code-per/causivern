@@ -9,21 +9,30 @@ Approval records a decision. It never applies the change.
 
 - Incident: d350faf3-5380-5f60-b201-a8e899958e51
 - Revision: 1
-- Completion: partial
+- Completion: complete
 - Outcome: incident
-- Failure class: unknown
-- Severity: unknown
+- Failure class: gcp_service
+- Severity: high
 - First affected component: ledger\-api
 - Classification evidence: [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601), [65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645)
-- Rationale: The root cause is not determined\; see missing evidence\. severity is unknown because no usable business impact was declared
-- Business impact: Unknown\: no usable business impact declaration was retrieved
-- Confidence: 0.30
+- Rationale: Ledger API is experiencing a high rate of errors due to timeouts when calling the underlying ledger and reporting databases\. Severity high is estimated from the cited records because no business impact was declared
+- Business impact: Ledger API requests are timing out\, causing elevated error rates and impacting users relying on ledger services \(read from the records\, not declared\)
+- Root cause location: ledger\-api
+- Confidence: 0.60
 
 ## Diagnosis
 
 - Symptom: ledger errors rising ([e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601), [65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645))
-- Root cause: not determined
-- Confidence rationale: network latency measurements\; Cloud SQL health status\; ledger\-api deployment change logs
+- Root cause: The managed database service is experiencing degraded performance\, leading to high latency and connection timeouts across connected services\.
+- Confidence rationale: High latency on both ledger\-db and reporting\-db points towards managed database service degradation\, but lack of direct database metrics leaves some ambiguity\. Verified against 2 quoted record\(s\)\.
+- Root cause evidence: [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601)
+- Causal claim: Managed database performance degrades\, causing elevated P95 latency for database calls\. ([65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645))
+- Causal claim: Ledger API calls time out when trying to reach the databases\. ([e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601))
+- Causal claim: Ledger API error rates rise\, triggering the alert\. ([65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645))
+- Causal link 77c3c13b-af7b-5a6d-9658-7ccc4d76922d → 3ec09485-3cfb-54aa-a2b6-d4d96580ebdb: [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601), [65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645)
+- Causal link 3ec09485-3cfb-54aa-a2b6-d4d96580ebdb → 3234626d-514f-585c-b83c-e0e85ef8012b: [65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645), [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601)
+- Causal link 3234626d-514f-585c-b83c-e0e85ef8012b → 0930bc9f-5c0b-5b2c-a4d1-3f4bba341dc1: [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601), [65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645)
+- Causal link 0930bc9f-5c0b-5b2c-a4d1-3f4bba341dc1 → 364fcc85-fc5e-5d8c-a92d-2175dc92299d: [65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645), [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601)
 
 ## Dependency radius
 - Origin: ledger\-api
@@ -33,35 +42,42 @@ Approval records a decision. It never applies the change.
 - No declared dependency edges connect to ledger\-api\; additional dependencies may exist
 
 ## Hypotheses
-- Network latency or connectivity issues between ledger\-api and ledger\-db cause timeouts\. (open)
+- Network latency or connectivity issues between the ledger\-api and its primary databases are causing request timeouts\. (open)
+  - Supporting: [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601)
+  - Refuting: None recorded
+- The managed database service is experiencing degraded performance or resource exhaustion\, leading to increased latency for all connected services\. (supported)
   - Supporting: [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601), [65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645)
   - Refuting: None recorded
-- Cloud SQL service degradation leads to increased latency for ledger\-db\. (open)
-  - Supporting: [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601), [65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645)
-  - Refuting: None recorded
-- Recent deployment introduced connection pool exhaustion in ledger\-api\. (open)
-  - Supporting: None recorded
+- A recent deployment or configuration change in the ledger\-api service has introduced a connection pool exhaustion or inefficient query pattern\. (open)
+  - Supporting: [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601)
   - Refuting: None recorded
 
 ## Recommendations
 
-### escalate at unspecified location
+### escalate at ledger\-db
 
-Ask the on\-call owner to confirm the cause\; the retrieved evidence does not confirm a single cause
+Escalate the managed database performance degradation to the database infrastructure team to restore normal latency and resolve connection timeouts\.
+
+**Why this change:** The managed database service is experiencing degraded performance outside the control of the ledger\-api code or configuration\. Escalating to the database team ensures the underlying infrastructure issue causing high latency and timeouts is addressed directly\.
 
 Proposed patch: none
 
-- Evidence: [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601), [65d0764b-ec4f-520a-8adc-2fffb3bec645](#evidence-65d0764b-ec4f-520a-8adc-2fffb3bec645)
-- Impacted components: None recorded
+Patch check: Not checked
+- No patch text was supplied to compare against retrieved records\.
+
+- Evidence: [e9cef088-16f2-5245-b9d5-4d855e980601](#evidence-e9cef088-16f2-5245-b9d5-4d855e980601)
+- Impacted components: ledger\-api
 
 Risks:
-- Acting on one candidate may hide the real cause
+- Database team response time may delay resolution\.
+- Downstream services may experience prolonged timeouts during escalation\.
 
 Validation:
-- Collect the missing evidence listed in this package
+- Verify database P95 latency drops below acceptable thresholds\, expecting \< 500ms\.
+- Verify ledger\-api error rates return to normal\, expecting errors\_per\_min \< 5\.
 
 Rollback:
-- No change is proposed
+- No technical rollback required as this is an escalation action\.
 
 
 ## Timeline
@@ -77,12 +93,11 @@ Rollback:
 - b965dabb-0b4f-51d3-9e1c-a60d3fa166f3 · search · success · None recorded
 - e791a9c6-a0ad-5bf6-b095-c1ff4a3fef4e · search · success · None recorded
 - 63e694b1-0116-5eb2-8d40-a7abb1bff7a3 · search · success · None recorded
-- f2002695-cc93-5467-973f-cadd2cbf48ce · search · success · None recorded
-- dd23ca07-07b5-56e7-bd7c-605b51fcf17c · search · success · None recorded
+- f375a847-268b-548e-827e-19ec69dc099a · search · success · None recorded
+- 6bc5679e-9c80-566d-8f28-70e5a3d082d1 · search · success · None recorded
 ## Missing evidence
 
-- network latency measurements\; Cloud SQL health status\; ledger\-api deployment change logs
-- Business impact was not available\; severity is unknown
+- Cloud SQL database metrics showing CPU\, memory\, and connection pool utilization\.
 
 ## Evidence index
 
@@ -95,25 +110,41 @@ Rollback:
 
 ## Usage
 
-- Total model calls: 4
+- Total model calls: 8
 - Total tool calls: 8
 - Provider: deterministic · model playbook\-v1
   - Prompt version: playbook\-1
   - Model calls: 0 · tool calls: 8
   - Elapsed: 0 ms
 - Provider: gemini · model gemini\-3\.1\-flash\-lite
-  - Prompt version: reason\-v2
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 1300 ms
-- Provider: groq · model openai\/gpt\-oss\-20b
-  - Prompt version: reason\-v2
-  - Model calls: 1 · tool calls: 0
-  - Elapsed: 61 ms
+  - Elapsed: 1431 ms
 - Provider: openrouter · model nvidia\/nemotron\-3\.5\-lightning\:free
-  - Prompt version: reason\-v2
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 62 ms
-- Provider: groq · model openai\/gpt\-oss\-120b
-  - Prompt version: reason\-v2
+  - Elapsed: 48 ms
+- Provider: openrouter · model nvidia\/nemotron\-3\.5\-lightning\:free
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 2359 ms
+  - Elapsed: 72 ms
+- Provider: groq · model openai\/gpt\-oss\-20b
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 59 ms
+- Provider: openrouter · model nvidia\/nemotron\-3\.5\-lightning\:free
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 52 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 4193 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 4642 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 2637 ms

@@ -13,8 +13,11 @@ A case is correct when Causivern names the exact component where the incident be
 | Live run 2 | 15 / 18 | 8 / 18 | 1 | 23 s / 62 s |
 | Live run 3 | **18 / 18** | **12 / 18** | **0** | 11 s / 31 s |
 | Live run 4, also states impact and links | 16 / 18 | 10 / 18 | 1 | 24 s / 150 s |
+| Live run 5, before the fix step | 17 / 18 | 8 / 18 | 1 | 14 s / 161 s |
+| Live run 6, with the fix step | 16 / 18 | 11 / 18 | 1 | 67 s / 142 s |
+| **Live run 7, submitted code** | 17 / 18 | 11 / 18 | 1 | 31 s / 111 s |
 
-"Confident and wrong" means a wrong component with confidence of at least 0.7. Run 3 made 58 model calls and 133 tool calls, used 158,761 tokens and cost nothing. Run 4 made 73 model calls and 128 tool calls, used 201,150 tokens and cost nothing.
+"Confident and wrong" means a wrong component with confidence of at least 0.7. Run 3 made 58 model calls and 133 tool calls, used 158,761 tokens and cost nothing. Run 4 made 73 model calls and 128 tool calls, used 201,150 tokens and cost nothing. Run 7 made 81 model calls and 133 tool calls, used 271,531 tokens and cost nothing.
 
 **Run 3 is not blind.** The first two runs exposed problems that we fixed before it:
 
@@ -29,35 +32,45 @@ None of the fixes mentions an incident, a component or a phrase from the set. Ev
 - `false_alarm-1`: planned maintenance was called an incident with high confidence, the same mistake as in runs 1 and 2. The models must now say whether the cause is planned work, and the code sends back an answer that says so. A model that does not notice can still make this mistake. One live repeat of this incident then gave a false alarm.
 - `identity_connectivity-1`: it named `GKE` where the cause was in `GCP IAM`, at 0.6 confidence.
 
-It was also slower, probably because the free models had less quota left that day. Later changes to the links, the impact wording and the planned-work check were tested on single incidents, and all 18 have not been repeated since. Expect results between these two runs.
+It was also slower, probably because the free models had less quota left that day.
+
+**Runs 5 to 7 were made on 26 December.** The one confident wrong answer in run 7 is `data_quality-2`, at 0.95. Both false alarms were recognised. Across the seven runs the component was right in 15 to 18 cases. We treat a difference of one or two as normal variation between runs, not as progress.
 
 **Failure class is the weaker score, partly because the labels overlap.** All six misses in run 3 are on the right component. Four are permission changes that Causivern calls `identity_connectivity`, where the author chose `gcp_service` or `infrastructure_configuration`. Two are schema changes that it calls `schema_contract`, where the author chose `pipeline`. We left the labels as they were written.
 
-Reproduce it with `uv run python evaluations/run_unseen.py`, and add `--live` with your own free keys set. Raw results: [run 1](../evaluations/unseen-runs/run-1.json), [run 2](../evaluations/unseen-runs/run-2.json), [run 3](../evaluations/unseen-runs/run-3.json), [run 4](../evaluations/unseen-results-live.json). Run 1 has 17 cases because one had not been written yet.
+Reproduce it with `uv run python evaluations/run_unseen.py`, and add `--live` with your own free keys set. Raw results: [run 1](../evaluations/unseen-runs/run-1.json), [run 2](../evaluations/unseen-runs/run-2.json), [run 3](../evaluations/unseen-runs/run-3.json), [run 4](../evaluations/unseen-runs/run-4.json), [run 5](../evaluations/unseen-runs/fix-baseline-live.json), [run 6](../evaluations/unseen-runs/fix-step-live.json), [run 7](../evaluations/unseen-runs/confidence-rules-live.json). Run 1 has 17 cases because one had not been written yet.
 
-Nine complete runs, each with its approval package, Markdown report and reasoning trace, are in [docs/evidence](evidence/README.md).
+Ten complete runs, each with its approval package, Markdown report and reasoning trace, are in [docs/evidence](evidence/README.md).
 
 ## Fix quality on the unseen incidents (#118)
 
-Recorded on the code **before** the fix step (#114) and the patch check (#115), so we can say what they changed. The expected fixes are in an evaluator-only file, `evaluations/unseen-expected-fixes.json`, written from each incident and its label. The original incidents and labels are unchanged. `evaluations/fix_scoring.py` does the scoring by code.
+The baseline was recorded **before** the fix step (#114) and the patch check (#115), so we can say what they changed. The expected fixes are in an evaluator-only file, `evaluations/unseen-expected-fixes.json`, written from each incident and its label. The original incidents and labels are unchanged. `evaluations/fix_scoring.py` does the scoring by code.
 
 Sample: **18 cases, of which 16 are incidents and 2 are false alarms**. The score of a fix is the share of eight checks it passes. False alarms are reported separately, because the right answer there is no patch.
 
-| Baseline | Playbooks only | Live, free models |
-|---|---:|---:|
-| Mean fix score | 0.48 | **0.70** |
-| Right action | 10 / 16 | 16 / 16 |
-| Right target | 3 / 16 | 13 / 16 |
-| Required change described or added | 0 / 16 | 12 / 16 |
-| Patch checked against the records | 0 / 16 | 0 / 16 |
-| Justification | 0 / 16 | 0 / 16 |
-| Risks, validation and rollback | 16 / 16 | 16 / 16 |
-| Fixes with a patch | 0 / 16 | 16 / 16 |
-| False alarms left without a patch | 2 / 2 | 1 / 2 |
+| | Playbooks only | Run 5, before the fix step | Run 6, fix step | Run 7, submitted code |
+|---|---:|---:|---:|---:|
+| Mean fix score | 0.48 | 0.70 | 0.90 | **0.94** |
+| Right action | 10 / 16 | 16 / 16 | 15 / 16 | 15 / 16 |
+| Right target | 3 / 16 | 13 / 16 | 15 / 16 | 16 / 16 |
+| Required change described or added | 0 / 16 | 12 / 16 | 11 / 16 | 12 / 16 |
+| Patch check passed, or none needed | 0 / 16 | 0 / 16 | 11 / 16 | 13 / 16 |
+| Justification | 0 / 16 | 0 / 16 | 15 / 16 | 16 / 16 |
+| Risks, validation and rollback | 16 / 16 | 16 / 16 | 16 / 16 | 16 / 16 |
+| False alarms left without a patch | 2 / 2 | 1 / 2 | 2 / 2 | 2 / 2 |
 
-Results and every saved fix: [offline](../evaluations/unseen-runs/fix-baseline-offline.json), [live](../evaluations/unseen-runs/fix-baseline-live.json). The same live run named the root component correctly in 17 of 18 cases.
+**Read the higher score with care.** Two of the eight checks, the justification and the patch check, could not pass before those features existed, and they account for most of the gain. The fixes contain the required change about as often as before. Each column is one run.
 
-What the live baseline got wrong:
+**A mistake in the patch check, fixed after run 7.** The check read a bare `@@`, which only marks a section of a patch, as a line that must be in the records. In run 6 this alone made it drop two patches. Run 7 reported no such mismatch. The check now skips the marker, with a regression test. The 18 incidents have not been run again since.
+
+What run 7 got wrong:
+
+- `gcp_service-1`, `gcp_service-2`, `identity_connectivity-1` and `infrastructure_configuration-2`: the needed account name is missing. It is masked before a model sees it, so a person must fill it in. In the last three the patch also could not be checked.
+- `schema_contract-2`: proposes an infrastructure change where another kind of fix was expected, and gives no patch.
+
+Results and every saved fix: [playbooks](../evaluations/unseen-runs/fix-baseline-offline.json), [run 5](../evaluations/unseen-runs/fix-baseline-live.json), [run 6](../evaluations/unseen-runs/fix-step-live.json), [run 7](../evaluations/unseen-runs/confidence-rules-live.json).
+
+What the baseline, run 5, got wrong:
 
 - `false_alarm-1`: planned maintenance was called an incident with confidence 0.85, and got a patch.
 - `gcp_service-1`, `gcp_service-2`, `identity_connectivity-1`: no exact target, and the account name is missing. The account is masked before a model sees it, so a person must fill it in.
@@ -65,6 +78,39 @@ What the live baseline got wrong:
 - `sql_transformation-1`: passes the code checks, but the patch is broken. The model saw only the first 700 characters of the file. The score cannot see this, which is why a person also rates each fix.
 
 **Ratings by a person: pending, 0 of 16.** Someone who did not write the fix step fills [unseen-fix-ratings.json](../evaluations/unseen-fix-ratings.json) for the final run.
+
+## Guards
+
+A [guard](guards.md) is a small check that stops the same failure next time (#134). It is proven on its own incident. This section measures it on incidents and versions that nobody had seen while the code was written.
+
+**How.** We froze the guard code at commit `3ac29c4`. Then `gemini-3.8-flash` and `nemotron-3.5-super-vl-120b` wrote 19 new incidents (`evaluations/unseen-2/`), 17 with a real failure and 2 false alarms. A twentieth was never written, because the free allowance ran out. Neither model ever investigates. We ran the set once. After that, `nemotron-3.5-super-vl-120b` wrote five later versions of each place that failed: three that fail again in another form, and two harmless edits. It never saw a guard.
+
+| | Blind run, first try | Second run, not blind |
+|---|---:|---:|
+| Right component | **17 of 19** | 15 of 19 |
+| Right failure class | 10 of 19 | 10 of 19 |
+| Confident and wrong | 1 | 2 |
+| Playbooks only, right component | 5 of 19 | 5 of 19 |
+| Median / longest time | 51 s / 108 s | 61 s / 101 s |
+| Incidents with a proven guard | 5 of 17 | 6 of 17 |
+| Incidents with a partly proven guard | 5 of 17 | 3 of 17 |
+| Incidents with no guard | 7 of 17 | 8 of 17 |
+| New forms of the failure stopped | 16 of 30 | 14 of 27 |
+| Harmless edits let through | 14 of 20 | 13 of 18 |
+
+"Cannot be judged" counts as a miss. Raw results: [run](../evaluations/unseen-runs/unseen-2-live.json), [guards with every miss](../evaluations/unseen-runs/unseen-2-guards.json). Second run: [run](../evaluations/unseen-runs/unseen-2-live-after-fix.json), [guards](../evaluations/unseen-runs/unseen-2-guards-after-fix.json).
+
+**What this means.** Every guard stops the exact failure it was written for, because code refuses any other guard. A new form of the same failure is stopped about half the time. So a guard prevents a repeat. It does not replace a test suite.
+
+**Why guards missed:**
+
+- `forbid` guards stop only the text that did the harm. Six of the ten guards are of this kind, and they cause 11 of the 14 failures that got through.
+- An `access` guard is satisfied by any one of its roles. In `identity_connectivity-1` the account needs two, so losing one was not noticed.
+- Some harmless edits are arguable. In `schema_contract-2` the edited code still cannot read the values that broke it, so the guard keeps blocking it.
+
+**A bug that cost guards.** After the blind run, a run on our demo platform got no guard, although the model had written a correct one. Our prompt called the records `r1` and `r2`, but they are labelled `E1` and `E2`, so a model sometimes used the record's own id and the guard was thrown away. The label is now right, and a record is also found by its own id. We found this on the demo, not in this set.
+
+**The second run** used the code with that fix (`3727655`), a few hours later. It did worse on the cause, and the fix did not bring more guards here. No step that finds the cause had changed. So the difference comes from which free models answer and from chance. In this run Causivern called one real failure a false alarm (`application_framework-2`), and one false alarm a real failure, at 90% (`false_alarm-1`). It even wrote a guard for that false alarm. That guard is not counted above, because there was no failure to repeat. This is why a person must decide.
 
 ## Offline regression set
 

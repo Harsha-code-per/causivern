@@ -20,17 +20,17 @@
     "incident_id": "60fca595-2e76-50dc-bffd-afe727ad0425",
     "revision": 1,
     "state": "awaiting_review",
-    "created_at": "2026-12-24T05:48:41.793427Z",
-    "model_calls": 2,
+    "created_at": "2026-12-26T14:51:55.025741Z",
+    "model_calls": 8,
     "tool_calls": 8
   },
-  "generated_at": "2026-12-24T05:48:48.535568Z",
+  "generated_at": "2026-12-26T14:52:31.552896Z",
   "classification": {
     "outcome": "incident",
     "failure_class": "application_framework",
     "severity": "high",
-    "rationale": "The carrier-ingestion-service code change introduced a strict datetime format that fails to parse timestamps containing milliseconds, causing all incoming carrier event records to be dropped and leading to zero rows in the staging table and a failed dbt minimum row count assertion. Severity high is estimated from the cited records because no business impact was declared",
-    "business_impact": "Carrier event data ingestion is completely halted, resulting in zero rows loaded into warehouse_staging.stg_carrier_events and failing downstream analytics tests (read from the records, not declared)",
+    "rationale": "The carrier ingestion service was refactored with a strict datetime parser that does not handle incoming timestamps with milliseconds, causing all incoming carrier event records to be dropped and resulting in zero rows loaded into the warehouse staging table. Severity high is estimated from the cited records because no business impact was declared",
+    "business_impact": "The warehouse staging table warehouse_staging.stg_carrier_events received 0 rows instead of the expected minimum of 500 records for partition 2026-12-20T08:00:00Z, failing the dbt minimum row count assertion (read from the records, not declared)",
     "sla_impact": null,
     "first_affected_component": "carrier-ingestion-service",
     "related_signal_ids": [
@@ -47,7 +47,7 @@
       "source": "change",
       "component": "dbt",
       "locator": "bundle:60fca595-2e76-50dc-bffd-afe727ad0425/0548cd46-0d61-5e1a-9f3a-36ea5d13e204",
-      "retrieved_at": "2026-12-24T05:48:41.793514Z",
+      "retrieved_at": "2026-12-26T14:51:55.025916Z",
       "observed_at": "2026-12-20T06:15:00Z",
       "redacted_content": "commit aa901f2009217fa876291a823190ab1283901923\nAuthor: analytics-user <[REDACTED]>\nDate: Sun Dec 20 06:14:00 2026 -0500\n\n    chore: bump dbt_utils version in packages.yml\n\ndiff --git a/packages.yml b/packages.yml\nindex 1a2b3c..4d5e6f 10064\n--- a/packages.yml\n+++ b/packages.yml\n@@ -3,3 +3,3 @@ packages:\n-  - package: dbt-labs/dbt_utils\n-    version: 1.1.0\n+  - package: dbt-labs/dbt_utils\n+    version: 1.1.1\n",
       "sha256": "184515ee06a137b89ed0fa3e556e030cbec10c95d21bce3ee5e727b1d2633288",
@@ -58,7 +58,7 @@
       "source": "change",
       "component": "GKE",
       "locator": "bundle:60fca595-2e76-50dc-bffd-afe727ad0425/f85328bf-c33d-578a-84a3-8b09cef352c0",
-      "retrieved_at": "2026-12-24T05:48:41.793514Z",
+      "retrieved_at": "2026-12-26T14:51:55.025916Z",
       "observed_at": "2026-12-20T07:10:00Z",
       "redacted_content": "{\"apiVersion\": \"apps/v1\", \"kind\": \"Deployment\", \"metadata\": {\"name\": \"inventory-sync-service\", \"namespace\": \"production\"}, \"spec\": {\"template\": {\"spec\": {\"containers\": [{\"name\": \"inventory-sync\", \"image\": \"gcr.io/logistics-prod/inventory-sync:v2.4.1\"}]}}}}",
       "sha256": "25702652636dcb4361869ee060b8db32009639682fbf4d68675c47de50191f22",
@@ -69,7 +69,7 @@
       "source": "code",
       "component": "carrier-ingestion-service",
       "locator": "bundle:60fca595-2e76-50dc-bffd-afe727ad0425/b82e59c8-753e-5ccc-bfd1-e6caf1266ca1",
-      "retrieved_at": "2026-12-24T05:48:41.793514Z",
+      "retrieved_at": "2026-12-26T14:51:55.025916Z",
       "observed_at": "2026-12-20T07:30:00Z",
       "redacted_content": "commit df82a1c8b3e2110a901824719280a9f1238914ba\nAuthor: dev-user <[REDACTED]>\nDate: Sun Dec 20 07:28:10 2026 -0500\n\n    refactor: remove external dateutil dependency in carrier parser\n\ndiff --git a/src/parsers/carrier_payloads.py b/src/parsers/carrier_payloads.py\nindex a81920b..f39210c 10064\n--- a/src/parsers/carrier_payloads.py\n+++ b/src/parsers/carrier_payloads.py\n@@ -18,7 +18,7 @@ def parse_event_timestamp(ts_str: str) -> datetime:\n-    return dateutil.parser.parse(ts_str)\n+    return datetime.strptime(ts_str, \"%Y-%m-%dT%H:%M:%S\")\n",
       "sha256": "fac0bcedbae3106d113e98c8004dcaffc01bb261f6420af7b954ec65b014b34d",
@@ -80,7 +80,7 @@
       "source": "log",
       "component": "Kafka",
       "locator": "bundle:60fca595-2e76-50dc-bffd-afe727ad0425/f746f01d-3ad2-5c0c-815f-60ba5d31ebfd",
-      "retrieved_at": "2026-12-24T05:48:41.793514Z",
+      "retrieved_at": "2026-12-26T14:51:55.025916Z",
       "observed_at": "2026-12-20T08:10:05Z",
       "redacted_content": "[2026-12-20 08:10:05,431] INFO [GroupCoordinator id=101] Preparing to rebalance group warehouse-telemetry-cg in coordinator 101 (reason: Adding new member telemetry-worker-pod-2) (kafka.coordinator.group.GroupCoordinator)",
       "sha256": "b5afa1bc733d08cfd646ec3ca6869a2a074d446deef9df559fad8c41d3675826",
@@ -91,7 +91,7 @@
       "source": "log",
       "component": "carrier-ingestion-service",
       "locator": "bundle:60fca595-2e76-50dc-bffd-afe727ad0425/671a16cd-d4f1-5e92-8cce-553adf98892a",
-      "retrieved_at": "2026-12-24T05:48:41.793514Z",
+      "retrieved_at": "2026-12-26T14:51:55.025916Z",
       "observed_at": "2026-12-20T08:22:15Z",
       "redacted_content": "2026-12-20T08:22:15.892Z [WARN] carrier_ingestion.parsers.events - Failed to process carrier payload stream for tracking_id=TRK-8820194: ValueError(\"time data '2026-12-20T08:22:14.301Z' does not match format '%Y-%m-%dT%H:%M:%S'\"). Dropping record per default exception handler.",
       "sha256": "89737f00fc8c07587931d857f27c41487e5db9ab17406eeaeedfe6facfc7cdd8",
@@ -102,7 +102,7 @@
       "source": "metric",
       "component": "Airflow",
       "locator": "bundle:60fca595-2e76-50dc-bffd-afe727ad0425/ac08b842-7635-5fe6-8675-923bd9ea21ee",
-      "retrieved_at": "2026-12-24T05:48:41.793514Z",
+      "retrieved_at": "2026-12-26T14:51:55.025916Z",
       "observed_at": "2026-12-20T08:30:00Z",
       "redacted_content": "{\"metric\": \"airflow_cluster_memory_usage_percent\", \"value\": 42.1, \"labels\": {\"cluster\": \"gcp-us-central1-airflow-prod\"}}",
       "sha256": "a70d7dbafc931c29741b0ddd8990e029b6a1d03b0a5640b71696b60cd73acff4",
@@ -113,7 +113,7 @@
       "source": "metric",
       "component": "Pub/Sub",
       "locator": "bundle:60fca595-2e76-50dc-bffd-afe727ad0425/f29b6ddc-b58e-5fb5-a2e0-d67c103a3a7d",
-      "retrieved_at": "2026-12-24T05:48:41.793514Z",
+      "retrieved_at": "2026-12-26T14:51:55.025916Z",
       "observed_at": "2026-12-20T08:35:00Z",
       "redacted_content": "{\"metric\": \"pubsub.googleapis.com/subscription/num_undelivered_messages\", \"value\": 0, \"resource\": {\"labels\": {\"subscription_id\": \"carrier-events-sub\", \"project_id\": \"logistics-data-prod\"}}}",
       "sha256": "5bd3edc61b1918fd188a147e7878ddedb2f4853563758d7f232d2848d98e94c1",
@@ -124,7 +124,7 @@
       "source": "log",
       "component": "BigQuery",
       "locator": "bundle:60fca595-2e76-50dc-bffd-afe727ad0425/89854349-5fb5-5987-87fe-780ab58e950e",
-      "retrieved_at": "2026-12-24T05:48:41.793514Z",
+      "retrieved_at": "2026-12-26T14:51:55.025916Z",
       "observed_at": "2026-12-20T08:40:12Z",
       "redacted_content": "{\"protoPayload\": {\"@type\": \"type.googleapis.com/google.cloud.audit.AuditLog\", \"serviceName\": \"bigquery.googleapis.com\", \"methodName\": \"jobservice.insertjob\", \"resourceName\": \"projects/logistics-data-prod/jobs/bqujob_load_carrier_events_08\", \"status\": {}, \"metadata\": {\"tableDataInsertAllResponse\": {\"insertedRows\": \"0\"}, \"jobChange\": {\"job\": {\"jobConfig\": {\"load\": {\"destinationTable\": \"projects/logistics-data-prod/datasets/warehouse_staging/tables/stg_carrier_events\", \"sourceUris\": [\"gs://carrier-ingest-temp-prod/2026/12/20/08/*.json\"]}}, \"jobStats\": {\"loadQueryStats\": {\"outputBytes\": \"0\", \"outputRows\": \"0\"}}, \"jobStatus\": {\"state\": \"DONE\"}}}}}}",
       "sha256": "c298e97b7b89541a33aef219f9142bfce6767cd70036481ffad4bd569908faec",
@@ -135,7 +135,7 @@
       "source": "execution",
       "component": "Airflow",
       "locator": "bundle:60fca595-2e76-50dc-bffd-afe727ad0425/43fc3558-2f26-5520-81ba-6322f2b009cb",
-      "retrieved_at": "2026-12-24T05:48:41.793514Z",
+      "retrieved_at": "2026-12-26T14:51:55.025916Z",
       "observed_at": "2026-12-20T08:44:50Z",
       "redacted_content": "[2026-12-20 08:44:50,112] {taskinstance.py:1150} INFO - Running command: dbt test --select stg_carrier_events\n[2026-12-20 08:44:52,804] {taskinstance.py:1228} ERROR - Task failed with exception: Command dbt test returned non-zero exit code 1\n[2026-12-20 08:44:52,810] {taskinstance.py:1260} INFO - Marking task 'run_dbt_staging' as FAILED in DAG 'dag_hourly_carrier_ingest'",
       "sha256": "ae400096f59e921e513579a035863df9a7b5eeeab47ace3a416aa7e008885d0d",
@@ -146,7 +146,7 @@
       "source": "alert",
       "component": "dbt",
       "locator": "bundle:60fca595-2e76-50dc-bffd-afe727ad0425/b7760b5d-5b55-5b96-afdc-a867a20ffb80",
-      "retrieved_at": "2026-12-24T05:48:41.793514Z",
+      "retrieved_at": "2026-12-26T14:51:55.025916Z",
       "observed_at": "2026-12-20T08:45:00Z",
       "redacted_content": "{\"alert_id\": \"alt-dbt-09812\", \"status\": \"FIRING\", \"test_name\": \"test_stg_carrier_events_min_row_count\", \"model\": \"stg_carrier_events\", \"environment\": \"production\", \"execution_id\": \"run-dbt-20261220-0840\", \"details\": \"Got 0 rows, expected >= 500 records for partition 2026-12-20T08:00:00Z.\"}",
       "sha256": "e3ac36ac5eee469d85f5bf8b333e3293533c49c89458ef0728a69b40d779a7f7",
@@ -157,7 +157,7 @@
       "source": "log",
       "component": "carrier-ingestion-service",
       "locator": "bundle:60fca595-2e76-50dc-bffd-afe727ad0425/671a16cd-d4f1-5e92-8cce-553adf98892a",
-      "retrieved_at": "2026-12-24T05:48:43.406026Z",
+      "retrieved_at": "2026-12-26T14:51:57.273586Z",
       "observed_at": "2026-12-20T08:22:15Z",
       "redacted_content": "2026-12-20T08:22:15.892Z [WARN] carrier_ingestion.parsers.events - Failed to process carrier payload stream for tracking_id=TRK-8820194: ValueError(\"time data '2026-12-20T08:22:14.301Z' does not match format '%Y-%m-%dT%H:%M:%S'\"). Dropping record per default exception handler.",
       "sha256": "89737f00fc8c07587931d857f27c41487e5db9ab17406eeaeedfe6facfc7cdd8",
@@ -168,7 +168,7 @@
       "source": "code",
       "component": "carrier-ingestion-service",
       "locator": "bundle:60fca595-2e76-50dc-bffd-afe727ad0425/b82e59c8-753e-5ccc-bfd1-e6caf1266ca1",
-      "retrieved_at": "2026-12-24T05:48:43.409885Z",
+      "retrieved_at": "2026-12-26T14:51:57.277126Z",
       "observed_at": "2026-12-20T07:30:00Z",
       "redacted_content": "commit df82a1c8b3e2110a901824719280a9f1238914ba\nAuthor: dev-user <[REDACTED]>\nDate: Sun Dec 20 07:28:10 2026 -0500\n\n    refactor: remove external dateutil dependency in carrier parser\n\ndiff --git a/src/parsers/carrier_payloads.py b/src/parsers/carrier_payloads.py\nindex a81920b..f39210c 10064\n--- a/src/parsers/carrier_payloads.py\n+++ b/src/parsers/carrier_payloads.py\n@@ -18,7 +18,7 @@ def parse_event_timestamp(ts_str: str) -> datetime:\n-    return dateutil.parser.parse(ts_str)\n+    return datetime.strptime(ts_str, \"%Y-%m-%dT%H:%M:%S\")\n",
       "sha256": "fac0bcedbae3106d113e98c8004dcaffc01bb261f6420af7b954ec65b014b34d",
@@ -179,7 +179,7 @@
       "source": "log",
       "component": "carrier-ingestion-service",
       "locator": "bundle:60fca595-2e76-50dc-bffd-afe727ad0425/671a16cd-d4f1-5e92-8cce-553adf98892a",
-      "retrieved_at": "2026-12-24T05:48:43.413522Z",
+      "retrieved_at": "2026-12-26T14:51:57.279657Z",
       "observed_at": "2026-12-20T08:22:15Z",
       "redacted_content": "2026-12-20T08:22:15.892Z [WARN] carrier_ingestion.parsers.events - Failed to process carrier payload stream for tracking_id=TRK-8820194: ValueError(\"time data '2026-12-20T08:22:14.301Z' does not match format '%Y-%m-%dT%H:%M:%S'\"). Dropping record per default exception handler.",
       "sha256": "89737f00fc8c07587931d857f27c41487e5db9ab17406eeaeedfe6facfc7cdd8",
@@ -190,7 +190,7 @@
       "source": "log",
       "component": "carrier-ingestion-service",
       "locator": "bundle:60fca595-2e76-50dc-bffd-afe727ad0425/671a16cd-d4f1-5e92-8cce-553adf98892a",
-      "retrieved_at": "2026-12-24T05:48:43.416717Z",
+      "retrieved_at": "2026-12-26T14:51:57.281494Z",
       "observed_at": "2026-12-20T08:22:15Z",
       "redacted_content": "2026-12-20T08:22:15.892Z [WARN] carrier_ingestion.parsers.events - Failed to process carrier payload stream for tracking_id=TRK-8820194: ValueError(\"time data '2026-12-20T08:22:14.301Z' does not match format '%Y-%m-%dT%H:%M:%S'\"). Dropping record per default exception handler.",
       "sha256": "89737f00fc8c07587931d857f27c41487e5db9ab17406eeaeedfe6facfc7cdd8",
@@ -201,7 +201,7 @@
       "source": "change",
       "component": "dbt",
       "locator": "bundle:60fca595-2e76-50dc-bffd-afe727ad0425/0548cd46-0d61-5e1a-9f3a-36ea5d13e204",
-      "retrieved_at": "2026-12-24T05:48:43.419176Z",
+      "retrieved_at": "2026-12-26T14:51:57.282929Z",
       "observed_at": "2026-12-20T06:15:00Z",
       "redacted_content": "commit aa901f2009217fa876291a823190ab1283901923\nAuthor: analytics-user <[REDACTED]>\nDate: Sun Dec 20 06:14:00 2026 -0500\n\n    chore: bump dbt_utils version in packages.yml\n\ndiff --git a/packages.yml b/packages.yml\nindex 1a2b3c..4d5e6f 10064\n--- a/packages.yml\n+++ b/packages.yml\n@@ -3,3 +3,3 @@ packages:\n-  - package: dbt-labs/dbt_utils\n-    version: 1.1.0\n+  - package: dbt-labs/dbt_utils\n+    version: 1.1.1\n",
       "sha256": "184515ee06a137b89ed0fa3e556e030cbec10c95d21bce3ee5e727b1d2633288",
@@ -355,7 +355,7 @@
     },
     "root_cause": {
       "id": "d31d792b-c30b-5982-b136-8f4b5ce8fe36",
-      "statement": "A code refactoring in carrier-ingestion-service removed dateutil and introduced strptime with a strict format (%Y-%m-%dT%H:%M:%S) that cannot parse carrier timestamps containing milliseconds.",
+      "statement": "A code change in carrier-ingestion-service removed dateutil.parser and replaced it with a strict datetime.strptime pattern that fails on payloads containing milliseconds.",
       "evidence_ids": [
         "8278840e-f62b-56e7-8f10-7f8e0391f717"
       ]
@@ -364,29 +364,23 @@
     "causal_claims": [
       {
         "id": "07f0d53c-34c9-54ff-9400-2ae1482c3284",
-        "statement": "carrier-ingestion-service was deployed with a strict datetime parsing format missing millisecond support.",
+        "statement": "The carrier-ingestion-service code was modified to use strict datetime parsing without millisecond support.",
         "evidence_ids": [
           "8278840e-f62b-56e7-8f10-7f8e0391f717"
         ]
       },
       {
         "id": "6a7fb0f0-90e2-53b9-bc63-8e6d3d619dfa",
-        "statement": "Incoming carrier payloads with milliseconds failed parsing and were dropped by the ingestion service.",
+        "statement": "Incoming carrier payloads containing milliseconds caused parsing errors, dropping the records.",
         "evidence_ids": [
           "61eb6bc3-1551-5bca-bd59-5af50826ebe0"
         ]
       },
       {
         "id": "fabbaa34-7770-557e-b2f6-788f7069a8a3",
-        "statement": "BigQuery load resulted in zero inserted rows for stg_carrier_events.",
+        "statement": "Zero rows were loaded into the staging table, causing the downstream dbt minimum row count assertion test to fail.",
         "evidence_ids": [
-          "921073b0-640d-5005-add1-df3a0ce508ee"
-        ]
-      },
-      {
-        "id": "1d679c98-8aa5-5b0a-9b5a-839e8384404a",
-        "statement": "dbt test failed due to zero rows in warehouse_staging.stg_carrier_events.",
-        "evidence_ids": [
+          "921073b0-640d-5005-add1-df3a0ce508ee",
           "83a2bf3b-c9f6-5a17-baa0-bd48ced26f03"
         ]
       }
@@ -412,62 +406,102 @@
         "effect_claim_id": "fabbaa34-7770-557e-b2f6-788f7069a8a3",
         "evidence_ids": [
           "61eb6bc3-1551-5bca-bd59-5af50826ebe0",
-          "921073b0-640d-5005-add1-df3a0ce508ee"
-        ]
-      },
-      {
-        "cause_claim_id": "fabbaa34-7770-557e-b2f6-788f7069a8a3",
-        "effect_claim_id": "1d679c98-8aa5-5b0a-9b5a-839e8384404a",
-        "evidence_ids": [
           "921073b0-640d-5005-add1-df3a0ce508ee",
           "83a2bf3b-c9f6-5a17-baa0-bd48ced26f03"
         ]
       },
       {
-        "cause_claim_id": "1d679c98-8aa5-5b0a-9b5a-839e8384404a",
+        "cause_claim_id": "fabbaa34-7770-557e-b2f6-788f7069a8a3",
         "effect_claim_id": "b1659d9b-f40c-59b3-aa08-5973dcb3ef00",
         "evidence_ids": [
+          "921073b0-640d-5005-add1-df3a0ce508ee",
           "83a2bf3b-c9f6-5a17-baa0-bd48ced26f03",
           "68776708-b3fe-5335-b9f1-a3bdecbc9a6b"
         ]
       }
     ],
     "confidence": 0.95,
-    "confidence_rationale": "The code commit explicitly shows the introduction of a strict datetime parser without millisecond support, and the service logs show direct ValueError exceptions and dropped records matching that exact format. Verified against 4 quoted record(s).",
+    "confidence_rationale": "Code change explicitly shows the removal of flexible parsing in favor of a strict format, and log entries confirm runtime ValueErrors dropping records, leading directly to 0 rows in BigQuery and the dbt assertion failure. Verified against 4 quoted record(s).",
     "missing_evidence": []
   },
   "recommendations": [
     {
       "action": "code",
       "status": "proposed",
-      "description": "Update the carrier payload timestamp parser to support ISO 8601 strings with optional fractional seconds (milliseconds).",
+      "description": "Restore the flexible dateutil.parser method in carrier-ingestion-service to correctly parse timestamps containing milliseconds.",
       "location": "src/parsers/carrier_payloads.py",
-      "proposed_patch": "diff --git a/src/parsers/carrier_payloads.py b/src/parsers/carrier_payloads.py\nindex f39210c..a81920b 10064\n--- a/src/parsers/carrier_payloads.py\n+++ b/src/parsers/carrier_payloads.py\n@@ -18,7 +18,7 @@ def parse_event_timestamp(ts_str: str) -> datetime:\n-    return datetime.strptime(ts_str, \"%Y-%m-%dT%H:%M:%S\")\n+    return datetime.fromisoformat(ts_str.replace('Z', '+00:00'))",
+      "proposed_patch": "--- a/src/parsers/carrier_payloads.py\n+++ b/src/parsers/carrier_payloads.py\n@@ -18,7 +18,7 @@\n-    return datetime.strptime(ts_str, \"%Y-%m-%dT%H:%M:%S\")\n+    return dateutil.parser.parse(ts_str)",
+      "justification": "Reverting the strict strptime change back to dateutil.parser.parse directly resolves the ValueError on payloads with milliseconds by allowing flexible timestamp parsing, which is the exact behavior before the regression.",
+      "patch_check": {
+        "status": "supported",
+        "notes": [
+          "All 1 removed/context line(s) matched retrieved records."
+        ]
+      },
       "risks": [
-        "Ensure fromisoformat handles all expected variant timestamp strings from carriers."
+        "External dependency dateutil must be present in the service environment.",
+        "Potential performance overhead of dateutil.parser compared to strptime."
       ],
       "impacted_components": [
         "carrier-ingestion-service",
         "dbt"
       ],
       "validation": [
-        "Run unit tests for carrier payload parsing with timestamps containing milliseconds.",
-        "Verify carrier-ingestion-service successfully ingests payloads without dropping records."
+        "Run unit tests for carrier payload parsing, expecting all timestamp formats including milliseconds to pass successfully.",
+        "Verify that carrier ingestion logs no longer contain ValueError exceptions for timestamp parsing."
       ],
       "rollback": [
-        "Revert commit df82a1c8b3e2110a901824719280a9f1238914ba to restore dateutil parser."
+        "Revert src/parsers/carrier_payloads.py back to using datetime.strptime."
       ],
       "evidence_ids": [
         "8278840e-f62b-56e7-8f10-7f8e0391f717"
       ]
     }
   ],
+  "guard": {
+    "status": "proven",
+    "title": "Stops timestamp parsing failure by ensuring payload strings with milliseconds can be successfully read",
+    "rule": {
+      "kind": "value_fits",
+      "place": "src/parsers/carrier_payloads.py",
+      "field": "ts_str",
+      "good_values": [],
+      "bad_values": [
+        "2026-12-20T08:22:14.301Z"
+      ],
+      "minimum": null,
+      "maximum": null,
+      "fragments": [],
+      "roles": [],
+      "accounts": [],
+      "allowed": []
+    },
+    "checks": [
+      {
+        "version": "before_change",
+        "result": "passes"
+      },
+      {
+        "version": "bad_version",
+        "result": "blocked"
+      },
+      {
+        "version": "proposed_fix",
+        "result": "passes"
+      }
+    ],
+    "minutes_before_alert": 75,
+    "missing": [],
+    "evidence_ids": [
+      "8278840e-f62b-56e7-8f10-7f8e0391f717"
+    ]
+  },
   "tool_events": [
     {
       "id": "2f9798b6-f8ef-5080-927f-e3bf64d07406",
       "tool": "list_records",
-      "started_at": "2026-12-24T05:48:41.793514Z",
-      "finished_at": "2026-12-24T05:48:41.794790Z",
+      "started_at": "2026-12-26T14:51:55.025916Z",
+      "finished_at": "2026-12-26T14:51:55.028483Z",
       "status": "success",
       "evidence_ids": [
         "68776708-b3fe-5335-b9f1-a3bdecbc9a6b",
@@ -486,8 +520,8 @@
     {
       "id": "0b7ff2b6-e6de-50e9-b021-94803098103d",
       "tool": "search",
-      "started_at": "2026-12-24T05:48:41.795771Z",
-      "finished_at": "2026-12-24T05:48:41.796884Z",
+      "started_at": "2026-12-26T14:51:55.029946Z",
+      "finished_at": "2026-12-26T14:51:55.031432Z",
       "status": "success",
       "evidence_ids": [],
       "error_code": null
@@ -495,8 +529,8 @@
     {
       "id": "eec6ff0d-d11e-5359-bb28-31df11e7db4e",
       "tool": "search",
-      "started_at": "2026-12-24T05:48:41.796918Z",
-      "finished_at": "2026-12-24T05:48:41.797958Z",
+      "started_at": "2026-12-26T14:51:55.031474Z",
+      "finished_at": "2026-12-26T14:51:55.032773Z",
       "status": "success",
       "evidence_ids": [],
       "error_code": null
@@ -504,8 +538,8 @@
     {
       "id": "366c5c58-a653-50f5-96fc-7626af9fce38",
       "tool": "search",
-      "started_at": "2026-12-24T05:48:43.406026Z",
-      "finished_at": "2026-12-24T05:48:43.409738Z",
+      "started_at": "2026-12-26T14:51:57.273586Z",
+      "finished_at": "2026-12-26T14:51:57.277004Z",
       "status": "success",
       "evidence_ids": [
         "886ea700-c5a2-591c-aeae-be984ede75bd"
@@ -515,8 +549,8 @@
     {
       "id": "fab376ef-db88-5fc9-871c-d7db1b71d96c",
       "tool": "search",
-      "started_at": "2026-12-24T05:48:43.409885Z",
-      "finished_at": "2026-12-24T05:48:43.413360Z",
+      "started_at": "2026-12-26T14:51:57.277126Z",
+      "finished_at": "2026-12-26T14:51:57.279555Z",
       "status": "success",
       "evidence_ids": [
         "7c9e8520-7b39-57e1-b7d4-3e7c26706618"
@@ -526,8 +560,8 @@
     {
       "id": "a6c99491-33c0-5cc2-bd01-a02b9f8173cc",
       "tool": "search",
-      "started_at": "2026-12-24T05:48:43.413522Z",
-      "finished_at": "2026-12-24T05:48:43.416600Z",
+      "started_at": "2026-12-26T14:51:57.279657Z",
+      "finished_at": "2026-12-26T14:51:57.281426Z",
       "status": "success",
       "evidence_ids": [
         "a677bf16-cdb3-586b-9a93-a3551d8c3041"
@@ -537,8 +571,8 @@
     {
       "id": "700a8ec5-bd05-5009-9f04-d1c7c60d8156",
       "tool": "search",
-      "started_at": "2026-12-24T05:48:43.416717Z",
-      "finished_at": "2026-12-24T05:48:43.419084Z",
+      "started_at": "2026-12-26T14:51:57.281494Z",
+      "finished_at": "2026-12-26T14:51:57.282867Z",
       "status": "success",
       "evidence_ids": [
         "2b5b1556-1742-551a-87db-92b5c910f566"
@@ -548,8 +582,8 @@
     {
       "id": "55bcbdbf-7411-5b8f-83d3-6605d4f1d739",
       "tool": "search",
-      "started_at": "2026-12-24T05:48:43.419176Z",
-      "finished_at": "2026-12-24T05:48:43.420982Z",
+      "started_at": "2026-12-26T14:51:57.282929Z",
+      "finished_at": "2026-12-26T14:51:57.284214Z",
       "status": "success",
       "evidence_ids": [
         "700f4839-9307-5a2b-8732-d97995a8ee2e"
@@ -567,34 +601,108 @@
       "output_tokens": null,
       "model_calls": 0,
       "tool_calls": 8,
-      "elapsed_ms": 5,
+      "elapsed_ms": 8,
       "cost_microusd": null
     },
     {
       "provider": "gemini",
       "model": "gemini-3.1-flash-lite",
-      "prompt_version": "reason-v3",
+      "prompt_version": "reason-v7",
       "seed": null,
       "input_tokens": 2704,
       "output_tokens": 296,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 1598,
+      "elapsed_ms": 2229,
       "cost_microusd": null
     },
     {
       "provider": "gemini",
       "model": "gemini-3.5-flash-lite",
-      "prompt_version": "reason-v3",
+      "prompt_version": "reason-v7",
       "seed": null,
-      "input_tokens": 4076,
-      "output_tokens": 2387,
+      "input_tokens": 4348,
+      "output_tokens": 1840,
       "model_calls": 1,
       "tool_calls": 0,
-      "elapsed_ms": 5100,
+      "elapsed_ms": 4390,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reason-v7",
+      "seed": null,
+      "input_tokens": 2091,
+      "output_tokens": 312,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 1704,
+      "cost_microusd": null
+    },
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "prompt_version": "reason-v7",
+      "seed": 7,
+      "input_tokens": null,
+      "output_tokens": null,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 44,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reason-v7",
+      "seed": null,
+      "input_tokens": 2308,
+      "output_tokens": 98,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 1172,
+      "cost_microusd": null
+    },
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "prompt_version": "reason-v7",
+      "seed": 8,
+      "input_tokens": null,
+      "output_tokens": null,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 47,
+      "cost_microusd": null
+    },
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "prompt_version": "reason-v7",
+      "seed": 8,
+      "input_tokens": null,
+      "output_tokens": null,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 48,
+      "cost_microusd": null
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "prompt_version": "reason-v7",
+      "seed": null,
+      "input_tokens": 2419,
+      "output_tokens": 147,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "elapsed_ms": 3799,
       "cost_microusd": null
     }
   ],
   "missing_evidence": [],
-  "completion": "complete"
+  "completion": "complete",
+  "approval_status": "pending",
+  "reviews": []
 }

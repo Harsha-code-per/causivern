@@ -168,6 +168,17 @@
           "title": "Recommendations",
           "type": "array"
         },
+        "guard": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Guard"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "tool_events": {
           "default": [],
           "items": {
@@ -674,6 +685,241 @@
       "title": "FailureClass",
       "type": "string"
     },
+    "Guard": {
+      "additionalProperties": false,
+      "description": "A check that stops this kind of failure next time. Proposed, never installed.",
+      "properties": {
+        "status": {
+          "enum": [
+            "proven",
+            "partly_proven"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 16384,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "rule": {
+          "$ref": "#/$defs/GuardRule"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/GuardCheck"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Checks",
+          "type": "array"
+        },
+        "minutes_before_alert": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minutes Before Alert"
+        },
+        "missing": {
+          "default": [],
+          "items": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Missing",
+          "type": "array"
+        },
+        "evidence_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "title",
+        "rule",
+        "checks",
+        "evidence_ids"
+      ],
+      "title": "Guard",
+      "type": "object"
+    },
+    "GuardCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "enum": [
+            "before_change",
+            "bad_version",
+            "proposed_fix"
+          ],
+          "title": "Version",
+          "type": "string"
+        },
+        "result": {
+          "enum": [
+            "passes",
+            "blocked",
+            "not_shown"
+          ],
+          "title": "Result",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "result"
+      ],
+      "title": "GuardCheck",
+      "type": "object"
+    },
+    "GuardRule": {
+      "additionalProperties": false,
+      "description": "One general check. Code runs it on a new version of the watched place.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "value_fits",
+            "limit",
+            "not_expired",
+            "keep",
+            "forbid",
+            "access",
+            "one_of"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "place": {
+          "maxLength": 16384,
+          "minLength": 1,
+          "title": "Place",
+          "type": "string"
+        },
+        "field": {
+          "anyOf": [
+            {
+              "maxLength": 16384,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Field"
+        },
+        "good_values": {
+          "default": [],
+          "items": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Good Values",
+          "type": "array"
+        },
+        "bad_values": {
+          "default": [],
+          "items": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Bad Values",
+          "type": "array"
+        },
+        "minimum": {
+          "anyOf": [
+            {
+              "maxLength": 16384,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minimum"
+        },
+        "maximum": {
+          "anyOf": [
+            {
+              "maxLength": 16384,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maximum"
+        },
+        "fragments": {
+          "default": [],
+          "items": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Fragments",
+          "type": "array"
+        },
+        "roles": {
+          "default": [],
+          "items": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "accounts": {
+          "default": [],
+          "items": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Accounts",
+          "type": "array"
+        },
+        "allowed": {
+          "default": [],
+          "items": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Allowed",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "place"
+      ],
+      "title": "GuardRule",
+      "type": "object"
+    },
     "Hypothesis": {
       "additionalProperties": false,
       "properties": {
@@ -1018,6 +1264,18 @@
           ],
           "default": null,
           "title": "Feedback"
+        },
+        "guard_accepted": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Guard Accepted"
         }
       },
       "required": [

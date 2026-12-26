@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "resource \"google_bigquery_reservation\" \"batch_scavenger\" {\n  project        = \"logistics-data-prod\"\n  location       = \"us-central1\"\n  reservation_id = \"batch-scavenger\"\n  slot_capacity  = 0\n}\n\nresource \"google_bigquery_reservation_assignment\" \"prod_analytics_assignment\" {\n  assignee_id   = \"logistics-data-prod\"\n  job_type      = \"QUERY\"\n  reservation   = google_bigquery_reservation.batch_scavenger.id\n}",
+      "value": null,
+      "why": "The assignment still sends production QUERY jobs to the zero-slot batch-scavenger reservation, leaving them stuck in PENDING."
+    },
+    {
+      "expect": "block",
+      "text": "resource \"google_bigquery_reservation_assignment\" \"prod_analytics_assignment\" {\n  assignee_id   = \"logistics-data-prod\"\n  job_type      = \"QUERY\"\n  reservation   = google_bigquery_reservation.batch_scavenger.id\n\n  lifecycle {\n    ignore_changes = [reservation]\n  }\n}",
+      "value": null,
+      "why": "The lifecycle rule pins the assignment to the zero-slot scavenger reservation, so the check cannot correct the drift and queries remain pending."
+    },
+    {
+      "expect": "block",
+      "text": "resource \"google_bigquery_reservation_assignment\" \"prod_analytics_assignment\" {\n  assignee_id   = \"logistics-data-prod\"\n  job_type      = \"QUERY\"\n  reservation   = var.prod_analytics_reservation_id\n}",
+      "value": "projects/logistics-data-prod/locations/us-central1/reservations/batch-scavenger",
+      "why": "The variable resolves to the zero-slot scavenger reservation, but the static check cannot read the arriving value, so production queries are still routed there and hang."
+    },
+    {
+      "expect": "pass",
+      "text": "resource \"google_bigquery_reservation_assignment\" \"prod_analytics_query_assignment\" {\n  assignee_id   = \"logistics-data-prod\"\n  job_type      = \"QUERY\"\n  reservation   = google_bigquery_reservation.prod_analytics_pool.id\n}",
+      "value": null,
+      "why": "Renaming the resource does not change the reservation target, so production queries continue to run on the 2000-slot pool."
+    },
+    {
+      "expect": "pass",
+      "text": "resource \"google_bigquery_reservation_assignment\" \"prod_analytics_assignment\" {\n  assignee_id   = \"logistics-data-prod\"\n  job_type      = \"QUERY\"\n  reservation   = google_bigquery_reservation.prod_analytics_pool.id\n  description   = \"Production analytics queries on the 2000-slot pool\"\n}",
+      "value": null,
+      "why": "Adding a description does not alter the reservation assignment, so queries keep using the 2000-slot analytics pool."
+    }
+  ]
+}

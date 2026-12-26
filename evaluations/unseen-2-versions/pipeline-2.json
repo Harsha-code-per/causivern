@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: gps-ingestor\n  namespace: logistics-ingress\n  generation: 8\nspec:\n  replicas: 6\n  template:\n    spec:\n      containers:\n      - name: ingestor\n        image: gcr.io/fictional-logistics/gps-ingestor:v2.4.1@sha256:8f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a\n        args:\n        - --schema-version=v3\n        - --enable-geo-interpolation\n        - --message-envelope=enabled\n        env:\n        - name: KAFKA_TOPIC\n          value: shipment.gps.raw\nstatus:\n  availableReplicas: 6\n  conditions:\n  - type: Available\n    status: \"True\"\n    lastTransitionTime: \"2026-12-20T08:10:00Z\"",
+      "value": null,
+      "why": "Schema v3 with envelope wrapping still emits a nested payload envelope that the gps-to-pubsub connector cannot deserialize into the required top-level fields."
+    },
+    {
+      "expect": "block",
+      "text": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: gps-ingestor\n  namespace: logistics-ingress\n  generation: 9\nspec:\n  replicas: 6\n  template:\n    spec:\n      containers:\n      - name: ingestor\n        image: gcr.io/fictional-logistics/gps-ingestor:v2.4.1@sha256:8f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a\n        args:\n        - --schema-version=v2\n        - --enable-geo-interpolation\n        - --message-envelope=base64\n        env:\n        - name: KAFKA_TOPIC\n          value: shipment.gps.raw\nstatus:\n  availableReplicas: 6\n  conditions:\n  - type: Available\n    status: \"True\"\n    lastTransitionTime: \"2026-12-20T08:15:00Z\"",
+      "value": null,
+      "why": "The base64 envelope mode wraps the GPS record as an encoded string inside 'payload', which the connector cannot deserialize into the required top-level fields."
+    },
+    {
+      "expect": "block",
+      "text": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: gps-ingestor\n  namespace: logistics-ingress\n  generation: 10\nspec:\n  replicas: 6\n  template:\n    spec:\n      containers:\n      - name: ingestor\n        image: gcr.io/fictional-logistics/gps-ingestor:v2.4.1@sha256:8f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a\n        args:\n        - --schema-version=v2\n        - --enable-geo-interpolation\n        - --message-envelope=double\n        env:\n        - name: KAFKA_TOPIC\n          value: shipment.gps.raw\nstatus:\n  availableReplicas: 6\n  conditions:\n  - type: Available\n    status: \"True\"\n    lastTransitionTime: \"2026-12-20T08:20:00Z\"",
+      "value": null,
+      "why": "Double envelope wrapping nests the GPS record inside two payload layers, leaving the connector unable to extract the expected top-level fields."
+    },
+    {
+      "expect": "pass",
+      "text": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: gps-ingestor\n  namespace: logistics-ingress\n  generation: 8\n  annotations:\n    logistics-platform.com/config-mode: \"flat\"\nspec:\n  replicas: 6\n  template:\n    spec:\n      containers:\n      - name: ingestor\n        image: gcr.io/fictional-logistics/gps-ingestor:v2.4.1@sha256:8f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a\n        args:\n        - --schema-version=v2\n        - --enable-geo-interpolation\n        - --message-envelope=disabled\n        env:\n        - name: KAFKA_TOPIC\n          value: shipment.gps.raw\nstatus:\n  availableReplicas: 6\n  conditions:\n  - type: Available\n    status: \"True\"\n    lastTransitionTime: \"2026-12-20T08:10:00Z\"",
+      "value": null,
+      "why": "Disabling envelope wrapping makes the ingestor publish flat records with top-level latitude, longitude, timestamp, and shipment_id, which the connector can deserialize normally."
+    },
+    {
+      "expect": "pass",
+      "text": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: gps-ingestor\n  namespace: logistics-ingress\n  generation: 8\n  annotations:\n    logistics-platform.com/note: \"harmless container rename and log level\"\nspec:\n  replicas: 6\n  template:\n    spec:\n      containers:\n      - name: gps-ingestor-worker\n        image: gcr.io/fictional-logistics/gps-ingestor:v2.4.1@sha256:8f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a\n        args:\n        - --schema-version=v2\n        - --enable-geo-interpolation\n        - --message-envelope=disabled\n        env:\n        - name: KAFKA_TOPIC\n          value: shipment.gps.raw\n        - name: LOG_LEVEL\n          value: info\nstatus:\n  availableReplicas: 6\n  conditions:\n  - type: Available\n    status: \"True\"\n    lastTransitionTime: \"2026-12-20T08:10:00Z\"",
+      "value": null,
+      "why": "Renaming the container and adding an unrelated log-level env var does not change message formatting, and envelope wrapping stays disabled so the connector continues receiving flat records."
+    }
+  ]
+}

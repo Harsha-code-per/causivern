@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "airflow:\n  config:\n    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: \"[REDACTED]/airflow?host=/cloudsql/freight-platform-prod:us-central1-a:freight-metadata-db\"\n  workers:\n    replicaCount: 6\ncloudSqlProxy:\n  enabled: true\n  instances: \"freight-platform-prod:us-central1-a:freight-metadata-db=tcp:5432\"",
+      "value": null,
+      "why": "Still pins the metadata database to a single zone, so a zone failure or failover drops the Airflow connection pool and stalls ingestion."
+    },
+    {
+      "expect": "block",
+      "text": "airflow:\n  config:\n    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: \"[REDACTED]/airflow?host=/cloudsql/freight-platform-prod:us-central1-c:freight-metadata-db\"\n  workers:\n    replicaCount: 6\ncloudSqlProxy:\n  enabled: true\n  instances: \"freight-platform-prod:us-central1-c:freight-metadata-db=tcp:5432\"",
+      "value": null,
+      "why": "Same zonal pinning to a different zone; failover out of that zone drops connections and stalls DAGs."
+    },
+    {
+      "expect": "block",
+      "text": "airflow:\n  config:\n    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: \"[REDACTED]/airflow?host=/cloudsql/freight-platform-prod:us-central1-b:freight-metadata-db\"\n  workers:\n    replicaCount: 6\ncloudSqlProxy:\n  enabled: true\n  instances: \"freight-platform-prod:us-central1:freight-metadata-db=tcp:5432\"",
+      "value": null,
+      "why": "The connection string requests a zonal socket while the proxy serves only the regional instance, so workers cannot reach the metadata database after a zone failover."
+    },
+    {
+      "expect": "pass",
+      "text": "airflow:\n  config:\n    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: \"[REDACTED]/airflow?host=/cloudsql/freight-platform-prod:us-central1:freight-metadata-db\"\n  workers:\n    replicaCount: 6\ncloudSqlProxy:\n  enabled: true\n  instances: \"freight-platform-prod:us-central1:freight-metadata-db=tcp:5432\"",
+      "value": null,
+      "why": "Uses a regional Cloud SQL instance connection string, so zone failover does not break the Airflow metadata database connection."
+    },
+    {
+      "expect": "pass",
+      "text": "# Regional Cloud SQL proxy for cross-zone failover resilience\nairflow:\n  config:\n    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: \"[REDACTED]/airflow?host=/cloudsql/freight-platform-prod:us-central1:freight-metadata-db\"\n  workers:\n    replicaCount: 8\ncloudSqlProxy:\n  enabled: true\n  instances: \"freight-platform-prod:us-central1:freight-metadata-db=tcp:5432\"",
+      "value": null,
+      "why": "Unrelated worker replica increase and comment; the database connection remains regional and survives zone maintenance."
+    }
+  ]
+}

@@ -15,26 +15,24 @@ Approval records a decision. It never applies the change.
 - Severity: high
 - First affected component: carrier\-ingestion\-service
 - Classification evidence: [8278840e-f62b-56e7-8f10-7f8e0391f717](#evidence-8278840e-f62b-56e7-8f10-7f8e0391f717), [83a2bf3b-c9f6-5a17-baa0-bd48ced26f03](#evidence-83a2bf3b-c9f6-5a17-baa0-bd48ced26f03)
-- Rationale: The carrier\-ingestion\-service code change introduced a strict datetime format that fails to parse timestamps containing milliseconds\, causing all incoming carrier event records to be dropped and leading to zero rows in the staging table and a failed dbt minimum row count assertion\. Severity high is estimated from the cited records because no business impact was declared
-- Business impact: Carrier event data ingestion is completely halted\, resulting in zero rows loaded into warehouse\_staging\.stg\_carrier\_events and failing downstream analytics tests \(read from the records\, not declared\)
+- Rationale: The carrier ingestion service was refactored with a strict datetime parser that does not handle incoming timestamps with milliseconds\, causing all incoming carrier event records to be dropped and resulting in zero rows loaded into the warehouse staging table\. Severity high is estimated from the cited records because no business impact was declared
+- Business impact: The warehouse staging table warehouse\_staging\.stg\_carrier\_events received 0 rows instead of the expected minimum of 500 records for partition 2026\-12\-20T08\:00\:00Z\, failing the dbt minimum row count assertion \(read from the records\, not declared\)
 - Root cause location: carrier\-ingestion\-service
 - Confidence: 0.95
 
 ## Diagnosis
 
 - Symptom: dbt assertion failure\: test\_stg\_carrier\_events\_min\_row\_count failed with 0 rows in table \`warehouse\_staging\.stg\_carrier\_events\` ([68776708-b3fe-5335-b9f1-a3bdecbc9a6b](#evidence-68776708-b3fe-5335-b9f1-a3bdecbc9a6b), [83a2bf3b-c9f6-5a17-baa0-bd48ced26f03](#evidence-83a2bf3b-c9f6-5a17-baa0-bd48ced26f03))
-- Root cause: A code refactoring in carrier\-ingestion\-service removed dateutil and introduced strptime with a strict format \(\%Y\-\%m\-\%dT\%H\:\%M\:\%S\) that cannot parse carrier timestamps containing milliseconds\.
-- Confidence rationale: The code commit explicitly shows the introduction of a strict datetime parser without millisecond support\, and the service logs show direct ValueError exceptions and dropped records matching that exact format\. Verified against 4 quoted record\(s\)\.
+- Root cause: A code change in carrier\-ingestion\-service removed dateutil\.parser and replaced it with a strict datetime\.strptime pattern that fails on payloads containing milliseconds\.
+- Confidence rationale: Code change explicitly shows the removal of flexible parsing in favor of a strict format\, and log entries confirm runtime ValueErrors dropping records\, leading directly to 0 rows in BigQuery and the dbt assertion failure\. Verified against 4 quoted record\(s\)\.
 - Root cause evidence: [8278840e-f62b-56e7-8f10-7f8e0391f717](#evidence-8278840e-f62b-56e7-8f10-7f8e0391f717)
-- Causal claim: carrier\-ingestion\-service was deployed with a strict datetime parsing format missing millisecond support\. ([8278840e-f62b-56e7-8f10-7f8e0391f717](#evidence-8278840e-f62b-56e7-8f10-7f8e0391f717))
-- Causal claim: Incoming carrier payloads with milliseconds failed parsing and were dropped by the ingestion service\. ([61eb6bc3-1551-5bca-bd59-5af50826ebe0](#evidence-61eb6bc3-1551-5bca-bd59-5af50826ebe0))
-- Causal claim: BigQuery load resulted in zero inserted rows for stg\_carrier\_events\. ([921073b0-640d-5005-add1-df3a0ce508ee](#evidence-921073b0-640d-5005-add1-df3a0ce508ee))
-- Causal claim: dbt test failed due to zero rows in warehouse\_staging\.stg\_carrier\_events\. ([83a2bf3b-c9f6-5a17-baa0-bd48ced26f03](#evidence-83a2bf3b-c9f6-5a17-baa0-bd48ced26f03))
+- Causal claim: The carrier\-ingestion\-service code was modified to use strict datetime parsing without millisecond support\. ([8278840e-f62b-56e7-8f10-7f8e0391f717](#evidence-8278840e-f62b-56e7-8f10-7f8e0391f717))
+- Causal claim: Incoming carrier payloads containing milliseconds caused parsing errors\, dropping the records\. ([61eb6bc3-1551-5bca-bd59-5af50826ebe0](#evidence-61eb6bc3-1551-5bca-bd59-5af50826ebe0))
+- Causal claim: Zero rows were loaded into the staging table\, causing the downstream dbt minimum row count assertion test to fail\. ([921073b0-640d-5005-add1-df3a0ce508ee](#evidence-921073b0-640d-5005-add1-df3a0ce508ee), [83a2bf3b-c9f6-5a17-baa0-bd48ced26f03](#evidence-83a2bf3b-c9f6-5a17-baa0-bd48ced26f03))
 - Causal link d31d792b-c30b-5982-b136-8f4b5ce8fe36 → 07f0d53c-34c9-54ff-9400-2ae1482c3284: [8278840e-f62b-56e7-8f10-7f8e0391f717](#evidence-8278840e-f62b-56e7-8f10-7f8e0391f717)
 - Causal link 07f0d53c-34c9-54ff-9400-2ae1482c3284 → 6a7fb0f0-90e2-53b9-bc63-8e6d3d619dfa: [8278840e-f62b-56e7-8f10-7f8e0391f717](#evidence-8278840e-f62b-56e7-8f10-7f8e0391f717), [61eb6bc3-1551-5bca-bd59-5af50826ebe0](#evidence-61eb6bc3-1551-5bca-bd59-5af50826ebe0)
-- Causal link 6a7fb0f0-90e2-53b9-bc63-8e6d3d619dfa → fabbaa34-7770-557e-b2f6-788f7069a8a3: [61eb6bc3-1551-5bca-bd59-5af50826ebe0](#evidence-61eb6bc3-1551-5bca-bd59-5af50826ebe0), [921073b0-640d-5005-add1-df3a0ce508ee](#evidence-921073b0-640d-5005-add1-df3a0ce508ee)
-- Causal link fabbaa34-7770-557e-b2f6-788f7069a8a3 → 1d679c98-8aa5-5b0a-9b5a-839e8384404a: [921073b0-640d-5005-add1-df3a0ce508ee](#evidence-921073b0-640d-5005-add1-df3a0ce508ee), [83a2bf3b-c9f6-5a17-baa0-bd48ced26f03](#evidence-83a2bf3b-c9f6-5a17-baa0-bd48ced26f03)
-- Causal link 1d679c98-8aa5-5b0a-9b5a-839e8384404a → b1659d9b-f40c-59b3-aa08-5973dcb3ef00: [83a2bf3b-c9f6-5a17-baa0-bd48ced26f03](#evidence-83a2bf3b-c9f6-5a17-baa0-bd48ced26f03), [68776708-b3fe-5335-b9f1-a3bdecbc9a6b](#evidence-68776708-b3fe-5335-b9f1-a3bdecbc9a6b)
+- Causal link 6a7fb0f0-90e2-53b9-bc63-8e6d3d619dfa → fabbaa34-7770-557e-b2f6-788f7069a8a3: [61eb6bc3-1551-5bca-bd59-5af50826ebe0](#evidence-61eb6bc3-1551-5bca-bd59-5af50826ebe0), [921073b0-640d-5005-add1-df3a0ce508ee](#evidence-921073b0-640d-5005-add1-df3a0ce508ee), [83a2bf3b-c9f6-5a17-baa0-bd48ced26f03](#evidence-83a2bf3b-c9f6-5a17-baa0-bd48ced26f03)
+- Causal link fabbaa34-7770-557e-b2f6-788f7069a8a3 → b1659d9b-f40c-59b3-aa08-5973dcb3ef00: [921073b0-640d-5005-add1-df3a0ce508ee](#evidence-921073b0-640d-5005-add1-df3a0ce508ee), [83a2bf3b-c9f6-5a17-baa0-bd48ced26f03](#evidence-83a2bf3b-c9f6-5a17-baa0-bd48ced26f03), [68776708-b3fe-5335-b9f1-a3bdecbc9a6b](#evidence-68776708-b3fe-5335-b9f1-a3bdecbc9a6b)
 
 ## Dependency radius
 - Origin: carrier\-ingestion\-service
@@ -58,33 +56,52 @@ Approval records a decision. It never applies the change.
 
 ### code at src\/parsers\/carrier\_payloads\.py
 
-Update the carrier payload timestamp parser to support ISO 8601 strings with optional fractional seconds \(milliseconds\)\.
+Restore the flexible dateutil\.parser method in carrier\-ingestion\-service to correctly parse timestamps containing milliseconds\.
+
+**Why this change:** Reverting the strict strptime change back to dateutil\.parser\.parse directly resolves the ValueError on payloads with milliseconds by allowing flexible timestamp parsing\, which is the exact behavior before the regression\.
 
 Proposed patch (not applied):
 
 ```diff
-diff --git a/src/parsers/carrier_payloads.py b/src/parsers/carrier_payloads.py
-index f39210c..a81920b 10064
 --- a/src/parsers/carrier_payloads.py
 +++ b/src/parsers/carrier_payloads.py
-@@ -18,7 +18,7 @@ def parse_event_timestamp(ts_str: str) -> datetime:
+@@ -18,7 +18,7 @@
 -    return datetime.strptime(ts_str, "%Y-%m-%dT%H:%M:%S")
-+    return datetime.fromisoformat(ts_str.replace('Z', '+00:00'))
++    return dateutil.parser.parse(ts_str)
 ```
+
+Patch check: Matches the retrieved records
+- All 1 removed\/context line\(s\) matched retrieved records\.
 
 - Evidence: [8278840e-f62b-56e7-8f10-7f8e0391f717](#evidence-8278840e-f62b-56e7-8f10-7f8e0391f717)
 - Impacted components: carrier\-ingestion\-service\, dbt
 
 Risks:
-- Ensure fromisoformat handles all expected variant timestamp strings from carriers\.
+- External dependency dateutil must be present in the service environment\.
+- Potential performance overhead of dateutil\.parser compared to strptime\.
 
 Validation:
-- Run unit tests for carrier payload parsing with timestamps containing milliseconds\.
-- Verify carrier\-ingestion\-service successfully ingests payloads without dropping records\.
+- Run unit tests for carrier payload parsing\, expecting all timestamp formats including milliseconds to pass successfully\.
+- Verify that carrier ingestion logs no longer contain ValueError exceptions for timestamp parsing\.
 
 Rollback:
-- Revert commit df82a1c8b3e2110a901824719280a9f1238914ba to restore dateutil parser\.
+- Revert src\/parsers\/carrier\_payloads\.py back to using datetime\.strptime\.
 
+
+## Guard against a repeat
+
+**Stops timestamp parsing failure by ensuring payload strings with milliseconds can be successfully read.** Proposed only. Nothing was installed.
+
+- Watches: src\/parsers\/carrier\_payloads\.py
+- Setting or field: ts\_str
+- Must read values like: 2026\-12\-20T08\:22\:14\.301Z
+
+Proven on this incident's own records ([8278840e-f62b-56e7-8f10-7f8e0391f717](#evidence-8278840e-f62b-56e7-8f10-7f8e0391f717)):
+- Version before the change: lets it through
+- Version that failed: stops it
+- Proposed fix: lets it through
+
+It would have stopped this incident 75 minutes before the first alert.
 
 ## Timeline
 - 2026-12-20T06:15:00+00:00 · dbt · change record from dbt ([68776708-b3fe-5335-b9f1-a3bdecbc9a6b](#evidence-68776708-b3fe-5335-b9f1-a3bdecbc9a6b))
@@ -163,17 +180,41 @@ None recorded.
 
 ## Usage
 
-- Total model calls: 2
+- Total model calls: 8
 - Total tool calls: 8
 - Provider: deterministic · model playbook\-v1
   - Prompt version: playbook\-1
   - Model calls: 0 · tool calls: 8
-  - Elapsed: 5 ms
+  - Elapsed: 8 ms
 - Provider: gemini · model gemini\-3\.1\-flash\-lite
-  - Prompt version: reason\-v3
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 1598 ms
+  - Elapsed: 2229 ms
 - Provider: gemini · model gemini\-3\.5\-flash\-lite
-  - Prompt version: reason\-v3
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 5100 ms
+  - Elapsed: 4390 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 1704 ms
+- Provider: openrouter · model nvidia\/nemotron\-3\.5\-lightning\:free
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 44 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 1172 ms
+- Provider: openrouter · model nvidia\/nemotron\-3\.5\-lightning\:free
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 47 ms
+- Provider: openrouter · model nvidia\/nemotron\-3\.5\-lightning\:free
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 48 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 3799 ms

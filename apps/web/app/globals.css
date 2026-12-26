@@ -755,6 +755,52 @@ a.tag:focus-visible .tag-peek {
   white-space: pre-wrap;
 }
 
+.guard-lead {
+  margin-top: 0.875rem;
+}
+
+.guard-checks {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 0.625rem;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+}
+
+.guard-checks li {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.guard-checks .guard-passes {
+  color: var(--supported);
+}
+
+.guard-checks .guard-blocked {
+  color: var(--fault);
+}
+
+.guard-choice {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.guard-choice input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.15rem;
+}
+
 .checklists {
   display: grid;
   gap: 1rem;

@@ -1,6 +1,6 @@
 # Causivern
 
-**Find what broke first.** Causivern investigates data-platform incidents, traces them back to the change that started them, and shows the record behind every step. A person decides what happens next.
+**Find what broke first, and stop it from breaking again.** Causivern traces a data-platform incident back to the change that started it and shows the record behind every step. Then it leaves a guard: a small check, proven on the incident's own records, that stops the same kind of failure next time. A person decides what happens next.
 
 [![Quality](https://github.com/Harsha-code-per/causivern/actions/workflows/quality.yml/badge.svg)](https://github.com/Harsha-code-per/causivern/actions/workflows/quality.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
@@ -15,7 +15,7 @@ Built for the Shaastra 2027 FedEx Hackathon at IIT Madras.
 
 When a data pipeline breaks, the alert usually fires far from the cause. In one incident in this repository, Airflow reports stale shipment quotes at 08:45. Airflow is fine. The cause is a config change 93 minutes earlier, in another service, that cut an API limit from 5000 requests a minute to 60.
 
-Causivern read the ten records, tested three explanations and [named that change in 15 seconds](docs/evidence/api-rate-limit/package.md), using free models.
+Causivern read the ten records, tested four explanations and [named that change in 16 seconds](docs/evidence/api-rate-limit/package.md), using free models.
 
 ## Try it in a minute
 
@@ -27,7 +27,16 @@ It is built for the data engineer on call. [Who it is for and how it sustains it
 
 ## Results
 
-Another model wrote 18 incidents from the problem statement alone. It never saw our code. Causivern had to name the exact component where each one began, or recognise a false alarm.
+**On incidents it had never seen, Causivern named the right component in 32 of 36 first tries.** Other AI models wrote two sets from the problem statement alone. They never saw our code. Causivern had to name the exact component where each incident began, or recognise a false alarm.
+
+| First try | Right component | Right failure class | Playbooks only, right component |
+|---|---:|---:|---:|
+| First set | 15 of 17 | 8 of 17 | 5 of 18 |
+| Second set, written after the code was frozen | **17 of 19** | 10 of 19 | 5 of 19 |
+
+**Do the guards work?** On the second set, 10 of 17 real incidents got a guard, 5 of them proven on every version. Every guard stops the failure it was written for. Then another model wrote new versions the guards had never seen: they stopped 16 of 30 new forms of the failure, and let 14 of 20 harmless edits through. A second run of the same set, not blind, got 15 of 19 components and 9 of 17 guards. [Every miss, and why](docs/evaluation-report.md#guards).
+
+**All runs of the first set.** We used it to find and fix bugs, so only run 1 is blind:
 
 | Run | Right component | Right failure class | Confident and wrong | Median time |
 |---|---:|---:|---:|---:|
@@ -36,8 +45,23 @@ Another model wrote 18 incidents from the problem statement alone. It never saw 
 | Live run 2 | 15 of 18 | 8 of 18 | 1 | 23 s |
 | Live run 3 | **18 of 18** | **12 of 18** | **0** | 11 s |
 | Live run 4, also states impact and links | 16 of 18 | 10 of 18 | 1 | 24 s |
+| Live run 5, before the fix step | 17 of 18 | 8 of 18 | 1 | 14 s |
+| Live run 6, with the fix step | 16 of 18 | 11 of 18 | 1 | 67 s |
+| **Live run 7, before guards were added** | **17 of 18** | **11 of 18** | 1 | 31 s |
 
-Runs 1 and 2 exposed bugs that we fixed before run 3, so runs 3 and 4 are not blind. Run 1 is the fair figure for a first encounter. In run 4 the models also had to state the impact and the links between systems, and one planned maintenance window was called an incident. The code now refuses that answer; we have not repeated all 18 since. Run 1 has 17 cases because one had not been written yet. All four cost nothing. [How this was measured](docs/evaluation-report.md).
+A difference of one or two cases between runs is normal variation. Run 1 has 17 cases because one had not been written yet. All seven cost nothing. [How this was measured](docs/evaluation-report.md).
+
+**The proposed fixes** were scored on the 16 incidents that need one, by code, against expected fixes the product never sees:
+
+| Check | Run 5, before the fix step | Run 7 |
+|---|---:|---:|
+| Right place | 13 of 16 | 16 of 16 |
+| Contains the needed change | 12 of 16 | 12 of 16 |
+| Patch checked against the records, or none needed | 0 of 16 | 13 of 16 |
+| Gives a reason | 0 of 16 | 16 of 16 |
+| False alarms left without a patch | 1 of 2 | 2 of 2 |
+
+No person has rated these fixes yet.
 
 ## Quick start
 
@@ -85,6 +109,13 @@ uv run python -m demo.platform break wrong-join
 uv run python -m demo.platform investigate
 ```
 
+Then install the guard and break it the same way again. The run stops before anything is loaded:
+
+```bash
+uv run python -m demo.platform install-guard
+uv run python -m demo.platform break wrong-join
+```
+
 The four faults make the real check fail and write an alert; the fifth, planned maintenance, is a false alarm. The investigator only receives the archive packed from `export/`, which never names the injected choice. See the [platform README](demo/platform/README.md) for every choice.
 
 ## How it works
@@ -96,7 +127,10 @@ flowchart LR
     C --> D["Test<br/>search for proof or disproof"]
     D --> E["Check<br/>code verifies every quote"]
     E -->|not proven| C
-    E --> F["Approval package<br/>cause, evidence, fix, trace"]
+    E -->|proven| H["Fix<br/>patch, reason, risks, rollback"]
+    H --> I["Check the patch<br/>code compares it with the records"]
+    I --> J["Guard<br/>a check that code proves<br/>on the same records"]
+    J --> F["Approval package<br/>cause, evidence, fix, guard, trace"]
     F --> G["Decide<br/>a person"]
 ```
 
@@ -104,7 +138,9 @@ flowchart LR
 2. **Ask.** A model lists competing explanations and the searches that could prove or refute each one.
 3. **Test.** Causivern runs those searches, and the model quotes a record for every claim it makes.
 4. **Check.** Code, not the model, confirms that each quote is really in the record. The model gets one retry. If the cause is still not proven, Causivern withholds it and says what is missing.
-5. **Decide.** A person approves, rejects or asks for more. Nothing is ever applied.
+5. **Fix.** A separate step reads the most relevant records at full retrieved length (up to 4,000 characters each) and writes the smallest fix, with its reason, risks, validation and rollback. Code then checks that every line the patch removes or keeps is really in the records. A patch that fails twice is dropped.
+6. **Guard.** Causivern writes a small check for the place that failed. Code runs it on the version that worked, the version that failed and the fix. A guard that lets the failure through, or stops a working version, is never shown. [How guards work](docs/guards.md).
+7. **Decide.** A person approves, rejects or asks for more, and accepts the guard or not. Nothing is ever applied or installed.
 
 If no model answers, nine generic playbooks and an `unknown` fallback take over, so an investigation always ends in an honest result.
 
@@ -115,8 +151,9 @@ If no model answers, nine generic playbooks and an `unknown` fallback take over,
 | Observe | Incident or false alarm, grouped alerts, failure class, severity, business impact, first affected component, affected parts downstream |
 | Investigate | Competing hypotheses, evidence for and against, dependencies, timeline, full tool trace |
 | Diagnose | Symptom, root cause and its location, causal chain, confidence, missing evidence |
-| Recommend | Smallest proposed change with its risk, impact, validation and rollback |
-| Review | Approve, reject or request more investigation, with an audit record |
+| Recommend | Smallest proposed change with its reason, patch check, risks, validation and rollback |
+| Prevent | A guard against a repeat, with the result on each version and how long before the alert it would have stopped the failure |
+| Review | Approve, reject or request more investigation. The decision, reviewer, time and reason are in the JSON and Markdown packages |
 
 ### What goes in, and what comes out
 
@@ -146,7 +183,7 @@ See [security verification](docs/security-verification.md) and [zero-cost operat
 | Page | Access | What it shows |
 |---|---|---|
 | [`/`](https://causivern.vercel.app) | Public | One recorded incident, told from its alert back to its cause |
-| [`/demo`](https://causivern.vercel.app/demo) | Public | Nine recorded agent runs with step-by-step replay, plus three small samples |
+| [`/demo`](https://causivern.vercel.app/demo) | Public | Ten recorded agent runs with step-by-step replay, plus three small samples |
 | [`/proof`](https://causivern.vercel.app/proof) | Public | Every result, including the earlier, worse runs |
 | `/signup`, `/signin` | Public | Create an account or sign in |
 | `/workspace` | Account | Your own incidents: upload one, watch it being investigated, record a decision |
@@ -218,7 +255,7 @@ Tests use synthetic data and block network sockets. Reproduce the results with `
 | [`apps/api`](apps/api) | FastAPI service |
 | [`apps/web`](apps/web) | Next.js site and workspace |
 | [`evaluations`](evaluations) | Test incidents, scoring and recorded results |
-| [`docs/evidence`](docs/evidence) | Nine investigations with approval packages and reasoning traces |
+| [`docs/evidence`](docs/evidence) | Ten investigations with approval packages and reasoning traces |
 | [`demo/platform`](demo/platform/README.md) | Small breakable parcel pipeline for live demos |
 
 ## Documentation
@@ -226,19 +263,23 @@ Tests use synthetic data and block network sockets. Reproduce the results with `
 | For judges | For engineers |
 |---|---|
 | [Design document](docs/design-document.md) (4 pages) | [Architecture](docs/architecture.md) and [contracts](docs/contracts.md) |
+| [Guards](docs/guards.md) | [Free model routing](docs/model-pool.md) |
 | [Evaluation report](docs/evaluation-report.md) | [How an investigation works](docs/investigation.md), and how to extend it |
 | [Model and usage declaration](docs/usage-declaration.md) | [Incident bundle format](docs/bundles.md) |
-| [Security verification](docs/security-verification.md) | [Free model routing](docs/model-pool.md) |
+| [Security verification](docs/security-verification.md) | [Accessibility](ACCESSIBILITY.md) |
 | [Product and business model](docs/product.md) | [Deployment and recovery](docs/deployment.md) |
-| [Level 1 checklist](docs/level1-submission.md) | [Security policy](SECURITY.md) |
+| [Submission checklist](docs/level1-submission.md) | [Security policy](SECURITY.md) |
 | [Competition requirements](docs/requirements.md) | [Contributing](CONTRIBUTING.md) and [agent rules](AGENTS.md) |
 
 ## Limits
 
 - Every incident here is synthetic. None came from a real company or from the organizers.
 - Live results vary with the free models available that day.
-- Failure class is weaker than root cause. All six misses in run 3 were on the right component, and several labels overlap.
-- Results move between runs: the last two named 18 and 16 of 18 components.
+- Failure class is weaker than root cause: 11 of 18 on the submitted code. Several labels overlap.
+- Results move between runs: from 15 to 18 components.
+- The patch check proves that a patch fits the records. It cannot prove that the new lines are right, so a person must review them.
+- A guard watches one place for one kind of failure. Many are only partly proven, because the records hold no version from before the change.
+- People's addresses are masked before a model sees them. A service account keeps its short name, without its project.
 - Masking finds common patterns. Other sensitive content needs source-specific rules.
 - Accounts have no password reset, email check or self-service deletion yet.
 - A manual screen-reader review is still to be done. Automated accessibility checks pass.

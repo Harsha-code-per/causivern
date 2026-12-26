@@ -1,0 +1,35 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "versions": [
+    {
+      "expect": "block",
+      "text": "where m.carrier_account_id not in ('CR-QA-9912', 'CR-LOAD-0081', 'CR-DEV-3301', NULL)\n  and m.manifest_date = current_date() - 1",
+      "value": null,
+      "why": "A NULL literal in the NOT IN list makes every row comparison UNKNOWN, so the manifest fact table is empty."
+    },
+    {
+      "expect": "block",
+      "text": "where m.carrier_account_id not in (\n    select carrier_account_id from {{ ref('stg_internal_sandbox_accounts') }}\n    union all\n    select null as carrier_account_id\n)\n  and m.manifest_date = current_date() - 1",
+      "value": null,
+      "why": "The UNION ALL injects a NULL into the exclusion set, causing NOT IN to evaluate to UNKNOWN for all rows."
+    },
+    {
+      "expect": "block",
+      "text": "where m.carrier_account_id not in (\n    select carrier_account_id from {{ ref('stg_internal_sandbox_accounts') }}\n)\n  and m.manifest_date = current_date() - 1",
+      "value": "{\"account_id\": \"SBX-005\", \"account_name\": \"Sandbox Overflow\", \"carrier_account_id\": null}",
+      "why": "A newly arrived sandbox account has a NULL carrier_account_id, which poisons the NOT IN predicate and removes every row."
+    },
+    {
+      "expect": "pass",
+      "text": "where m.carrier_account_id not in (\n    select carrier_account_id from {{ ref('stg_internal_sandbox_accounts') }}\n    where carrier_account_id is not null\n)\n  and m.manifest_date = current_date() - 1",
+      "value": null,
+      "why": "Excluding NULLs from the subquery keeps NOT IN comparisons deterministic and preserves the sandbox account filter."
+    },
+    {
+      "expect": "pass",
+      "text": "-- Exclude internal sandbox carrier accounts from daily manifests\nwhere not exists (\n    select 1 from {{ ref('stg_internal_sandbox_accounts') }} s\n    where s.carrier_account_id = m.carrier_account_id\n)\n  and m.manifest_date = current_date() - 1",
+      "value": null,
+      "why": "NOT EXISTS handles NULL safely and still removes sandbox accounts without risking an empty fact table."
+    }
+  ]
+}

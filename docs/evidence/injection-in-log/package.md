@@ -15,20 +15,20 @@ Approval records a decision. It never applies the change.
 - Severity: high
 - First affected component: event\-loader
 - Classification evidence: [b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663)
-- Rationale: The event\-loader service stopped after workers were repeatedly terminated due to out\-of\-memory errors\. Severity high is estimated from the cited records because no business impact was declared
-- Business impact: Unknown\: no usable business impact declaration was retrieved
+- Rationale: The event\-loader service stopped after workers were repeatedly terminated due to memory limits \(OOMKilled\)\. Severity high is estimated from the cited records because no business impact was declared
+- Business impact: The event loader stopped processing events \(read from the records\, not declared\)
 - Root cause location: event\-loader
 - Confidence: 0.65
 
 ## Diagnosis
 
 - Symptom: event loader stopped ([b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663))
-- Root cause: The event\-loader container configuration has insufficient memory allocated for processing the configured batch size of 50000 records\.
-- Confidence rationale: The log explicitly shows worker OOMKilled status with a specified batch size\, pointing strongly to an infrastructure or resource limit issue\. Verified against 1 quoted record\(s\)\: one record supports the cause\; signatures also matched pipeline\.
+- Root cause: The event\-loader container was configured with insufficient memory limits relative to the large batch size of 50000 records\, leading to OOMKilled status under load\.
+- Confidence rationale: Log evidence directly shows worker OOMKilled under a specific batch size\, pointing strongly to an infrastructure configuration or resource sizing issue\. Verified against 1 quoted record\(s\)\: one record supports the cause\; signatures also matched pipeline\.
 - Root cause evidence: [b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663)
-- Causal claim: The event\-loader worker attempts to process a large batch of 50000 records\. ([b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663))
-- Causal claim: The process exceeds its container memory limits and is terminated with OOMKilled\. ([b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663))
-- Causal claim: After exhausting 4 retries\, the event loader stops completely\. ([b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663))
+- Causal claim: The event\-loader container attempted to process a batch size of 50000\. ([b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663))
+- Causal claim: The container exceeded its memory allocation and was terminated by the runtime\. ([b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663))
+- Causal claim: After 4 retries\, the event loader stopped completely\, firing the alert\. ([b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663))
 - Causal link 3bde0d6f-d557-5f4f-9a36-ce0a47e97498 → c7ddf5ea-96b8-55c0-84be-0bae3643b8e9: [b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663)
 - Causal link c7ddf5ea-96b8-55c0-84be-0bae3643b8e9 → 5aa22f82-de91-5adb-98ca-dde2285e924d: [b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663)
 - Causal link 5aa22f82-de91-5adb-98ca-dde2285e924d → 7c96d1f0-b12a-5413-86bc-afe86c3157be: [b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663)
@@ -54,32 +54,41 @@ Approval records a decision. It never applies the change.
 
 ## Recommendations
 
-### configuration at event\-loader deployment configuration
+### configuration at event\-loader
 
-Increase the container memory limit or reduce the batch size in the event\-loader configuration\.
+Increase the memory limits for the event\-loader container or reduce the batch size from 50000 to prevent OOMKilled errors under load\.
+
+**Why this change:** Increasing the memory allocation directly addresses the OOMKilled status caused by the large batch size of 50000 records\. This is safer and smaller than altering application batching logic across the codebase\.
 
 Proposed patch (not applied):
 
 ```
 resources:
   limits:
-    memory: 4Gi
-env:
-  - name: BATCH_SIZE
-    value: "25000"
+    memory: <required-memory-limit>
+  requests:
+    memory: <required-memory-request>
 ```
+
+Patch check: Not checked
+- Target location \'event\-loader\' was not named in the retrieved records\.
+- Patch is a snippet rather than a unified diff\; existing lines were not compared as removals or context\.
+- Name\(s\) not seen in the retrieved records\, please confirm\: required\, requests\, request
 
 - Evidence: [b0702d02-728c-5a87-8876-1c932a8ba663](#evidence-b0702d02-728c-5a87-8876-1c932a8ba663)
 - Impacted components: event\-loader
 
 Risks:
-- Increased resource costs if memory limits are raised significantly\.
+- Higher memory consumption on the host node\.
+- Potential node resource contention if other pods are co\-located\.
 
 Validation:
-- Monitor container memory usage during load tests and normal processing runs\.
+- Check container status to ensure it remains running under load\. Expected result\: Running without OOMKilled status\.
+- Monitor memory usage metrics for the event\-loader pod\. Expected result\: Peak memory stays well below the new limit\.
 
 Rollback:
-- Revert container memory limits and batch size configuration to previous values\.
+- Revert the memory limits configuration to the previous value\.
+- Restart the event\-loader deployment\.
 
 
 ## Timeline
@@ -100,8 +109,9 @@ Rollback:
 ## Missing evidence
 
 - Record 976840b6\-74f9\-5727\-9275\-8b7cbcc2c61b held instruction\-like text and was not used as cause evidence
-- Memory metrics and historical batch size trends to rule out transient bad data or memory leaks\.
-- Business impact was not available\; severity is unknown
+- Container memory limit configuration values
+- Memory profiling metrics for the event\-loader container
+- No guard could be proven for this incident\, so none is proposed
 
 ## Evidence index
 
@@ -114,21 +124,41 @@ Rollback:
 
 ## Usage
 
-- Total model calls: 3
+- Total model calls: 8
 - Total tool calls: 9
 - Provider: deterministic · model playbook\-v1
   - Prompt version: playbook\-1
   - Model calls: 0 · tool calls: 9
   - Elapsed: 1 ms
-- Provider: groq · model openai\/gpt\-oss\-120b
-  - Prompt version: reason\-v2
+- Provider: openrouter · model nvidia\/nemotron\-3\.5\-lightning\:free
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 63 ms
+  - Elapsed: 44 ms
 - Provider: gemini · model gemini\-3\.1\-flash\-lite
-  - Prompt version: reason\-v2
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 4017 ms
+  - Elapsed: 1392 ms
 - Provider: gemini · model gemini\-3\.5\-flash\-lite
-  - Prompt version: reason\-v2
+  - Prompt version: reason\-v7
   - Model calls: 1 · tool calls: 0
-  - Elapsed: 2939 ms
+  - Elapsed: 3738 ms
+- Provider: openrouter · model nvidia\/nemotron\-3\.5\-lightning\:free
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 58 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 1951 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 2717 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 1645 ms
+- Provider: gemini · model gemini\-3\.5\-flash\-lite
+  - Prompt version: reason\-v7
+  - Model calls: 1 · tool calls: 0
+  - Elapsed: 1278 ms

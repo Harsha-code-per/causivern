@@ -76,9 +76,25 @@ def fix(prompt: str, **overrides: Any) -> dict[str, Any]:
     } | overrides
 
 
+def guard(prompt: str, **overrides: Any) -> dict[str, Any]:
+    """A guard that code cannot prove, so the package has none."""
+    return {
+        "title": "Stop a memory limit that is too low",
+        "kind": "limit",
+        "place": "orders-extract",
+        "change_ref": "none",
+    } | overrides
+
+
+def is_guard(prompt: str) -> bool:
+    return prompt.startswith("You write one guard for a solved incident")
+
+
 def answer(prompt: str) -> dict[str, Any]:
     if is_plan(prompt):
         return plan()
+    if is_guard(prompt):
+        return guard(prompt)
     return fix(prompt) if is_fix(prompt) else diagnosis(prompt)
 
 

@@ -1,0 +1,120 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-data-quality-2",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "dbt-cloud",
+        "observed_at": "2026-12-20T07:15:00Z",
+        "summary": "dbt Cloud test failure: accept_values on fct_deliveries.hazardous_materials_flag; 892 rejected rows"
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "alert",
+        "component": "dbt-cloud",
+        "observed_at": "2026-12-20T07:15:00Z",
+        "content": "[ALERT] dbt Cloud job `logistics-prod-daily` (run #20241220-0700)\nTest failure: `accept_values` on model `fct_deliveries`, column `hazardous_materials_flag`\nExpected values: [true, false]\nFound null/rejected rows: 892\nSeverity: critical\nTriggered at: 2026-12-20T07:14:58Z"
+      },
+      {
+        "source_id": "r2",
+        "source": "execution",
+        "component": "dbt",
+        "observed_at": "2026-12-20T07:18:00Z",
+        "content": "$ dbt run --models fct_deliveries --select test\n10:17:42  Running with dbt=1.8.2\n10:17:45  [WARNING] Model `fct_deliveries` unchanged since 2026-12-18T22:10:00Z\n10:17:48  Test `accept_values_hazardous_materials_flag` ...\n10:17:50  FAILED [892]  (--warn-error)\n10:17:51  Compiled SQL: SELECT COUNT(*) FROM `logistics_prod.fct_deliveries` WHERE hazardous_materials_flag IS NULL"
+      },
+      {
+        "source_id": "r3",
+        "source": "metadata",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T07:20:00Z",
+        "content": "bq show --format=json logistics_prod:fct_deliveries\n{\n  \"schema\": {\n    \"fields\": [\n      {\"name\": \"shipment_id\", \"type\": \"STRING\", \"mode\": \"REQUIRED\"},\n      {\"name\": \"hazardous_materials_flag\", \"type\": \"BOOL\", \"mode\": \"NULLABLE\"}\n    ]\n  },\n  \"modified\": \"2026-11-05T14:22:00Z\"\n}"
+      },
+      {
+        "source_id": "r4",
+        "source": "change",
+        "component": "gke",
+        "observed_at": "2026-12-20T06:05:00Z",
+        "content": "kubectl rollout status deployment/delivery-enricher -n logistics\ndeployment \"delivery-enricher\" successfully rolled out\nNew revision: delivery-enricher-v7 (image gcr.io/freightnet/delivery-enricher:1.4.2)\nPods: 4/4 available, 0 crashing"
+      },
+      {
+        "source_id": "r5",
+        "source": "change",
+        "component": "dbt",
+        "observed_at": "2026-12-20T05:35:00Z",
+        "content": "git diff origin/main..pr-1427\n--- a/models/marts/fct_deliveries.sql\n+++ b/models/marts/fct_deliveries.sql\n@@ -42,7 +42,7 @@\n -- no logic change to hazardous_materials_flag\n-  -- TODO: revisit hazmat source mapping\n+  -- TODO: revisit hazmat source mapping (Q1)"
+      },
+      {
+        "source_id": "r6",
+        "source": "source_data",
+        "component": "pubsub",
+        "observed_at": "2026-12-20T06:45:12Z",
+        "content": "messageId: msg-7f3a9c1e\npublishTime: 2026-12-20T06:45:11.123Z\ntopic: projects/freightnet/topics/delivery-events\nattributes:\n  carrier: hazmatexpress\ndata: {\n  \"schema_version\": \"12\",\n  \"shipment_id\": \"HME-8842\",\n  \"event_type\": \"delivery_confirmed\",\n  \"hazmat\": \"yes\",\n  \"gross_weight_kg\": 1240.5\n}"
+      },
+      {
+        "source_id": "r7",
+        "source": "source_data",
+        "component": "pubsub",
+        "observed_at": "2026-12-20T06:48:33Z",
+        "content": "messageId: msg-2b8d4e6f\npublishTime: 2026-12-20T06:48:32.456Z\ntopic: projects/freightnet/topics/delivery-events\nattributes:\n  carrier: hazmatexpress\ndata: {\n  \"schema_version\": \"12\",\n  \"shipment_id\": \"HME-8847\",\n  \"event_type\": \"delivery_confirmed\",\n  \"hazmat\": \"no\",\n  \"gross_weight_kg\": 310.0\n}"
+      },
+      {
+        "source_id": "r8",
+        "source": "source_data",
+        "component": "pubsub",
+        "observed_at": "2026-12-20T06:46:01Z",
+        "content": "messageId: msg-9c2a1104\npublishTime: 2026-12-20T06:45:59.987Z\ntopic: projects/freightnet/topics/delivery-events\nattributes:\n  carrier: pacificcargo\ndata: {\n  \"schema_version\": \"12\",\n  \"shipment_id\": \"PC-1102\",\n  \"event_type\": \"delivery_confirmed\",\n  \"hazmat\": true,\n  \"gross_weight_kg\": 980.0\n}"
+      },
+      {
+        "source_id": "r9",
+        "source": "log",
+        "component": "dataflow",
+        "observed_at": "2026-12-20T06:50:00Z",
+        "content": "2026-12-20 06:50:00.123 INFO  Worker-7: Processing message msg-7f3a9c1e\n2026-12-20 06:50:00.145 ERROR Worker-7: Failed to insert row into logistics_prod.fct_deliveries\ncom.google.cloud.bigquery.Error: Invalid value \"yes\" for field hazardous_materials_flag of type BOOL; expected true/false\n  at com.google.cloud.bigquery.InsertRequest$Row.toEntity(InsertRequest.java:342)\n  at ...DeliveryEnricherFn.process(DeliveryEnricherFn.java:118)"
+      },
+      {
+        "source_id": "r10",
+        "source": "metric",
+        "component": "dataflow",
+        "observed_at": "2026-12-20T07:00:00Z",
+        "content": "metric_name: dataflow_worker_dlq_enqueue_count\njob: delivery-enricher\nvalue: 892\nwindow: 2026-12-20T06:45:00Z/07:00:00Z\ndelta: +892 (baseline 0)"
+      },
+      {
+        "source_id": "r11",
+        "source": "metadata",
+        "component": "schema-registry",
+        "observed_at": "2026-12-20T07:25:00Z",
+        "content": "GET /subjects/delivery-events-value/versions/12\nversion: 12\nschema: {\"type\":\"record\",\"name\":\"DeliveryEvent\",\"fields\":[{\"name\":\"hazmat\",\"type\":\"boolean\"}]}\ncompatibility: BACKWARD\nmodified: 2026-10-01T09:00:00Z"
+      },
+      {
+        "source_id": "r12",
+        "source": "log",
+        "component": "airflow",
+        "observed_at": "2026-12-20T05:00:00Z",
+        "content": "[2026-12-20 05:00:12] INFO - Task carrier_sftp_to_gcs completed successfully\n[2026-12-20 05:00:15] INFO - DAG carrier_ingestion_daily run 20261220 finished: success"
+      },
+      {
+        "source_id": "r13",
+        "source": "past_incident",
+        "component": "dbt",
+        "observed_at": "2026-11-14T03:00:00Z",
+        "content": "INC-4412: dbt test `unique_shipment_id` failed on fct_shipments after Kafka consumer re-processing produced duplicate keys\nResolved by adding a 24-hour dedup window in the enrichment job.\nStatus: closed"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "pubsub",
+    "acceptable_components": [
+      "pubsub",
+      "dataflow"
+    ],
+    "root_cause": "HazMat Express began publishing hazardous_materials_flag as the strings \"yes\" and \"no\" instead of JSON booleans, so Dataflow could not write them to the BigQuery BOOL column and the downstream dbt accepted-values test failed.",
+    "failure_class": "data_quality",
+    "is_incident": true
+  }
+}

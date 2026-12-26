@@ -424,6 +424,62 @@ class RunTrace(Contract):
         return self
 
 
+class GuardRule(Contract):
+    """One general check. Code runs it on a new version of the watched place."""
+
+    kind: Literal[
+        "value_fits",
+        "limit",
+        "not_expired",
+        "keep",
+        "forbid",
+        "access",
+        "one_of",
+    ]
+    place: Text
+    field: Text | None = None
+    good_values: tuple[Text, ...] = ()
+    bad_values: tuple[Text, ...] = ()
+    minimum: Text | None = None
+    maximum: Text | None = None
+    fragments: tuple[Text, ...] = ()
+    roles: tuple[Text, ...] = ()
+    accounts: tuple[Text, ...] = ()
+    allowed: tuple[Text, ...] = ()
+
+
+class GuardCheck(Contract):
+    version: Literal["before_change", "bad_version", "proposed_fix"]
+    result: Literal["passes", "blocked", "not_shown"]
+
+
+class Guard(Contract):
+    """A check that stops this kind of failure next time. Proposed, never installed."""
+
+    status: Literal["proven", "partly_proven"]
+    title: Text
+    rule: GuardRule
+    checks: Annotated[tuple[GuardCheck, ...], Field(min_length=3, max_length=3)]
+    minutes_before_alert: Annotated[int, Field(gt=0)] | None = None
+    missing: tuple[Text, ...] = ()
+    evidence_ids: EvidenceRefs
+
+    @model_validator(mode="after")
+    def validate_proof(self) -> Self:
+        results = {check.version: check.result for check in self.checks}
+        if len(results) != 3:
+            raise ValueError("a guard needs one result for each version")
+        if results["bad_version"] != "blocked":
+            raise ValueError("a guard must block the version that failed")
+        if "blocked" in (results["before_change"], results["proposed_fix"]):
+            raise ValueError("a guard must not block a working version")
+        if (self.status == "proven") != ("not_shown" not in results.values()):
+            raise ValueError("only a guard shown on every version is proven")
+        if self.status == "partly_proven" and not self.missing:
+            raise ValueError("a partly proven guard must say what is missing")
+        return self
+
+
 class ReviewRequest(Contract):
     model_config = ConfigDict(
         json_schema_extra={
@@ -441,9 +497,14 @@ class ReviewRequest(Contract):
     idempotency_key: UUID
     decision: Literal["approve", "reject", "request_investigation"]
     feedback: Text | None = None
+    guard_accepted: bool | None = None
 
     @model_validator(mode="after")
     def require_feedback(self) -> Self:
+        if self.guard_accepted is not None and self.decision == "request_investigation":
+            raise ValueError(
+                "a guard is decided together with an approval or rejection"
+            )
         if self.decision == "request_investigation" and self.feedback is None:
             raise ValueError("additional investigation requires feedback")
         return self
@@ -469,6 +530,7 @@ class ApprovalPackage(Contract):
     blast_radius: BlastRadius | None = None
     diagnosis: Diagnosis | None = None
     recommendations: tuple[Recommendation, ...] = ()
+    guard: Guard | None = None
     tool_events: tuple[ToolEvent, ...] = ()
     usage: tuple[Usage, ...] = ()
     missing_evidence: tuple[Text, ...] = ()
@@ -561,6 +623,8 @@ class ApprovalPackage(Contract):
         )
         for item in cited_items:
             require_refs(item.evidence_ids, evidence_ids, "evidence")
+        if self.guard:
+            require_refs(self.guard.evidence_ids, evidence_ids, "guard evidence")
         if self.blast_radius:
             require_refs(
                 self.blast_radius.evidence_ids,

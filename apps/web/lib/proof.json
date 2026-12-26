@@ -59,16 +59,84 @@
         "class_correct": 10,
         "confident_and_wrong": 1,
         "median_seconds": 24.365000000000002
+      },
+      {
+        "cases": 18,
+        "root_correct": 17,
+        "class_correct": 8,
+        "confident_and_wrong": 1,
+        "median_seconds": 14.225
+      },
+      {
+        "cases": 18,
+        "root_correct": 16,
+        "class_correct": 11,
+        "confident_and_wrong": 1,
+        "median_seconds": 67.315
+      },
+      {
+        "cases": 18,
+        "root_correct": 17,
+        "class_correct": 11,
+        "confident_and_wrong": 1,
+        "median_seconds": 30.79
       }
     ],
+    "fixes": {
+      "playbooks": {
+        "incidents": 16,
+        "mean_score": 0.4766,
+        "right_action": 10,
+        "right_target": 3,
+        "right_change": 0,
+        "patch_check_ok": 0,
+        "has_justification": 0,
+        "has_risks": 16,
+        "has_validation": 16,
+        "has_rollback": 16,
+        "false_alarms": 2,
+        "false_alarms_without_patch": 2,
+        "rated_by_a_person": 0
+      },
+      "before": {
+        "incidents": 16,
+        "mean_score": 0.6953,
+        "right_action": 16,
+        "right_target": 13,
+        "right_change": 12,
+        "patch_check_ok": 0,
+        "has_justification": 0,
+        "has_risks": 16,
+        "has_validation": 16,
+        "has_rollback": 16,
+        "false_alarms": 2,
+        "false_alarms_without_patch": 1,
+        "rated_by_a_person": 0
+      },
+      "now": {
+        "incidents": 16,
+        "mean_score": 0.9375,
+        "right_action": 15,
+        "right_target": 16,
+        "right_change": 12,
+        "patch_check_ok": 13,
+        "has_justification": 16,
+        "has_risks": 16,
+        "has_validation": 16,
+        "has_rollback": 16,
+        "false_alarms": 2,
+        "false_alarms_without_patch": 2,
+        "rated_by_a_person": 0
+      }
+    },
     "live": {
       "cases": 18,
-      "root_correct": 16,
-      "class_correct": 10,
+      "root_correct": 17,
+      "class_correct": 11,
       "confident_and_wrong": 1,
-      "median_seconds": 24.365000000000002,
-      "max_seconds": 150.34,
-      "model_calls": 73,
+      "median_seconds": 30.79,
+      "max_seconds": 111.44,
+      "model_calls": 81,
       "models": [
         "gemini/gemini-3.1-flash-lite",
         "gemini/gemini-3.5-flash-lite",
@@ -92,7 +160,7 @@
         "root_ok": true,
         "class_ok": true,
         "confidence": 0.95,
-        "seconds": 12.26
+        "seconds": 9.53
       },
       {
         "incident": "api_dependency-2",
@@ -107,7 +175,7 @@
         "root_ok": true,
         "class_ok": false,
         "confidence": 0.75,
-        "seconds": 12.92
+        "seconds": 41.88
       },
       {
         "incident": "application_framework-1",
@@ -121,8 +189,8 @@
         ],
         "root_ok": true,
         "class_ok": true,
-        "confidence": 0.9,
-        "seconds": 12.69
+        "confidence": 0.95,
+        "seconds": 9.05
       },
       {
         "incident": "data_quality-1",
@@ -137,7 +205,7 @@
         "root_ok": true,
         "class_ok": true,
         "confidence": 0.95,
-        "seconds": 26.88
+        "seconds": 18.55
       },
       {
         "incident": "data_quality-2",
@@ -146,13 +214,13 @@
           "pubsub"
         ],
         "got": [
-          "data_quality",
-          "pubsub"
+          "sql_transformation",
+          "bigquery"
         ],
-        "root_ok": true,
-        "class_ok": true,
+        "root_ok": false,
+        "class_ok": false,
         "confidence": 0.95,
-        "seconds": 21.85
+        "seconds": 19.7
       },
       {
         "incident": "false_alarm-1",
@@ -161,13 +229,13 @@
           null
         ],
         "got": [
-          "pipeline",
-          "airflow"
+          "false_alarm",
+          null
         ],
-        "root_ok": false,
-        "class_ok": false,
-        "confidence": 0.9,
-        "seconds": 17.65
+        "root_ok": true,
+        "class_ok": true,
+        "confidence": null,
+        "seconds": 49.47
       },
       {
         "incident": "false_alarm-2",
@@ -182,7 +250,7 @@
         "root_ok": true,
         "class_ok": true,
         "confidence": null,
-        "seconds": 8.38
+        "seconds": 60.34
       },
       {
         "incident": "gcp_service-1",
@@ -197,7 +265,7 @@
         "root_ok": true,
         "class_ok": false,
         "confidence": 0.95,
-        "seconds": 83.08
+        "seconds": 111.44
       },
       {
         "incident": "gcp_service-2",
@@ -212,7 +280,7 @@
         "root_ok": true,
         "class_ok": false,
         "confidence": 0.95,
-        "seconds": 112.35
+        "seconds": 14.74
       },
       {
         "incident": "identity_connectivity-1",
@@ -222,12 +290,12 @@
         ],
         "got": [
           "identity_connectivity",
-          "GKE"
+          "GCP IAM"
         ],
-        "root_ok": false,
+        "root_ok": true,
         "class_ok": true,
-        "confidence": 0.6,
-        "seconds": 150.34
+        "confidence": 0.75,
+        "seconds": 14.74
       },
       {
         "incident": "infrastructure_configuration-1",
@@ -236,13 +304,13 @@
           "gke"
         ],
         "got": [
-          "identity_connectivity",
+          "infrastructure_configuration",
           "gke"
         ],
         "root_ok": true,
-        "class_ok": false,
+        "class_ok": true,
         "confidence": 0.75,
-        "seconds": 79.75
+        "seconds": 64.08
       },
       {
         "incident": "infrastructure_configuration-2",
@@ -257,7 +325,7 @@
         "root_ok": true,
         "class_ok": false,
         "confidence": 0.9,
-        "seconds": 6.3
+        "seconds": 53.46
       },
       {
         "incident": "pipeline-1",
@@ -272,7 +340,7 @@
         "root_ok": true,
         "class_ok": false,
         "confidence": 0.75,
-        "seconds": 43.12
+        "seconds": 13.59
       },
       {
         "incident": "pipeline-2",
@@ -287,7 +355,7 @@
         "root_ok": true,
         "class_ok": false,
         "confidence": 0.75,
-        "seconds": 7.65
+        "seconds": 9.05
       },
       {
         "incident": "schema_contract-1",
@@ -301,8 +369,8 @@
         ],
         "root_ok": true,
         "class_ok": true,
-        "confidence": 0.9,
-        "seconds": 7.98
+        "confidence": 0.95,
+        "seconds": 9.39
       },
       {
         "incident": "schema_contract-2",
@@ -317,7 +385,7 @@
         "root_ok": true,
         "class_ok": true,
         "confidence": 0.95,
-        "seconds": 81.03
+        "seconds": 51.87
       },
       {
         "incident": "sql_transformation-1",
@@ -332,7 +400,7 @@
         "root_ok": true,
         "class_ok": true,
         "confidence": 0.75,
-        "seconds": 73.73
+        "seconds": 68.91
       },
       {
         "incident": "sql_transformation-2",
@@ -346,8 +414,187 @@
         ],
         "root_ok": true,
         "class_ok": true,
-        "confidence": 0.9,
-        "seconds": 67.71
+        "confidence": 0.95,
+        "seconds": 65.45
+      }
+    ]
+  },
+  "guards": {
+    "again": {
+      "root_correct": 15,
+      "guards": 9
+    },
+    "run": {
+      "cases": 19,
+      "root_correct": 17,
+      "class_correct": 10,
+      "median_seconds": 51.16
+    },
+    "incidents": 17,
+    "proven": 5,
+    "partly_proven": 5,
+    "no_guard": 7,
+    "altered_failures_stopped": [
+      16,
+      30
+    ],
+    "harmless_edits_let_through": [
+      14,
+      20
+    ],
+    "results": [
+      {
+        "id": "api_dependency-1",
+        "guard": null,
+        "kind": null,
+        "stopped": null,
+        "failures": null,
+        "let_through": null,
+        "harmless": null
+      },
+      {
+        "id": "api_dependency-2",
+        "guard": null,
+        "kind": null,
+        "stopped": null,
+        "failures": null,
+        "let_through": null,
+        "harmless": null
+      },
+      {
+        "id": "application_framework-1",
+        "guard": "partly_proven",
+        "kind": "forbid",
+        "stopped": 0,
+        "failures": 3,
+        "let_through": 2,
+        "harmless": 2
+      },
+      {
+        "id": "application_framework-2",
+        "guard": "proven",
+        "kind": "forbid",
+        "stopped": 1,
+        "failures": 3,
+        "let_through": 2,
+        "harmless": 2
+      },
+      {
+        "id": "data_quality-2",
+        "guard": null,
+        "kind": null,
+        "stopped": null,
+        "failures": null,
+        "let_through": null,
+        "harmless": null
+      },
+      {
+        "id": "gcp_service-1",
+        "guard": null,
+        "kind": null,
+        "stopped": null,
+        "failures": null,
+        "let_through": null,
+        "harmless": null
+      },
+      {
+        "id": "gcp_service-2",
+        "guard": null,
+        "kind": null,
+        "stopped": null,
+        "failures": null,
+        "let_through": null,
+        "harmless": null
+      },
+      {
+        "id": "identity_connectivity-1",
+        "guard": "proven",
+        "kind": "access",
+        "stopped": 0,
+        "failures": 3,
+        "let_through": 2,
+        "harmless": 2
+      },
+      {
+        "id": "identity_connectivity-2",
+        "guard": "partly_proven",
+        "kind": "forbid",
+        "stopped": 3,
+        "failures": 3,
+        "let_through": 0,
+        "harmless": 2
+      },
+      {
+        "id": "infrastructure_configuration-1",
+        "guard": null,
+        "kind": null,
+        "stopped": null,
+        "failures": null,
+        "let_through": null,
+        "harmless": null
+      },
+      {
+        "id": "infrastructure_configuration-2",
+        "guard": "proven",
+        "kind": "one_of",
+        "stopped": 3,
+        "failures": 3,
+        "let_through": 2,
+        "harmless": 2
+      },
+      {
+        "id": "pipeline-1",
+        "guard": "proven",
+        "kind": "one_of",
+        "stopped": 3,
+        "failures": 3,
+        "let_through": 2,
+        "harmless": 2
+      },
+      {
+        "id": "pipeline-2",
+        "guard": "partly_proven",
+        "kind": "forbid",
+        "stopped": 1,
+        "failures": 3,
+        "let_through": 2,
+        "harmless": 2
+      },
+      {
+        "id": "schema_contract-1",
+        "guard": "proven",
+        "kind": "forbid",
+        "stopped": 0,
+        "failures": 3,
+        "let_through": 2,
+        "harmless": 2
+      },
+      {
+        "id": "schema_contract-2",
+        "guard": "partly_proven",
+        "kind": "value_fits",
+        "stopped": 3,
+        "failures": 3,
+        "let_through": 0,
+        "harmless": 2
+      },
+      {
+        "id": "sql_transformation-1",
+        "guard": null,
+        "kind": null,
+        "stopped": null,
+        "failures": null,
+        "let_through": null,
+        "harmless": null
+      },
+      {
+        "id": "sql_transformation-2",
+        "guard": "partly_proven",
+        "kind": "forbid",
+        "stopped": 2,
+        "failures": 3,
+        "let_through": 0,
+        "harmless": 2
       }
     ]
   },

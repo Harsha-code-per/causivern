@@ -1,0 +1,120 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-api-dependency-1",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "airflow",
+        "observed_at": "2026-12-20T04:12:00Z",
+        "summary": "Airflow DAG eta_calculation_dag task geocode_addresses failed after 3 retries; downstream BigQuery load task skipped"
+      },
+      {
+        "source_id": "s2",
+        "source": "alert",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T04:30:00Z",
+        "summary": "BigQuery table logistics.daily_eta missing partition for 2026-12-19; data freshness SLA breached"
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "log",
+        "component": "airflow",
+        "observed_at": "2026-12-20T04:10:13Z",
+        "content": "[2026-12-20T04:10:12Z] [task_runner.py:318] INFO - Starting attempt 2 of 3 for task geocode_addresses\\n[2026-12-20T04:10:13Z] [task_runner.py:345] INFO - Traceback (most recent call last):\\n[2026-12-20T04:10:13Z] [task_runner.py:345] INFO -   File \"/home/airflow/gcs/dags/eta_calculation_dag.py\", line 114, in geocode_addresses\\n[2026-12-20T04:10:13Z] [task_runner.py:345] INFO -     resp = session.post(GEO_CODER_URL, json=payload, timeout=30)\\n[2026-12-20T04:10:13Z] [task_runner.py:345] INFO - requests.exceptions.ReadTimeout: HTTPConnectionPool(host='geo-coder-svc.default.svc.cluster.local', port=8080): Read timed out. (read timeout=30)\\n[2026-12-20T04:10:13Z] [task_runner.py:372] ERROR - Task geocode_addresses failed after 3 retries. Last exception: ReadTimeout."
+      },
+      {
+        "source_id": "r2",
+        "source": "log",
+        "component": "geo-coder-svc",
+        "observed_at": "2026-12-20T04:08:15Z",
+        "content": "2026-12-20T04:08:15.123Z [geo-coder-svc-7d8f9b2c-4x2m] level=error msg=\"external geocode API returned 429\" handler=/v1/geocode upstream=geoapi.navion.co batch_size=512 retry_after=60s\\n2026-12-20T04:08:16.456Z [geo-coder-svc-7d8f9b2c-4x2m] level=warn msg=\"upstream backpressure propagating to caller\" pending_requests=312"
+      },
+      {
+        "source_id": "r3",
+        "source": "metric",
+        "component": "geo-coder-svc",
+        "observed_at": "2026-12-20T04:06:00Z",
+        "content": "# HELP http_requests_total Total HTTP requests by handler and status code\\n# TYPE http_requests_total counter\\nhttp_requests_total{handler=\"/v1/geocode\",code=\"200\",instance=\"geo-coder-svc-7d8f9b2c-4x2m\",job=\"geo-coder-svc\"} 1420\\nhttp_requests_total{handler=\"/v1/geocode\",code=\"429\",instance=\"geo-coder-svc-7d8f9b2c-4x2m\",job=\"geo-coder-svc\"} 89\\nhttp_requests_total{handler=\"/v1/geocode\",code=\"502\",instance=\"geo-coder-svc-7d8f9b2c-4x2m\",job=\"geo-coder-svc\"} 12"
+      },
+      {
+        "source_id": "r4",
+        "source": "change",
+        "component": "delivery-eta-pipeline",
+        "observed_at": "2026-12-19T22:15:00Z",
+        "content": "diff --git a/eta-pipeline-release.yaml b/eta-pipeline-release.yaml\\nindex a1b2c3d..e4f5g6h 100644\\n--- a/eta-pipeline-release.yaml\\n+++ b/eta-pipeline-release.yaml\\n@@ -18,7 +18,7 @@ spec:\\n       containers:\\n       - name: eta-worker\\n         image: gcr.io/meridian-logistics/delivery-eta-worker:1.4.2\\n         args:\\n         - --runner=DataflowRunner\\n         - --project=meridian-logistics\\n         - --region=us-central1\\n         - --input_subscription=projects/meridian-logistics/subscriptions/eta-events\\n-        - --num_workers=4\\n-        - --max_num_workers=4\\n+        - --num_workers=32\\n+        - --max_num_workers=32\\n         - --temp_location=gs://meridian-logs-eta/temp"
+      },
+      {
+        "source_id": "r5",
+        "source": "log",
+        "component": "delivery-eta-pipeline",
+        "observed_at": "2026-12-20T03:55:30Z",
+        "content": "2026-12-20T03:55:22Z INFO  o.a.b.r.dataflow.worker.LoggingWorkerCustomReceiver - Starting work on delivery-eta-pipeline-v14\\n2026-12-20T03:55:30Z INFO  c.m.l.eta.GeoCodeFn - Submitted batch of 1024 geocode requests to geo-coder-svc (outstanding=8192)\\n2026-12-20T03:55:45Z INFO  c.m.l.eta.GeoCodeFn - Submitted batch of 1024 geocode requests to geo-coder-svc (outstanding=9216)\\n2026-12-20T03:56:01Z INFO  c.m.l.eta.GeoCodeFn - Submitted batch of 1024 geocode requests to geo-coder-svc (outstanding=10240)"
+      },
+      {
+        "source_id": "r6",
+        "source": "configuration",
+        "component": "geo-coder-svc",
+        "observed_at": "2026-12-18T10:00:00Z",
+        "content": "apiVersion: v1\\nkind: ConfigMap\\nmetadata:\\n  name: geo-coder-config\\n  namespace: default\\ndata:\\n  EXTERNAL_GEO_API_BASE_URL: \"https://geoapi.navion.co/v1\"\\n  GEO_API_RATE_LIMIT_RPS: \"10\"\\n  GEO_API_CONCURRENCY: \"5\"\\n  GEO_API_TIMEOUT_MS: \"5000\"\\n  INTERNAL_LISTEN_PORT: \"8080\""
+      },
+      {
+        "source_id": "r7",
+        "source": "log",
+        "component": "geo-coder-svc",
+        "observed_at": "2026-12-20T04:07:01Z",
+        "content": "2026-12-20T04:07:01.009Z [geo-coder-svc-7d8f9b2c-4x2m] level=warn msg=\"rate limiter rejecting request\" limiter=external_geo_api pending=42 limit_rps=10\\n2026-12-20T04:07:02.331Z [geo-coder-svc-7d8f9b2c-4x2m] level=error msg=\"upstream geocode API failure\" status=429 body='{\"error\":\"rate_limit_exceeded\",\"retry_after_seconds\":60}'\\n2026-12-20T04:07:03.110Z [geo-coder-svc-7d8f9b2c-4x2m] level=error msg=\"failed to geocode batch\" batch_id=batch-9931 error=\"context deadline exceeded\""
+      },
+      {
+        "source_id": "r8",
+        "source": "change",
+        "component": "dbt",
+        "observed_at": "2026-12-19T23:00:00Z",
+        "content": "diff --git a/models/staging/stg_shipments.sql b/models/staging/stg_shipments.sql\\nindex 1111111..2222222 100644\\n--- a/models/staging/stg_shipments.sql\\n+++ b/models/staging/stg_shipments.sql\\n@@ -22,6 +22,7 @@\\n SELECT\\n   shipment_id,\\n   carrier_scac,\\n+  scanned_at_utc\\n FROM raw.shipment_events\\n WHERE event_date = '{{ execution_date }}'"
+      },
+      {
+        "source_id": "r9",
+        "source": "log",
+        "component": "bigquery",
+        "observed_at": "2026-12-20T03:00:12Z",
+        "content": "2026-12-20T03:00:12Z job_id=bq_job_eta_load_0300 state=DONE destination_table=logistics.carrier_manifests input_bytes=3.4GB output_rows=2314567 cache_hit=false"
+      },
+      {
+        "source_id": "r10",
+        "source": "metric",
+        "component": "kafka",
+        "observed_at": "2026-12-20T04:00:00Z",
+        "content": "kafka_server_replicamanager_underreplicatedpartitions 0\\nkafka_consumer_lag{topic=\"shipment-events\",consumer_group=\"eta-calculation-group\"} 0\\nkafka_broker_topic_partition_leader_count{topic=\"shipment-events\"} 24"
+      },
+      {
+        "source_id": "r11",
+        "source": "log",
+        "component": "carrier-integration-service",
+        "observed_at": "2026-12-20T01:00:00Z",
+        "content": "2026-12-20T01:00:00Z [carrier-integration-service-5f6b7a8d-9p2q] level=info msg=\"carrier API heartbeat OK\" carrier=ocean_freight_x status=200 latency_ms=142"
+      },
+      {
+        "source_id": "r12",
+        "source": "change",
+        "component": "gke-cluster-autoscaler",
+        "observed_at": "2026-12-19T18:00:00Z",
+        "content": "2026-12-19T18:00:00Z cluster-autoscaler: event=scale-up node_pool=eta-workers-pool size=5->8 reason=routine_schedule"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "delivery-eta-pipeline",
+    "acceptable_components": [
+      "delivery-eta-worker",
+      "geo-coder-svc"
+    ],
+    "root_cause": "The delivery-eta Dataflow pipeline was rescaled from 4 to 32 workers, flooding the geo-coder service and exhausting the external geocoding API's rate limit, which caused Airflow geocoding tasks to time out and left the BigQuery ETA partition empty.",
+    "failure_class": "api_dependency",
+    "is_incident": true
+  }
+}

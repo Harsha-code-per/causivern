@@ -1,0 +1,120 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-pipeline-2",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "analytics.delivery_eta_sla",
+        "observed_at": "2026-12-20T08:05:12Z",
+        "summary": "BigQuery table analytics.delivery_eta_sla partition for 2026-12-20 08:00 UTC contains 0 rows; expected >5000. Freshness SLA breached."
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "alert",
+        "component": "analytics.delivery_eta_sla",
+        "observed_at": "2026-12-20T08:05:12Z",
+        "content": "ALERT POLICY VIOLATED: delivery_eta_sla_freshness\\nSeverity: CRITICAL\\nCondition: max(analytics.delivery_eta_sla.row_count_freshness) > 900 seconds\\nResource: bigquery_table (project=logistics-platform-prod, dataset=analytics, table=delivery_eta_sla)\\nPartition: 2026-12-20 08:00:00 UTC\\nObserved value: 0 rows, last modified 2026-12-20T07:58:12Z\\nExpected: >5000 rows by 08:00:00 UTC\\nTriggered at: 2026-12-20T08:05:12Z\\nNotification channels: [oncall-data-eng, #data-platform-alerts]"
+      },
+      {
+        "source_id": "r2",
+        "source": "execution",
+        "component": "airflow.worker",
+        "observed_at": "2026-12-20T08:02:31Z",
+        "content": "[2026-12-20T08:00:14Z] INFO - Running task: build_delivery_eta_sla (try 1 of 1)\\n[2026-12-20T08:00:14Z] INFO - Executing CALL analytics.refresh_delivery_eta('2026-12-20')\\n[2026-12-20T08:02:31Z] INFO - BigQuery job bquijob_4f3a9c2d_1902 completed: state=DONE, errorResult=None\\n[2026-12-20T08:02:31Z] INFO - Rows inserted into analytics.delivery_eta_sla: 0\\n[2026-12-20T08:02:31Z] INFO - Upstream table analytics.stg_shipment_events returned 0 rows for event_date='2026-12-20'\\n[2026-12-20T08:02:31Z] INFO - Task finished successfully. Duration: 147.2s"
+      },
+      {
+        "source_id": "r3",
+        "source": "execution",
+        "component": "dbt.runner",
+        "observed_at": "2026-12-20T08:03:14Z",
+        "content": "[2026-12-20T08:03:00Z] Running dbt build --select fct_delivery_eta+ --target prod\\n[2026-12-20T08:03:05Z] 1 of 3 START model logistics.fct_delivery_eta .................... [RUN]\\n[2026-12-20T08:03:12Z] 1 of 3 OK created table model logistics.fct_delivery_eta ......... [SELECT 0 in 0.72s]\\n[2026-12-20T08:03:13Z] 2 of 3 OK test not_null_fct_delivery_eta_delivery_id ............ [PASS]\\n[2026-12-20T08:03:14Z] 3 of 3 OK test accepted_values_fct_delivery_eta_status .......... [PASS]\\n[2026-12-20T08:03:14Z] Done. PASS=3 WARN=0 ERROR=0 SKIP=0 TOTAL=3"
+      },
+      {
+        "source_id": "r4",
+        "source": "log",
+        "component": "bigquery.job",
+        "observed_at": "2026-12-20T08:02:51Z",
+        "content": "Job ID: bquijob_4f3a9c2d_1903\\nUser: svc-airflow@logistics-platform-prod.iam.gserviceaccount.com\\nQuery: INSERT INTO analytics.delivery_eta_sla PARTITION(event_date) SELECT delivery_id, event_timestamp, eta_seconds, region_code, CURRENT_TIMESTAMP() FROM analytics.stg_shipment_events WHERE event_timestamp >= TIMESTAMP('2026-12-20 08:00:00 UTC')\\nTimeline: created 08:02:45Z, started 08:02:46Z, completed 08:02:51Z\\nTotal slot time: 1.2 slot-seconds\\nTotal bytes processed: 0 B\\nTotal bytes billed: 0 B\\nDestination table: logistics-platform-prod.analytics.delivery_eta_sla (partition 20261220)\\nOutput rows: 0\\nErrors: []"
+      },
+      {
+        "source_id": "r5",
+        "source": "log",
+        "component": "dataflow.worker",
+        "observed_at": "2026-12-20T07:57:00Z",
+        "content": "2026-12-20T07:54:58.111Z INFO org.apache.beam.runners.dataflow.worker.StreamingWorker - Job ID: 2026-12-20_07_45_32-1234567890abcdef\\n2026-12-20T07:54:59.023Z WARN com.logistics.dataflow.io.PubSubReader - Read from subscription projects/logistics-platform-prod/subscriptions/shipment-events-sub returned 0 messages in 60s window.\\n2026-12-20T07:55:59.456Z WARN com.logistics.dataflow.io.PubSubReader - Subscription backlog: 0. Expected baseline: 1200-1800 undelivered messages.\\n2026-12-20T07:56:59.789Z INFO com.logistics.dataflow.worker.EnrichmentDoFn - Elements processed: 0, elements output: 0.\\n2026-12-20T07:57:00.101Z INFO com.logistics.dataflow.worker.StreamingWorker - No input data available; job idling."
+      },
+      {
+        "source_id": "r6",
+        "source": "metric",
+        "component": "pubsub.subscription",
+        "observed_at": "2026-12-20T07:58:00Z",
+        "content": "{\\n  \"metric\": \"pubsub.googleapis.com/subscription/num_undelivered_messages\",\\n  \"resource\": {\\n    \"type\": \"pubsub_subscription\",\\n    \"labels\": {\\n      \"project_id\": \"logistics-platform-prod\",\\n      \"location\": \"us-central1\",\\n      \"subscription_id\": \"shipment-events-sub\"\\n    }\\n  },\\n  \"metricKind\": \"GAUGE\",\\n  \"valueType\": \"INT64\",\\n  \"points\": [{\"interval\": {\"startTime\": \"2026-12-20T07:57:00Z\", \"endTime\": \"2026-12-20T07:58:00Z\"}, \"value\": {\"int64Value\": 0}}],\\n  \"annotation\": {\"description\": \"Normal baseline observed 1200-1800 undelivered messages per minute at 07:00-07:45 UTC.\"}\\n}"
+      },
+      {
+        "source_id": "r7",
+        "source": "log",
+        "component": "kafka-connect",
+        "observed_at": "2026-12-20T07:49:17Z",
+        "content": "[2026-12-20T07:49:12.345Z] ERROR WorkerSourceTask{id=gps-to-pubsub-0} Failed to convert record from topic shipment.gps.raw partition 3 offset 148293\\norg.apache.kafka.connect.errors.DataException: Invalid record structure: expected top-level fields [latitude, longitude, timestamp, shipment_id]. Found single field 'payload' of type STRING.\\n\\tat com.logistics.connect.transforms.EnvelopeToFlat.extract(EnvelopeToFlat.java:58)\\n\\tat com.logistics.connect.transforms.EnvelopeToFlat.apply(EnvelopeToFlat.java:42)\\n[2026-12-20T07:49:12.346Z] ERROR WorkerSourceTask{id=gps-to-pubsub-0} Retryable exception caught; pausing task for 5000 ms.\\n[2026-12-20T07:49:17.401Z] ERROR WorkerSourceTask{id=gps-to-pubsub-0} Same deserialization failure on offset 148294; 427 consecutive failures since 07:49:12Z."
+      },
+      {
+        "source_id": "r8",
+        "source": "configuration",
+        "component": "gps-ingestor",
+        "observed_at": "2026-12-20T07:45:33Z",
+        "content": "apiVersion: apps/v1\\nkind: Deployment\\nmetadata:\\n  name: gps-ingestor\\n  namespace: logistics-ingress\\n  generation: 7\\nspec:\\n  replicas: 6\\n  template:\\n    spec:\\n      containers:\\n      - name: ingestor\\n        image: gcr.io/fictional-logistics/gps-ingestor:v2.4.1@sha256:8f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a\\n        args:\\n        - --schema-version=v2\\n        - --enable-geo-interpolation\\n        - --message-envelope=enabled\\n        env:\\n        - name: KAFKA_TOPIC\\n          value: shipment.gps.raw\\nstatus:\\n  availableReplicas: 6\\n  conditions:\\n  - type: Available\\n    status: \"True\"\\n    lastTransitionTime: \"2026-12-20T07:45:33Z\""
+      },
+      {
+        "source_id": "r9",
+        "source": "log",
+        "component": "gps-ingestor",
+        "observed_at": "2026-12-20T07:46:05Z",
+        "content": "2026-12-20T07:46:01.222Z INFO com.logistics.ingestor.GpsIngestor - Starting GPS ingestor v2.4.1 (build 20261218-1422)\\n2026-12-20T07:46:01.225Z INFO com.logistics.ingestor.GpsIngestor - Active schema version: v2\\n2026-12-20T07:46:01.228Z INFO com.logistics.ingestor.GpsIngestor - Message envelope wrapping: enabled\\n2026-12-20T07:46:01.230Z INFO com.logistics.ingestor.GpsIngestor - Geo-interpolation: enabled\\n2026-12-20T07:46:01.235Z INFO com.logistics.ingestor.GpsIngestor - Kafka producer connected to kafka-broker.prod.svc.cluster.local:9092\\n2026-12-20T07:46:01.240Z INFO com.logistics.ingestor.GpsIngestor - Publishing to topic shipment.gps.raw\\n2026-12-20T07:46:05.112Z INFO com.logistics.ingestor.GpsIngestor - First envelope-published message sent to shipment.gps.raw offset 148290"
+      },
+      {
+        "source_id": "r10",
+        "source": "change",
+        "component": "airflow.dag-deploy",
+        "observed_at": "2026-12-20T07:30:15Z",
+        "content": "buildId: cb-77d2e911-4a33-4f21-8b9c-3e1f5a6b7c8d\\nprojectId: logistics-platform-prod\\ntrigger: manual\\nsubstitutions:\\n  REPO_NAME: logistics-dags\\n  COMMIT_SHA: 9f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c\\n  _DAG_NAME: build_delivery_eta_sla\\nsteps:\\n- name: gcr.io/cloud-builders/gcloud\\n  args: ['composer', 'environments', 'storage', 'dags', 'import', '--environment=logistics-composer', '--location=us-central1', '--dags=build_delivery_eta_sla.py']\\ntimeout: 600s\\nstatus: SUCCESS\\nfinishTime: 2026-12-20T07:30:15Z"
+      },
+      {
+        "source_id": "r11",
+        "source": "execution",
+        "component": "dbt.test",
+        "observed_at": "2026-12-20T07:58:05Z",
+        "content": "[2026-12-20T07:58:00Z] Running dbt test --select stg_shipment_events --target prod\\n[2026-12-20T07:58:05Z] 1 of 1 OK test not_null_stg_shipment_events_shipment_id ......... [PASS]\\n[2026-12-20T07:58:05Z] Done. PASS=1 WARN=0 ERROR=0 SKIP=0 TOTAL=1"
+      },
+      {
+        "source_id": "r12",
+        "source": "metric",
+        "component": "gke.pod",
+        "observed_at": "2026-12-20T08:00:00Z",
+        "content": "{\\n  \"metric\": \"kubernetes.io/pod/uptime\",\\n  \"resource\": {\\n    \"type\": \"k8s_pod\",\\n    \"labels\": {\\n      \"project_id\": \"logistics-platform-prod\",\\n      \"location\": \"us-central1-c\",\\n      \"cluster_name\": \"logistics-core\",\\n      \"namespace_name\": \"logistics-core\",\\n      \"pod_name\": \"billing-api-7d8f9c6b5-x2z9\"\\n    }\\n  },\\n  \"metricKind\": \"GAUGE\",\\n  \"valueType\": \"INT64\",\\n  \"points\": [{\"interval\": {\"startTime\": \"2026-12-20T07:59:00Z\", \"endTime\": \"2026-12-20T08:00:00Z\"}, \"value\": {\"int64Value\": 172800}}]\\n}"
+      },
+      {
+        "source_id": "r13",
+        "source": "metadata",
+        "component": "bigquery.metadata",
+        "observed_at": "2026-12-20T08:00:00Z",
+        "content": "Table: logistics-platform-prod.analytics.delivery_eta_sla\\nType: BASE TABLE\\nColumns:\\n  delivery_id STRING (REQUIRED)\\n  event_timestamp TIMESTAMP (REQUIRED)\\n  eta_seconds INT64 (NULLABLE)\\n  region_code STRING (NULLABLE)\\n  updated_at TIMESTAMP (NULLABLE)\\nPartitioning: TIMESTAMP partitioning on event_timestamp (DAY)\\nClustering fields: None\\nOptions: partition_expiration_days=90\\nLast modified: 2026-12-19T22:00:00Z (schema unchanged for 34 hours)"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "gps-ingestor",
+    "acceptable_components": [
+      "kafka-connect",
+      "gps-to-pubsub-connector"
+    ],
+    "root_cause": "The gps-ingestor service was redeployed to v2.4.1 with schema version v2 and envelope wrapping enabled, causing it to publish GPS events in a nested envelope format that the Kafka Connect gps-to-pubsub connector cannot deserialize, stopping message flow into Pub/Sub and leaving the downstream BigQuery delivery_eta_sla partition empty.",
+    "failure_class": "pipeline",
+    "is_incident": true
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "author_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "bundle": {
+    "schema_version": "1.0",
+    "bundle_id": "unseen-infrastructure-configuration-1",
+    "created_at": "2026-12-20T09:00:00Z",
+    "signals": [
+      {
+        "source_id": "s1",
+        "source": "alert",
+        "component": "airflow.task.logistics_dbt_daily.dbt_test",
+        "observed_at": "2026-12-20T09:14:22Z",
+        "summary": "Airflow task logistics_dbt_daily.dbt_test failed after 3 retries; dbt test 'unique_orders' failed due to duplicate order_id values in telemetry.stg_orders."
+      }
+    ],
+    "records": [
+      {
+        "source_id": "r1",
+        "source": "alert",
+        "component": "airflow.task.logistics_dbt_daily.dbt_test",
+        "observed_at": "2026-12-20T09:14:22Z",
+        "content": "[2026-12-20 09:14:22,110] {taskinstance.py:3862} ERROR - Task logistics_dbt_daily.dbt_test failed. Task exited with return code 1. Log: dbt test failed. Test 'unique_orders' in model 'stg_orders' (telemetry.stg_orders) failed: 217 rows have duplicate values in column order_id. Marking task as FAILED."
+      },
+      {
+        "source_id": "r2",
+        "source": "change",
+        "component": "pubsub.subscription.orders-ingestion-sub",
+        "observed_at": "2026-12-20T08:43:10Z",
+        "content": "{\n  \"resource\": \"google_pubsub_subscription\",\n  \"name\": \"orders-ingestion-sub\",\n  \"project\": \"swifthaul-prod\",\n  \"region\": \"us-central1\",\n  \"change\": \"update\",\n  \"diff\": {\n    \"ack_deadline_seconds\": {\"before\": 600, \"after\": 30},\n    \"retain_acked_messages\": {\"before\": false, \"after\": false}\n  },\n  \"applied_by\": \"platform-eng-automation\",\n  \"apply_id\": \"tf-apply-20261220-0842\"\n}"
+      },
+      {
+        "source_id": "r3",
+        "source": "log",
+        "component": "pubsub.subscription.orders-ingestion-sub",
+        "observed_at": "2026-12-20T08:50:05Z",
+        "content": "{\n  \"timestamp\": \"2026-12-20T08:50:03Z\",\n  \"severity\": \"WARNING\",\n  \"subscription\": \"projects/swifthaul-prod/subscriptions/orders-ingestion-sub\",\n  \"message\": \"ack deadline exceeded for message id msg-7f3a9c1e; message will be redelivered\",\n  \"ack_deadline_seconds\": 30,\n  \"delivery_attempt\": 4\n}\n{\n  \"timestamp\": \"2026-12-20T08:50:07Z\",\n  \"severity\": \"WARNING\",\n  \"subscription\": \"projects/swifthaul-prod/subscriptions/orders-ingestion-sub\",\n  \"message\": \"ack deadline exceeded for message id msg-2b8d4e6f; message will be redelivered\",\n  \"ack_deadline_seconds\": 30,\n  \"delivery_attempt\": 5\n}"
+      },
+      {
+        "source_id": "r4",
+        "source": "log",
+        "component": "dataflow.job.EnrichOrdersPipeline",
+        "observed_at": "2026-12-20T08:52:18Z",
+        "content": "2026-12-20 08:52:15.123 INFO  org.apache.beam.runners.dataflow.worker.StreamingModeWorker - Processing order id=ORD-2026-11442 from subscription orders-ingestion-sub attempt=4\n2026-12-20 08:52:15.456 WARN  org.apache.beam.runners.dataflow.worker.StreamingModeWorker - Duplicate element detected in PCollection: order id=ORD-2026-11442 already processed in window [08:50:00, 08:55:00)\n2026-12-20 08:52:16.010 INFO  com.swifthaul.pipeline.EnrichOrdersFn - Writing order ORD-2026-11442 to BigQuery table telemetry.orders_raw (insert attempt 2)"
+      },
+      {
+        "source_id": "r5",
+        "source": "metric",
+        "component": "bigquery.dataset.telemetry",
+        "observed_at": "2026-12-20T08:53:00Z",
+        "content": "{\n  \"metric\": \"bigquery.googleapis.com/streaming_insert_rows\",\n  \"table\": \"telemetry.orders_raw\",\n  \"value\": 12450,\n  \"unit\": \"rows_per_minute\",\n  \"dimension\": {\n    \"error_code\": \"duplicate\",\n    \"error_count\": 3120\n  },\n  \"timestamp\": \"2026-12-20T08:53:00Z\"\n}"
+      },
+      {
+        "source_id": "r6",
+        "source": "execution",
+        "component": "airflow.dag.logistics_dbt_daily",
+        "observed_at": "2026-12-20T09:10:00Z",
+        "content": "[2026-12-20 09:10:00,123] {taskinstance.py:1425} INFO - Starting attempt 3 of task dbt_test\n[2026-12-20 09:10:01,045] {bash.py:192} INFO - Running command: dbt test --select stg_orders --target prod\n[2026-12-20 09:10:45,882] {bash.py:210} ERROR - dbt test failed. Test 'unique_orders' in model 'stg_orders' (telemetry.stg_orders) failed: 217 rows have duplicate values in column order_id.\n[2026-12-20 09:10:46,010] {taskinstance.py:1478} ERROR - Task failed with exception"
+      },
+      {
+        "source_id": "r7",
+        "source": "log",
+        "component": "dbt.runner.stg_orders",
+        "observed_at": "2026-12-20T09:10:45Z",
+        "content": "10:10:44  Running with dbt=1.8.2\n10:10:45  Completed successfully: 1\n10:10:45  Completed successfully: 2\n10:10:45  Done. PASS=2 WARN=0 ERROR=1 SKIP=0 TOTAL=3\n10:10:45  [ERROR] Failed test: unique_orders (model: telemetry.stg_orders)\n10:10:45    Entity: unique order_id\n10:10:45    Values: 217 duplicate order_id values found"
+      },
+      {
+        "source_id": "r8",
+        "source": "metric",
+        "component": "pubsub.subscription.orders-ingestion-sub",
+        "observed_at": "2026-12-20T08:51:00Z",
+        "content": "{\n  \"metric\": \"pubsub.googleapis.com/subscription/num_undelivered_messages\",\n  \"subscription\": \"orders-ingestion-sub\",\n  \"value\": 8420,\n  \"unit\": \"messages\",\n  \"timestamp\": \"2026-12-20T08:51:00Z\",\n  \"location\": \"us-central1\"\n}"
+      },
+      {
+        "source_id": "r9",
+        "source": "configuration",
+        "component": "dbt.project.logistics_warehouse",
+        "observed_at": "2026-12-20T07:00:00Z",
+        "content": "name: logistics_warehouse\nversion: \"1.0.0\"\nprofile: swifthaul_prod\nmodel-paths: [\"models\"]\ntarget-path: \"target\"\nquoting:\n  database: true\n  schema: false\n  identifier: false\nseeds:\n  quote_columns: false\non-run-start: []"
+      },
+      {
+        "source_id": "r10",
+        "source": "change",
+        "component": "gke.deployment.recommendation-service",
+        "observed_at": "2026-12-20T08:30:00Z",
+        "content": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: recommendation-service\n  namespace: logistics-ml\nspec:\n  replicas: 3\n  template:\n    spec:\n      containers:\n      - name: recommendation-service\n        image: gcr.io/swifthaul-prod/recommendation-service:v2.1.4\n        imagePullPolicy: IfNotPresent\nChanged image from v2.1.3 to v2.1.4. Rollout status: AvailableReplicas 3/3."
+      },
+      {
+        "source_id": "r11",
+        "source": "log",
+        "component": "kafka.connect.fulfillment-connector",
+        "observed_at": "2026-12-20T08:55:00Z",
+        "content": "[2026-12-20 08:55:00,123] INFO WorkerConnector{id=fulfillment-connector} Finished starting connectors and tasks (org.apache.kafka.connect.runtime.Worker:234)\n[2026-12-20 08:55:01,456] INFO SourceTask offset committed for partition fulfillment-events-7 (org.apache.kafka.connect.runtime.WorkerSourceTask:412)"
+      },
+      {
+        "source_id": "r12",
+        "source": "metric",
+        "component": "dataflow.job.EnrichOrdersPipeline",
+        "observed_at": "2026-12-20T08:55:00Z",
+        "content": "{\n  \"metric\": \"dataflow.googleapis.com/job/cpu_utilization\",\n  \"job\": \"EnrichOrdersPipeline\",\n  \"value\": 0.34,\n  \"unit\": \"ratio\",\n  \"timestamp\": \"2026-12-20T08:55:00Z\",\n  \"region\": \"us-central1\"\n}"
+      },
+      {
+        "source_id": "r13",
+        "source": "log",
+        "component": "bigquery.query.airflow_export",
+        "observed_at": "2026-12-20T09:00:00Z",
+        "content": "{\n  \"timestamp\": \"2026-12-20T09:00:00Z\",\n  \"job_id\": \"bq_job_abc123\",\n  \"query\": \"SELECT * FROM telemetry.daily_shipments WHERE shipment_date = @ds\",\n  \"state\": \"DONE\",\n  \"bytes_processed\": \"2.4 GB\",\n  \"slot_ms\": \"1.2M\",\n  \"error\": null\n}"
+      }
+    ]
+  },
+  "label": {
+    "root_cause_component": "pubsub.subscription.orders-ingestion-sub",
+    "acceptable_components": [
+      "pubsub.subscription.orders-ingestion-sub",
+      "terraform.google_pubsub_subscription.orders_sub",
+      "dataflow.job.EnrichOrdersPipeline"
+    ],
+    "root_cause": "A Terraform update reduced the Pub/Sub subscription ack_deadline_seconds from 600 to 30, causing message redelivery and duplicate order enrichment in Dataflow, which violated dbt uniqueness tests and failed the downstream Airflow task.",
+    "failure_class": "infrastructure_configuration",
+    "is_incident": true
+  }
+}

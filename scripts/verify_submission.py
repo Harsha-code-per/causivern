@@ -1,4 +1,4 @@
-"""Read-only submission preflight checker for Level 1 & final demo readiness (#16).
+"""Read-only submission preflight checker for Levels 1 and 2 (#16, #23).
 
 Verifies required competition artifacts, zero evaluator-label leakage into product
 code, contract validity, and offline deterministic evaluation gates without network
@@ -113,6 +113,61 @@ def _check_no_label_reads(root: Path = ROOT) -> list[str]:
     return issues
 
 
+def _check_recorded_packages(
+    root: Path = ROOT, planted_secrets: tuple[str, ...] = ()
+) -> tuple[int, list[str]]:
+    """Check that every recorded package holds what Level 2 asks for."""
+    issues: list[str] = []
+    folders = sorted(
+        path for path in (root / "docs" / "evidence").glob("*") if path.is_dir()
+    )
+    for folder in folders:
+        try:
+            files = {
+                name: (folder / name).read_text(encoding="utf-8")
+                for name in ("package.json", "trace.json", "package.md")
+            }
+            package = ApprovalPackage.model_validate_json(files["package.json"])
+            trace = RunTrace.model_validate_json(files["trace.json"])
+        except (OSError, ValueError) as exc:
+            issues.append(f"{folder.name}: could not be read ({type(exc).__name__})")
+            continue
+        if (trace.run.id, trace.run.revision) != (
+            package.run.id,
+            package.run.revision,
+        ):
+            issues.append(
+                f"{folder.name}: the trace belongs to another run or revision"
+            )
+        # The models default to "pending", so check that the file itself says so.
+        if "approval_status" not in json.loads(files["package.json"]):
+            issues.append(f"{folder.name}: no approval status")
+        if "## Decision" not in files["package.md"]:
+            issues.append(f"{folder.name}: the report does not show the decision")
+        for item in package.recommendations:
+            needed: dict[str, object] = {
+                "risks": item.risks,
+                "validation": item.validation,
+                "rollback": item.rollback,
+            }
+            if item.action != "escalate":
+                needed |= {
+                    "location": item.location,
+                    "justification": item.justification,
+                    "patch check": item.patch_check,
+                }
+            issues += [
+                f"{folder.name}: the fix has no {name}"
+                for name, value in needed.items()
+                if not value
+            ]
+        if any(secret in text for secret in planted_secrets for text in files.values()):
+            issues.append(f"{folder.name}: holds a planted secret")
+    if not folders:
+        issues.append("no recorded packages")
+    return len(folders), issues
+
+
 def _read_dataset_snapshot() -> tuple[bytes, dict[str, bytes]]:
     labels = LABEL_FILE.read_bytes()
     scenarios: dict[str, bytes] = {}
@@ -188,6 +243,10 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
         }
     labels = json.loads(label_bytes)
     label_ids = {entry["id"] for entry in labels}
+    recorded, recorded_issues = _check_recorded_packages(
+        root,
+        tuple(text for entry in labels for text in entry["forbidden_substrings"]),
+    )
     predictions: dict[str, dict[str, object]] = {}
     valid_packages = 0
     validated_traces = 0
@@ -240,6 +299,7 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
     ok = (
         not missing
         and not label_issues
+        and not recorded_issues
         and coverage_ok
         and valid_packages == len(labels)
         and validated_traces == len(labels)
@@ -251,6 +311,8 @@ def run_preflight(root: Path = ROOT) -> dict[str, object]:
         "ok": ok,
         "missing_docs": missing,
         "label_isolation_issues": label_issues,
+        "recorded_packages": recorded,
+        "recorded_package_issues": recorded_issues,
         "scenarios": valid_packages,
         "traces_validated": validated_traces,
         "scenario_label_coverage": coverage_ok,

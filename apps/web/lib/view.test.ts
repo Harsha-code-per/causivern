@@ -19,6 +19,7 @@ import {
   failureClassLabel,
   firstParam,
   decisionRecord,
+  guardFacts,
   noChangeReason,
   PATCH_CHECK_COPY,
   reviewEligibility,
@@ -173,6 +174,25 @@ test("a rejection needs a reason and an approval does not", () => {
   assert.equal(begin("approve", "").pendingDecision, "approve");
 });
 
+test("a guard's rule is told in plain words and leaves out what it does not use", () => {
+  assert.deepEqual(
+    guardFacts({ kind: "limit", place: "deploy/extract.yaml", field: "memory", minimum: "2Gi" }),
+    [["Watches", "deploy/extract.yaml"], ["Setting or field", "memory"], ["Must be at least", "2Gi"]],
+  );
+  assert.deepEqual(guardFacts({ kind: "forbid", place: "q.sql", fragments: ["select *"] })[1], ["Must not contain", "select *"]);
+});
+
+test("the guard decision is shown next to the decision on the fix", () => {
+  const review = (guard_accepted: boolean | null) => ({
+    run_id: ready.run.id,
+    actor_id: "reviewer-1",
+    decided_at: "2026-12-26T09:30:15Z",
+    request: { revision: 1, idempotency_key: ready.run.id, decision: "approve" as const, guard_accepted },
+  });
+  const said = (value: boolean | null) => decisionRecord({ ...ready, reviews: [review(value)] })[0]?.guard;
+  assert.deepEqual([said(true), said(false), said(null)], ["Guard accepted", "Guard not accepted", null]);
+});
+
 test("the decision record lists every decision, newest first, and copes with old recordings", () => {
   const review = (revision: number, decision: "approve" | "request_investigation", feedback: string | null) => ({
     run_id: ready.run.id,
@@ -188,6 +208,10 @@ test("the decision record lists every decision, newest first, and copes with old
     ["Approved", 2, "2026-12-22 09:30 UTC", "reviewer-1", null],
     ["Asked for more investigation", 1, "2026-12-21 09:30 UTC", "reviewer-1", "Check the extract"],
   ]);
+  // The contract allows fractions of a second, which do not sort as plain text.
+  const at = (decided_at: string, feedback: string) => ({ ...review(1, "approve", feedback), decided_at });
+  const close = [at("2026-12-22T09:30:15Z", "first"), at("2026-12-22T09:30:15.500000Z", "second")];
+  assert.deepEqual(decisionRecord({ ...ready, reviews: close }).map((e) => e.note), ["second", "first"]);
   assert.deepEqual(decisionRecord({ ...ready, reviews: undefined }), []);
 });
 
