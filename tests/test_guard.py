@@ -471,3 +471,43 @@ def test_the_working_version_is_found_in_another_record_of_the_same_change() -> 
     package, _ = _run(bundle, pool)
     assert package.guard is not None and package.guard.status == "proven"
     assert len(package.guard.evidence_ids) == 2, "both records are cited"
+
+
+def test_a_fragment_that_a_working_version_also_has_is_left_out() -> None:
+    both = lambda p: _limit(
+        p, kind="forbid", minimum=None, field=None, fragments=["memory: 1Gi", "cpu: 2"]
+    )
+    package, _, _ = _with(both)
+    assert package.guard is not None and package.guard.status == "proven"
+    assert package.guard.rule.fragments == ("memory: 1Gi",)
+
+
+def test_a_guard_on_the_value_replaces_one_on_the_text_of_the_fix() -> None:
+    old = "select CAST(weight AS FLOAT64) kg"
+    new = "select CAST(REGEXP_REPLACE(weight, r'[^0-9.]', '') AS FLOAT64) kg"
+    bundle = _bundle(
+        [
+            _rec("c1", "code", "orders-extract", old),
+            _rec("l1", "log", "orders-extract", "could not cast '12 kg' in weight"),
+        ]
+    )
+
+    def on(kind: str, **parts: Any) -> Any:
+        return lambda p: guard(
+            p,
+            kind=kind,
+            change_ref=next(x.split()[2] for x in p.splitlines() if " code " in x[:40]),
+            **parts,
+        )
+
+    pool = ScriptedPool(
+        diagnosis,
+        fixes=[lambda p: fix(p, proposed_patch=f"@@ -1 +1 @@\n-{old}\n+{new}")],
+        guards=[
+            on("keep", fragments=["REGEXP_REPLACE(weight"]),
+            on("value_fits", field="weight", bad_values=["12 kg"]),
+        ],
+    )
+    package, _ = _run(bundle, pool)
+    assert "so use value_fits" in [p for p in pool.prompts if is_guard(p)][1]
+    assert package.guard is not None and package.guard.rule.kind == "value_fits"

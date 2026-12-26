@@ -25,7 +25,15 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict
 
 from .budget import BudgetExceeded, RunBudget
 from .fixer import ADVISORY, Short, full_records, rank_records
-from .guard import Outcome, readers, run_rule, squash, versions, with_patch
+from .guard import (
+    Outcome,
+    readers,
+    run_rule,
+    squash,
+    versions,
+    with_patch,
+    without_comments,
+)
 from .model_gateway import GatewayError, Message
 from .model_pool import ModelPool, PoolUnavailable, TaskTier
 
@@ -187,6 +195,24 @@ def prove(
         else ""
     )
 
+    # A fragment that a working version contradicts cannot be part of the rule. The rest is
+    # still proven below.
+    working = [
+        squash(without_comments(v)) for v in ("" if unchanged else before, fixed)
+    ]
+    if rule.kind in ("keep", "forbid"):
+        useful = tuple(
+            fragment
+            for fragment in rule.fragments
+            if all(
+                (squash(fragment) in code) == (rule.kind == "keep")
+                for code in working
+                if code
+            )
+        )
+        if useful:
+            rule = rule.model_copy(update={"fragments": useful})
+
     def run(version: str, values: tuple[str, ...] = ()) -> Outcome:
         return run_rule(rule, version, values=values, today=today)
 
@@ -295,6 +321,7 @@ async def write_guard(
         sanitize,
     )
     best: Guard | None = None
+    replace = True
     retry = ""
     for attempt in range(MAX_TRIES):
         prompt = _PROMPT.format(
@@ -335,9 +362,10 @@ async def write_guard(
             }
         )
         guard, problem = prove(draft, fix, clean, package)
-        if guard is not None and (best is None or guard.status == "proven"):
-            best = guard
+        if guard is not None and (replace or guard.status == "proven"):
+            best, replace = guard, False
         if guard is not None and attempt == 0 and _hides_a_value(draft, fix):
+            replace = True
             problem = (
                 "the failure is a value the code could not read, so use value_fits "
                 "with the exact bad value from a record"
