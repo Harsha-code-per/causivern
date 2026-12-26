@@ -65,7 +65,7 @@ Workspace boundaries:
 
 The OpenAI-compatible gateway supports explicit profiles for NVIDIA NIM, AMD/Fireworks, Groq, Gemini, OpenRouter (`:free` variants with zero price ceilings), and admin-allowlisted compatible endpoints. Before any outbound call, `ModelGateway` enforces SSRF protections (HTTPS, DNS resolution pinning, no redirects/proxies/compressed responses), explicit `free_access_confirmed` and `external_redacted_data_approved` flags, conservative token/call/time budgets, and per-account rate/daily quotas. Credentials stored via the BYOK vault use AES-256-GCM bound to `(workspace_id, provider, key_version, endpoint)` and are never returned or logged.
 
-**Measured on incidents other models wrote** (free models, live, first try): the root component was right in `32/36`: `15/17` on the first set, and `17/19` on a second set written after the code was frozen. The playbooks alone get `10/37`. Later runs of the first set, used to fix bugs, gave 15 to 18 of 18.
+**Measured on incidents other models wrote** (free models, live, first try): the root component was right in `32/36`: `15/17` on the first set, and `17/19` on a second set written after the code was frozen. The playbooks alone get `10/37`. Later runs, not blind, gave 15 to 18 of 18 and `15/19`.
 
 **Measured guards** (second set, 17 real incidents): `10/17` got a guard, `5` of them proven on every version. On versions they had never seen, guards stopped `16/30` new forms of the failure and let `14/20` harmless edits through.
 

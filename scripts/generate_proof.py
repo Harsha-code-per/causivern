@@ -43,12 +43,21 @@ RUNS = [
 # The second set was written after the guard code was frozen (#134).
 BLIND_RUN = SAVED / "unseen-2-live.json"
 BLIND_GUARDS = SAVED / "unseen-2-guards.json"
+SECOND_RUN = SAVED / "unseen-2-live-after-fix.json"
+SECOND_GUARDS = SAVED / "unseen-2-guards-after-fix.json"
 
 
 def guards() -> dict[str, Any]:
     run = json.loads(BLIND_RUN.read_text())["summary"]
     score = json.loads(BLIND_GUARDS.read_text())
+    again = json.loads(SECOND_GUARDS.read_text())
     return {
+        "again": {
+            "root_correct": json.loads(SECOND_RUN.read_text())["summary"][
+                "root_correct"
+            ],
+            "guards": again["proven"] + again["partly_proven"],
+        },
         "run": {
             key: run[key]
             for key in ("cases", "root_correct", "class_correct", "median_seconds")

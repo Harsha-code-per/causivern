@@ -85,20 +85,20 @@ A [guard](guards.md) is a small check that stops the same failure next time (#13
 
 **How.** We froze the guard code at commit `3ac29c4`. Then `gemini-3.8-flash` and `nemotron-3.5-super-vl-120b` wrote 19 new incidents (`evaluations/unseen-2/`), 17 with a real failure and 2 false alarms. A twentieth was never written, because the free allowance ran out. Neither model ever investigates. We ran the set once. After that, `nemotron-3.5-super-vl-120b` wrote five later versions of each place that failed: three that fail again in another form, and two harmless edits. It never saw a guard.
 
-| | Blind run |
-|---|---:|
-| Right component, first try | **17 of 19** |
-| Right failure class | 10 of 19 |
-| Confident and wrong | 1 |
-| Playbooks only, right component | 5 of 19 |
-| Median / longest time | 51 s / 108 s |
-| Incidents with a proven guard | 5 of 17 |
-| Incidents with a partly proven guard | 5 of 17 |
-| Incidents with no guard | 7 of 17 |
-| New forms of the failure stopped | 16 of 30 |
-| Harmless edits let through | 14 of 20 |
+| | Blind run, first try | Second run, not blind |
+|---|---:|---:|
+| Right component | **17 of 19** | 15 of 19 |
+| Right failure class | 10 of 19 | 10 of 19 |
+| Confident and wrong | 1 | 2 |
+| Playbooks only, right component | 5 of 19 | 5 of 19 |
+| Median / longest time | 51 s / 108 s | 61 s / 101 s |
+| Incidents with a proven guard | 5 of 17 | 6 of 17 |
+| Incidents with a partly proven guard | 5 of 17 | 3 of 17 |
+| Incidents with no guard | 7 of 17 | 8 of 17 |
+| New forms of the failure stopped | 16 of 30 | 14 of 27 |
+| Harmless edits let through | 14 of 20 | 13 of 18 |
 
-"Cannot be judged" counts as a miss. Raw results: [run](../evaluations/unseen-runs/unseen-2-live.json), [guards with every miss](../evaluations/unseen-runs/unseen-2-guards.json).
+"Cannot be judged" counts as a miss. Raw results: [run](../evaluations/unseen-runs/unseen-2-live.json), [guards with every miss](../evaluations/unseen-runs/unseen-2-guards.json). Second run: [run](../evaluations/unseen-runs/unseen-2-live-after-fix.json), [guards](../evaluations/unseen-runs/unseen-2-guards-after-fix.json).
 
 **What this means.** Every guard stops the exact failure it was written for, because code refuses any other guard. A new form of the same failure is stopped about half the time. So a guard prevents a repeat. It does not replace a test suite.
 
@@ -109,6 +109,8 @@ A [guard](guards.md) is a small check that stops the same failure next time (#13
 - Some harmless edits are arguable. In `schema_contract-2` the edited code still cannot read the values that broke it, so the guard keeps blocking it.
 
 **A bug that cost guards.** After the blind run, a run on our demo platform got no guard, although the model had written a correct one. Our prompt called the records `r1` and `r2`, but they are labelled `E1` and `E2`, so a model sometimes used the record's own id and the guard was thrown away. The label is now right, and a record is also found by its own id. We found this on the demo, not in this set.
+
+**The second run** used the code with that fix (`3727655`), a few hours later. It did worse on the cause, and the fix did not bring more guards here. No step that finds the cause had changed. So the difference comes from which free models answer and from chance. In this run Causivern called one real failure a false alarm (`application_framework-2`), and one false alarm a real failure, at 90% (`false_alarm-1`). It even wrote a guard for that false alarm. That guard is not counted above, because there was no failure to repeat. This is why a person must decide.
 
 ## Offline regression set
 

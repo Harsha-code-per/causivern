@@ -157,6 +157,11 @@ export default function ProofPage() {
               </tbody>
             </table>
           </div>
+          <p className="prose">
+            These are the first tries. A second run, with other free models answering, found{" "}
+            {guards.again.root_correct} of {guards.run.cases} components and left {guards.again.guards} of{" "}
+            {guards.incidents} guards.
+          </p>
           <details className="cases">
             <summary>Every guard</summary>
             <div className="table-scroll" tabIndex={0} role="region" aria-label="Every guard">

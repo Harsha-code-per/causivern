@@ -34,7 +34,7 @@ It is built for the data engineer on call. [Who it is for and how it sustains it
 | First set | 15 of 17 | 8 of 17 | 5 of 18 |
 | Second set, written after the code was frozen | **17 of 19** | 10 of 19 | 5 of 19 |
 
-**Do the guards work?** On the second set, 10 of 17 real incidents got a guard, 5 of them proven on every version. Every guard stops the failure it was written for. Then another model wrote new versions the guards had never seen: they stopped 16 of 30 new forms of the failure, and let 14 of 20 harmless edits through. [Every miss, and why](docs/evaluation-report.md#guards).
+**Do the guards work?** On the second set, 10 of 17 real incidents got a guard, 5 of them proven on every version. Every guard stops the failure it was written for. Then another model wrote new versions the guards had never seen: they stopped 16 of 30 new forms of the failure, and let 14 of 20 harmless edits through. A second run of the same set, not blind, got 15 of 19 components and 9 of 17 guards. [Every miss, and why](docs/evaluation-report.md#guards).
 
 **All runs of the first set.** We used it to find and fix bugs, so only run 1 is blind:
 
