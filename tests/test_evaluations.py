@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import fix_scoring
 import pytest
 from causivern_connectors.bundles import BundleAdapter
 from fix_scoring import (
@@ -527,7 +528,7 @@ def test_expected_fix_file_covers_unseen_set_and_preserves_labels() -> None:
         }
         assert label["is_incident"] is (not expected[path.stem]["no_patch"])
     ratings = json.loads(RATINGS_FILE.read_text())
-    assert validate_ratings(ratings, expected)["ratings"] == {}
+    validate_ratings(ratings, expected)  # a person fills this file in later
 
 
 def test_expected_fix_file_is_not_referenced_by_product_code() -> None:
@@ -620,6 +621,37 @@ def test_a_removed_line_does_not_count_as_the_required_change() -> None:
         )
         result = score_fix_case("case-1", expected, {"recommendations": [fix]})
         assert result["right_change"] is right, patch
+
+
+def test_malformed_predictions_are_missing_and_earn_no_credit() -> None:
+    expected = load_expected_fixes(EXPECTED_FIX_FILE)["false_alarm-1"]
+    for bad in ("text", {}, {"recommendations": "none"}, {"recommendations": ["x"]}):
+        case = score_fix_case("false_alarm-1", expected, bad)
+        assert case["missing"] and case["fix_score"] == 0.0
+    empty = score_fix_case("false_alarm-1", expected, {"recommendations": []})
+    assert empty["fix_score"] == 1.0
+
+
+def test_file_names_in_headers_are_not_the_change_and_backups_are_not_the_file() -> (
+    None
+):
+    fix = _good_fix() | {
+        "description": "Change it",
+        "justification": "",
+        "proposed_patch": "--- a/x/special_name.yaml\n+++ b/x/special_name.yaml\n@@ -1 +1 @@\n-old\n+new",
+    }
+    text = fix_scoring._change_text(fix)
+    assert "new" in text and "special_name" not in text
+    matches = fix_scoring._target_matches
+    targets = ["models/orders.sql", "orders"]
+    assert matches(targets, "dbt/models/orders.sql")
+    assert not matches(targets, "dbt/models/orders.sql.bak")
+    assert matches(["telemetry_raw"], "project.telemetry_raw.events")
+
+
+def test_a_removed_sql_comment_counts_as_a_changed_line() -> None:
+    patch = "--- a/x.sql\n+++ b/x.sql\n@@ -1,2 +1 @@\n--- one row per order\n select 1"
+    assert count_changed_lines(patch) == 1
 
 
 def test_a_yaml_list_snippet_has_no_changed_lines() -> None:

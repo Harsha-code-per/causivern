@@ -91,7 +91,7 @@ def normalize_for_match(text: str) -> str:
     return re.sub(r"[\s\"'`\\]+", "", text).casefold()
 
 
-def _without_headers(lines: list[str]) -> list[str]:
+def without_headers(lines: list[str]) -> list[str]:
     """Drop file and hunk headers.
 
     A removed SQL comment also starts with `--- `, so that prefix is a file header only
@@ -237,7 +237,7 @@ def check_patch(
 
     must_exist: list[str] = []
     added_lines: list[str] = []
-    for raw in _without_headers(lines):
+    for raw in without_headers(lines):
         if raw.startswith("-"):
             content = raw[1:].strip()
             if content:

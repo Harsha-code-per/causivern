@@ -20,7 +20,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from causivern_agent.patch_check import is_diff
+from causivern_agent.patch_check import is_diff, without_headers
 
 ACTIONS = frozenset(
     {
@@ -228,31 +228,37 @@ def _rate(hits: int, total: int) -> float:
 
 
 def _recommendations(prediction: Any) -> list[Mapping[str, Any]] | None:
-    """Return recommendation mappings, or None when no prediction exists."""
-    if prediction is None:
-        return None
-    if isinstance(prediction, Mapping) and "error" in prediction:
-        return None
+    """Return recommendation mappings, or None when there is no usable prediction.
+
+    Only an explicit empty list means "no fix proposed". Anything malformed is missing, so
+    it never earns the credit a false alarm gets for having no patch.
+    """
     if isinstance(prediction, Mapping):
-        raw = prediction.get("recommendations", [])
-    elif isinstance(prediction, list):
-        raw = prediction
+        raw = None if "error" in prediction else prediction.get("recommendations")
     else:
-        return []
-    if not isinstance(raw, list):
-        return []
-    return [item for item in raw if isinstance(item, Mapping)]
+        raw = prediction
+    if not isinstance(raw, list) or not all(isinstance(item, Mapping) for item in raw):
+        return None
+    return raw
 
 
 def _target_matches(targets: Sequence[str], location: Any) -> bool:
     if not isinstance(location, str) or not location.strip():
         return False
     normalized_location = _norm(location)
-    # A whole name only: `telemetry_raw` is not `telemetry_raw_backup`.
-    return any(
-        re.search(rf"(?<![\w-]){re.escape(_norm(value))}(?![\w-])", normalized_location)
-        for value in targets
-    )
+
+    def whole_name(value: str) -> bool:
+        # `telemetry_raw` is not `telemetry_raw_backup`, and neither `orders.sql` nor
+        # `orders` is `orders.sql.bak`.
+        name = _norm(value)
+        suffix = r"\.\w" if re.search(r"\.\w{1,5}$", name) else r"\.\w+\.\w"
+        return bool(
+            re.search(
+                rf"(?<![\w-]){re.escape(name)}(?![\w-]|{suffix})", normalized_location
+            )
+        )
+
+    return any(whole_name(value) for value in targets)
 
 
 def _change_text(recommendation: Mapping[str, Any]) -> str:
@@ -266,7 +272,7 @@ def _change_text(recommendation: Mapping[str, Any]) -> str:
     if isinstance(patch, str):
         lines = patch.splitlines()
         parts += (
-            [line[1:] for line in lines if line.startswith("+")]
+            [line[1:] for line in without_headers(lines) if line.startswith("+")]
             if is_diff(lines)
             else lines
         )
@@ -302,13 +308,9 @@ def count_changed_lines(patch: Any) -> int:
     """Count added and removed diff lines, excluding file headers. A snippet has none."""
     if not isinstance(patch, str) or not is_diff(patch.splitlines()):
         return 0
-    count = 0
-    for line in patch.splitlines():
-        if line.startswith(("--- ", "+++ ")):
-            continue
-        if line.startswith(("+", "-")):
-            count += 1
-    return count
+    return sum(
+        line.startswith(("+", "-")) for line in without_headers(patch.splitlines())
+    )
 
 
 def score_fix_case(
