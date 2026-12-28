@@ -19,6 +19,11 @@ export function proxy(request: NextRequest) {
   }
   const response = NextResponse.next();
   response.headers.set("Cache-Control", "no-store");
+  // No other site may frame the review screen and trick a click on Approve.
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   return response;
 }
 

@@ -140,6 +140,41 @@ def test_oversized_archive_is_refused_before_reading(tmp_path: Path) -> None:
         load_incident(archive)
 
 
+def test_zip_that_lies_about_its_size_is_not_inflated_into_memory() -> None:
+    import struct
+    import tracemalloc
+    import zlib
+
+    packer = zlib.compressobj(9, zlib.DEFLATED, -15)
+    data = b"".join(packer.compress(bytes(1 << 20)) for _ in range(200))
+    data += packer.flush()
+    name = b"app.log"
+    # Headers claim 10 bytes; the entry really inflates to 200 MiB.
+    local = struct.pack(
+        "<4s5H3I2H", b"PK\x03\x04", 20, 0, 8, 0, 0, 0, len(data), 10, len(name), 0
+    )
+    central = struct.pack(
+        "<4s6H3I5H2I",
+        *(b"PK\x01\x02", 20, 20, 0, 8, 0, 0, 0, len(data), 10, len(name)),
+        *(0, 0, 0, 0, 0, 0),
+    )
+    end = struct.pack(
+        "<4s4H2IH",
+        *(b"PK\x05\x06", 0, 0, 1, 1, len(central) + len(name)),
+        *(len(local) + len(name) + len(data), 0),
+    )
+    bomb = local + name + data + central + name + end
+
+    tracemalloc.start()
+    try:
+        with pytest.raises(BundleError):
+            normalize_upload(bomb)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 32 * 1024 * 1024
+
+
 def _upload(document: object) -> dict:
     raw = document if isinstance(document, bytes) else json.dumps(document).encode()
     return json.loads(normalize_upload(raw))
