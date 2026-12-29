@@ -5,7 +5,7 @@
 [![Quality](https://github.com/Harsha-code-per/causivern/actions/workflows/quality.yml/badge.svg)](https://github.com/Harsha-code-per/causivern/actions/workflows/quality.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
 
-[Live site](https://causivern.vercel.app) | [Video, 5 min 48 s](https://drive.google.com/file/d/1ltv1TPnL40tkIpIFwzPHNapAwKtnSie2/view) | [Presentation](https://drive.google.com/file/d/1NjEt-ZcAC0eTKM2FIcFH3Slu0C283xer/view) | [Demo, no account](https://causivern.vercel.app/demo) | [Create a free account](https://causivern.vercel.app/signup) | [Recorded investigations](docs/evidence/README.md) | [Design document](docs/design-document.md) | [Evaluation report](docs/evaluation-report.md) | [Usage declaration](docs/usage-declaration.md)
+[Live site](https://causivern.vercel.app) | [Video, 5 min 48 s](https://drive.google.com/file/d/1XbePSc-RWpRxFQg5wtdY1WBYX-qiTdiZ/view) | [Presentation](https://drive.google.com/file/d/1NjEt-ZcAC0eTKM2FIcFH3Slu0C283xer/view) | [Demo, no account](https://causivern.vercel.app/demo) | [Create a free account](https://causivern.vercel.app/signup) | [Recorded investigations](docs/evidence/README.md) | [Design document](docs/design-document.md) | [Evaluation report](docs/evaluation-report.md) | [Usage declaration](docs/usage-declaration.md)
 
 ![The Causivern landing page](docs/screenshots/landing.webp)
 
@@ -19,7 +19,7 @@ Causivern read the ten records, tested three explanations and [named that change
 
 ## Try it in a minute
 
-- **Watch it:** the [demonstration video](https://drive.google.com/file/d/1ltv1TPnL40tkIpIFwzPHNapAwKtnSie2/view) follows one incident from the alert to the approved report, then breaks a pipeline twice and shows the guard stopping the second failure.
+- **Watch it:** the [demonstration video](https://drive.google.com/file/d/1XbePSc-RWpRxFQg5wtdY1WBYX-qiTdiZ/view) follows one incident from the alert to the approved report, then breaks a pipeline twice and shows the guard stopping the second failure.
 - **See how it works:** open the [demo](https://causivern.vercel.app/demo). It replays real investigations and needs no account.
 - **Use it yourself:** [create a free account](https://causivern.vercel.app/signup) with an email and a password. You get a private workspace, three sample incidents to run live, and an upload for your own (a zip or any JSON file). Use data you are allowed to share.
 
