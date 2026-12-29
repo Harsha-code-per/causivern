@@ -166,6 +166,88 @@ If no model answers, nine generic playbooks and an `unknown` fallback take over,
 
 A new kind of failure needs [one playbook and one test incident](docs/investigation.md#add-a-failure-class), not a redesign.
 
+## System design
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        U["Visitor or reviewer"]
+    end
+    subgraph Vercel["Web: Next.js on Vercel"]
+        P["proxy.ts<br/>session check, origin check,<br/>security headers"]
+        R["Server routes /api/*<br/>hold the API token"]
+        S["Public pages<br/>/, /demo, /proof<br/>recorded runs, no API needed"]
+    end
+    subgraph Render["API: FastAPI on Render"]
+        A["Auth<br/>operator token or account session"]
+        W["Workspace store<br/>every query scoped to one account"]
+        X["Background worker<br/>resumable checkpoints"]
+    end
+    subgraph Agent["Investigation engine (packages/agent)"]
+        N["Normalize upload<br/>folder, zip, JSON"]
+        T["Read-only tools<br/>+ redaction"]
+        M["Free model pool<br/>Groq, Gemini, OpenRouter"]
+        V["Code checks<br/>quotes, patch, guard"]
+        PB["Offline playbooks<br/>fallback"]
+    end
+    DB[("PostgreSQL on Supabase<br/>SQLite locally")]
+
+    U -->|HttpOnly cookie| P --> R -->|Bearer token| A --> W --> DB
+    P --> S
+    W --> X --> N --> T --> M --> V
+    T --> PB
+    X -->|package, trace, events| DB
+```
+
+| Layer | Runs on | Responsibility |
+|---|---|---|
+| Web | Vercel Hobby (free) | Pages, sign-in forms, proxy routes. The API token never reaches the browser. |
+| API | Render Free, Docker | Auth, per-account workspaces, daily run limit, run lifecycle, reviews. |
+| Engine | Inside the API process | Normalise, retrieve, reason, verify, write the fix and the guard. |
+| Store | Supabase Free PostgreSQL, SQLite locally | Incidents, runs, revisions, reviews, checkpoints, encrypted provider keys. |
+| Models | Free tiers only | Masked records only. On quota or error the pool rotates, then falls back to playbooks. |
+
+### One investigation, end to end
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor R as Reviewer
+    participant Web as Next.js
+    participant API as FastAPI
+    participant Eng as Engine
+    participant LLM as Free model
+    R->>Web: Upload incident (zip or JSON)
+    Web->>API: POST /incidents (token, size-limited)
+    API->>Eng: Normalise, mask secrets, store
+    R->>Web: Start investigation
+    Web->>API: POST /incidents/{id}/runs
+    API-->>Web: 202 run id
+    loop Until proven, or abstain
+        Eng->>LLM: Masked records, competing hypotheses
+        LLM-->>Eng: Claims with quotes
+        Eng->>Eng: Code verifies every quote
+    end
+    Eng->>LLM: Write smallest fix
+    Eng->>Eng: Check patch against records, prove guard
+    Web->>API: GET /runs/{id}/events (live steps)
+    API-->>Web: Package, trace
+    R->>Web: Approve, reject or ask for more
+    Web->>API: POST /runs/{id}/review
+    Note over API: Records the decision only.<br/>Nothing is applied to any system.
+```
+
+### Security boundaries
+
+| Boundary | How it is enforced |
+|---|---|
+| Browser to web | HttpOnly `SameSite=Lax` session cookie, exact-origin check on every write, framing denied |
+| Web to API | Server-side bearer token, constant-time comparison; sessions stored only as SHA-256 digests |
+| Accounts | scrypt passwords, emails kept only as a keyed fingerprint, throttled sign-in and sign-up, 30 runs a day, 20 MiB storage |
+| Uploads | 10 MiB request cap, zip entries counted by their real decompressed size, at most 2,000 files; folders skip links and hidden files |
+| Evidence | Read-only typed tools, no shell, SQL or URL fetch; secrets masked before any model, log or export |
+| Decisions | Review writes an internal record only, with revision and idempotency checks
+
 ## What it will never do
 
 - **Guess.** Every claim cites a record that a tool actually retrieved. Unproven causes are withheld.
@@ -177,6 +259,13 @@ A new kind of failure needs [one playbook and one test incident](docs/investigat
 See [security verification](docs/security-verification.md) and [zero-cost operation](docs/zero-cost.md).
 
 ## The web app
+
+| | |
+|---|---|
+| ![Demo incidents, sorted by severity, with confidence and failure-class charts](docs/screenshots/demo-incidents.webp) | ![An incident: root cause, location, impact, confidence and run telemetry](docs/screenshots/incident-overview.webp) |
+| **Demo.** Every recorded incident, most severe first | **Incident.** Root cause, where it began, impact and confidence |
+| ![Diagnosis with cited evidence beside the human review panel](docs/screenshots/diagnosis-review.webp) | ![Results page with every live run, including the worse ones](docs/screenshots/results.webp) |
+| **Diagnosis.** Every claim links to its evidence; a person decides | **Results.** Every run, including the earlier, worse ones |
 
 ![An investigation in the workspace](docs/screenshots/investigation.webp)
 

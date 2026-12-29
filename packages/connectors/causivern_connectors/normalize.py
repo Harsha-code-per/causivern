@@ -858,10 +858,18 @@ def _unzip(source: Path | IO[bytes]) -> Iterator[tuple[str, bytes]]:
         for info in sorted(archive.infolist(), key=lambda item: item.filename):
             if info.is_dir() or "__MACOSX" in info.filename:
                 continue
-            count, total = count + 1, total + info.file_size
-            if count > MAX_FILES or total > MAX_BUNDLE_BYTES:
+            count += 1
+            if count > MAX_FILES:
                 raise BundleError("incident exceeds the size limit")
-            yield info.filename.replace("\\", "/"), archive.read(info)
+            # The declared size can lie (a zip bomb), so count what really comes out.
+            parts: list[bytes] = []
+            with archive.open(info) as member:
+                while chunk := member.read(1 << 16):
+                    total += len(chunk)
+                    if total > MAX_BUNDLE_BYTES:
+                        raise BundleError("incident exceeds the size limit")
+                    parts.append(chunk)
+            yield info.filename.replace("\\", "/"), b"".join(parts)
 
 
 def _files(path: Path) -> Iterator[tuple[str, bytes]]:

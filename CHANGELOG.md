@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Submission audit, 29 December 2026
+
+- A zip whose headers understate its size can no longer inflate gigabytes into memory: entries are counted by what really decompresses. A 1.5 MB upload previously used 3 GB.
+- Web pages refuse to be framed by other sites and send `nosniff` and a referrer policy.
+- The README adds the system design, an end-to-end sequence diagram, security boundaries and current screenshots.
+
 ### Guards, 26 December 2026
 
 - Each solved incident leaves a guard: a small check, run by code, that stops the same kind of failure next time. It is proven on the incident's own records or not shown (#134).
