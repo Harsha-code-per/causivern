@@ -75,9 +75,7 @@ What the baseline, run 5, got wrong:
 - `false_alarm-1`: planned maintenance was called an incident with confidence 0.85, and got a patch.
 - `gcp_service-1`, `gcp_service-2`, `identity_connectivity-1`: no exact target, and the account name is missing. The account is masked before a model sees it, so a person must fill it in.
 - `infrastructure_configuration-2`: right target, but the account name is masked here too.
-- `sql_transformation-1`: passes the code checks, but the patch is broken. The model saw only the first 700 characters of the file. The score cannot see this, which is why a person also rates each fix.
-
-**Ratings by a person: pending, 0 of 16.** Someone who did not write the fix step fills [unseen-fix-ratings.json](../evaluations/unseen-fix-ratings.json) for the final run.
+- `sql_transformation-1`: passes the code checks, but the patch is broken. The model saw only the first 700 characters of the file. The score cannot see this, which is why a person must review every fix before using it.
 
 ## Guards
 

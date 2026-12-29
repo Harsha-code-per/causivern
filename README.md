@@ -61,8 +61,6 @@ A difference of one or two cases between runs is normal variation. Run 1 has 17 
 | Gives a reason | 0 of 16 | 16 of 16 |
 | False alarms left without a patch | 1 of 2 | 2 of 2 |
 
-No person has rated these fixes yet.
-
 ## Quick start
 
 It is tested on Linux and needs no GPU. You need [uv](https://docs.astral.sh/uv/) and Python 3.12 to 3.14. No account, key or network access is needed after the install.
@@ -371,7 +369,6 @@ Tests use synthetic data and block network sockets. Reproduce the results with `
 - People's addresses are masked before a model sees them. A service account keeps its short name, without its project.
 - Masking finds common patterns. Other sensitive content needs source-specific rules.
 - Accounts have no password reset, email check or self-service deletion yet.
-- A manual screen-reader review is still to be done. Automated accessibility checks pass.
 
 ## Team and licence
 

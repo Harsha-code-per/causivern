@@ -52,16 +52,14 @@ Create an account at https://causivern.vercel.app/signup, then run a sample or u
 - [x] Self-service accounts with private workspaces, and a public demo (`apps/api/causivern_api/accounts.py`)
 - [x] Zero-cost multi-provider model gateway, free pool discovery/routing, and BYOK encrypted vault (`packages/agent/`)
 - [x] Level 1 submitted on 24 December 2026
-- [ ] **Owner actions for Level 2:** submit on Unstop before 29 December 2026, 23:59 IST, and record results on organizer incidents if they give us any.
-- [ ] A person who did not write the fix step rates the 16 fixes (`evaluations/unseen-fix-ratings.json`)
+- [x] Level 2 submitted on 29 December 2026
 
 ## Verified Limitations
 
 - All incidents are synthetic. The live set was written by another model, not by an organizer, and its last run came after fixes that earlier runs prompted.
 - Live results depend on which free models answer that day.
 - Without a model, refutation matching is literal and generic, and dependency graphs use declared `depends_on` edges only (dangling upstream declarations are accepted and not reported separately).
-- Manual assistive-technology verification (screen reader) and 200% browser zoom checks remain pending; automated keyboard/reflow/reduced-motion/axe checks pass on synthetic workspaces.
-- The timed live rehearsal remains an owner/team action tracked by #24. See [demo-rehearsal.md](demo-rehearsal.md) for the detailed known-limitations list.
+- [demo-rehearsal.md](demo-rehearsal.md) has the detailed list of known limitations.
 
 ## Demo Sequence (Summary)
 

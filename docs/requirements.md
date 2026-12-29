@@ -2,7 +2,7 @@
 
 Sources: [Official problem statement](https://drive.google.com/file/d/1zMcrrlJPmnJHIwrPxnXK0j-un_eGJeUq/view), [Unstop listing](https://api.unstop.com/hackathons/shaastra-fedex-hackathon-2027-iit-madras-1866058). Shared ChatGPT conversation remains unavailable; incorporate when provided.
 
-Level 1 delivers detection, investigation and RCA. Level 2 adds recommendations and review. Finals listed for January 5, 2027; confirm submission dates with organizers.
+Level 1 delivers detection, investigation and RCA. Level 2 adds recommendations and review. The final on January 5, 2027 uses a new problem statement and a new project, so it is outside this repository.
 
 | Responsibility | Required results |
 |---|---|
