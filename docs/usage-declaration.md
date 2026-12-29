@@ -28,7 +28,7 @@ One live run of 19 new incidents, on their first try, on 26 December 2026 ([raw 
 
 **Outside services.** Groq, Gemini and OpenRouter for the models, all on free tiers. Only masked records are sent. The hosted site uses the free tiers of Vercel for the web app and Render for the API. The command line needs neither of these.
 
-The narrator in the demonstration video is an AI voice: Google `gemini-3.1-flash-tts-preview`, voice `Charon`, free tier. The product itself does not use it.
+The narrator in the demonstration video is an AI voice: Google `gemini-3.8-flash-tts`, voice `Achird`, free tier. The product itself does not use it.
 
 ## Offline Deterministic Pipeline (CI, and the fallback when no model answers)
 

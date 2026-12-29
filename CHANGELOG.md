@@ -4,7 +4,7 @@
 
 ### Submission audit, 29 December 2026
 
-- A zip whose headers understate its size can no longer inflate gigabytes into memory: entries are counted by what really decompresses. A 1.5 MB upload previously used 3 GB.
+- A zip whose headers understate its size can no longer inflate gigabytes into memory: entries are counted by what really decompresses. A 1.5 MB upload previously used 3 GB. Zips compressed with bzip2 or LZMA are refused, because they can do the same inside one read.
 - Web pages refuse to be framed by other sites and send `nosniff` and a referrer policy.
 - The README adds the system design, an end-to-end sequence diagram, security boundaries and current screenshots.
 

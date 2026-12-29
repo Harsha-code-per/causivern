@@ -861,6 +861,9 @@ def _unzip(source: Path | IO[bytes]) -> Iterator[tuple[str, bytes]]:
             count += 1
             if count > MAX_FILES:
                 raise BundleError("incident exceeds the size limit")
+            # bzip2 and LZMA can inflate hundreds of MiB inside a single read.
+            if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                raise BundleError("the zip uses an unsupported compression method")
             # The declared size can lie (a zip bomb), so count what really comes out.
             parts: list[bytes] = []
             with archive.open(info) as member:
