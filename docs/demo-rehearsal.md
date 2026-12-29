@@ -1,4 +1,4 @@
-# Final Demo and Rehearsal Runbook (#24)
+# Demo Runbook (#24)
 
 Target runtime: **7 minutes** (+ 3 minutes Q&A). Always keep the offline synthetic replay ready in a second terminal so a network or provider outage never stalls the demo.
 
@@ -81,7 +81,7 @@ Use these answers with the linked artifacts; avoid claims beyond the verified ev
 
 ## Offline Dry-Run Verification (2026-12-21)
 
-The following credential-free commands were run from this checkout on `main` (`6a7f090`) as a pre-rehearsal offline check, not the timed live rehearsal:
+The following credential-free commands were run from this checkout on `main` (`6a7f090`) as an offline check, not a timed live rehearsal:
 
 - `python scripts/verify_submission.py` → `ok: true`, 15 scenarios, 40/40 claims cited, 0 secret leaks, all gates true.
 - `python scripts/demo_preflight.py` → `ok: true`, no missing deliverables, no replay issues, 6 default fallback scenarios validated.
@@ -89,7 +89,7 @@ The following credential-free commands were run from this checkout on `main` (`6
 - `python evaluations/adversarial.py` → `10/10` passed, 0 failed.
 - `python scripts/check_docs.py` → repository documentation checks passed.
 
-Timed live rehearsal timing remains an owner/team action. The presentation and demonstration video links have been published for Level 1 submission (issue #16, PR #111).
+The same offline commands were run again on 29 December 2026 on the submitted code (`46b6669`), with the same results. The replay exported all 6 scenarios without a network in under a second. No timed live rehearsal was recorded: Level 2 is judged from the submission, and the final uses a new problem statement and a new project.
 
 ## Final Deliverables Checklist
 
@@ -99,6 +99,6 @@ Timed live rehearsal timing remains an owner/team action. The presentation and d
 - [x] Measured evaluation report & limitations (`docs/evaluation-report.md`)
 - [x] Models, versions, prompts, config, tool inventory & usage declaration (`docs/usage-declaration.md`)
 - [x] Security & resilience verification report (`docs/security-verification.md`, issue #21 merged in #71)
-- [x] Presentation and demonstration video links published for Level 1 submission (issue #16, PR #111; [level1-submission.md](level1-submission.md))
+- [x] Presentation and demonstration video links published ([level1-submission.md](level1-submission.md))
 - [ ] Independent organizer/third-party bundle results recorded when supplied (issues #16/#23)
-- [ ] Timed live rehearsal completed with actual timing recorded by the team before finals (January 5, 2027)
+- [x] Offline fallback drill run on the submitted code (29 December 2026)

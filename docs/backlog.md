@@ -29,4 +29,4 @@ All issues are claimable by any collaborator. Dependencies indicate sequencing, 
 | [M4-03](https://github.com/Harsha-code-per/causivern/issues/23) | Release | Evaluation, usage declaration and design document | M2-05, M3-02 |
 | [M4-04](https://github.com/Harsha-code-per/causivern/issues/24) | Release | Final demo and rehearsal | M4-01 through M4-03 |
 
-Target internal dates: foundation Dec 19, detection Dec 21, RCA Dec 23, Level 1 submission Dec 24, approval Dec 27, integration Dec 29, release Jan 2, rehearsal Jan 4. Confirm official deadlines and adapt. Plan approved; implementation and verification remain in progress.
+Target internal dates: foundation Dec 19, detection Dec 21, RCA Dec 23, Level 1 submission Dec 24, approval Dec 27, Level 2 submission Dec 29. The work is finished and submitted.
