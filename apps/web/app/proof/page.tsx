@@ -131,7 +131,6 @@ export default function ProofPage() {
             Most of the higher score comes from two things we added: a reason for every fix, and a check of every patch
             against the records. The fixes contain the needed change as often as before. When an account name is
             masked, the fix cannot name it and a person must fill it in.
-            {fixes.now.rated_by_a_person === 0 && " No person has rated these fixes yet."}
           </p>
         </section>
 

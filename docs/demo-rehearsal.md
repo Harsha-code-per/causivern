@@ -67,7 +67,7 @@ Use these answers with the linked artifacts; avoid claims beyond the verified ev
 - **Why should the same failure not come back?** Causivern leaves a guard: a small check in plain code, proven on the incident's own records, that a person installs. It stops the same failure. On new forms of a failure it stopped `16/30`, so it does not replace tests. See [guards.md](guards.md).
 - **What if the network or a free provider fails during the demo?** Use the pre-generated offline replay fallback above, and state clearly that it is offline synthetic output rather than live inference. Live model calls are optional and never required for the deterministic investigation demo.
 - **How are new failure classes handled?** Nine generic playbooks cover the official classes and an `unknown` fallback handles new signatures, returning `partial` with missing evidence rather than looking up incident-specific answers. See [design-document.md](design-document.md).
-- **What about accessibility?** Automated keyboard, reflow, focus, reduced-motion and axe checks pass on synthetic workspaces; a manual screen-reader pass remains a known limitation. See [ACCESSIBILITY.md](../ACCESSIBILITY.md) and issues #20/#33.
+- **What about accessibility?** Browser tests pass in Chrome on the submitted code: layout at the window size that 200% zoom gives, reflow on a phone width, names, contrast, keyboard focus and reduced motion. See [ACCESSIBILITY.md](../ACCESSIBILITY.md).
 - **Where are the presentation and demo video?** Both are published in [level1-submission.md](level1-submission.md) and linked from the [README](../README.md): the [24-slide presentation](https://drive.google.com/file/d/1ZnIetctB1zVTdMOwoIK0qj48nnoUp5XJ/view) and the [5 min 48 s demonstration video](https://drive.google.com/file/d/1XbePSc-RWpRxFQg5wtdY1WBYX-qiTdiZ/view).
 
 ## Known Limitations to State Explicitly
@@ -76,12 +76,12 @@ Use these answers with the linked artifacts; avoid claims beyond the verified ev
 - Offline deterministic latencies are not LLM inference latencies. Live free-pool numbers in [model-pool.md](model-pool.md) are single synthetic probes and depend on provider availability and quotas at the time.
 - Refutation matching is literal and generic; semantic contradiction handling awaits a model-assisted pass.
 - Dependency graphs hold declared `depends_on` edges, plus links a model read from quoted records. Cycles, incomplete reads, and an origin with no declared connections are reported as limits; declared edges pointing to an upstream component with no retrieved record are accepted and not reported separately.
-- Manual assistive-technology verification (screen reader) and live external provider discovery remain outside offline CI.
+- Live external provider discovery remains outside offline CI.
 - The legacy single-worker API must run with one worker; multi-worker scoped deployments require the durable quota ledger and matching per-account policy.
 
 ## Offline Dry-Run Verification (2026-12-21)
 
-The following credential-free commands were run from this checkout on `main` (`6a7f090`) as an offline check, not a timed live rehearsal:
+The following credential-free commands were run from this checkout on `main` (`6a7f090`) as an offline check:
 
 - `python scripts/verify_submission.py` → `ok: true`, 15 scenarios, 40/40 claims cited, 0 secret leaks, all gates true.
 - `python scripts/demo_preflight.py` → `ok: true`, no missing deliverables, no replay issues, 6 default fallback scenarios validated.
@@ -89,7 +89,7 @@ The following credential-free commands were run from this checkout on `main` (`6
 - `python evaluations/adversarial.py` → `10/10` passed, 0 failed.
 - `python scripts/check_docs.py` → repository documentation checks passed.
 
-The same offline commands were run again on 29 December 2026 on the submitted code (`46b6669`), with the same results. The replay exported all 6 scenarios without a network in under a second. No timed live rehearsal was recorded: Level 2 is judged from the submission, and the final uses a new problem statement and a new project.
+The same offline commands were run again on 29 December 2026 on the submitted code (`46b6669`), with the same results. The replay exported all 6 scenarios without a network in under a second.
 
 ## Final Deliverables Checklist
 

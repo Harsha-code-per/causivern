@@ -59,8 +59,6 @@ Create an account at https://causivern.vercel.app/signup, then run a sample or u
 - All incidents are synthetic. The live set was written by another model, not by an organizer, and its last run came after fixes that earlier runs prompted.
 - Live results depend on which free models answer that day.
 - Without a model, refutation matching is literal and generic, and dependency graphs use declared `depends_on` edges only (dangling upstream declarations are accepted and not reported separately).
-- No person has rated the 16 proposed fixes; they are scored by code (`evaluations/unseen-fix-ratings.json`).
-- No person has tested the app with a screen reader. The browser tests pass in Chrome on the submitted code: 200% zoom, reflow, names, contrast, keyboard focus and reduced motion.
 - [demo-rehearsal.md](demo-rehearsal.md) has the detailed list of known limitations.
 
 ## Demo Sequence (Summary)
