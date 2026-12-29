@@ -174,8 +174,8 @@ flowchart LR
         U["Visitor or reviewer"]
     end
     subgraph Vercel["Web: Next.js on Vercel"]
-        P["proxy.ts<br/>session check, origin check,<br/>security headers"]
-        R["Server routes /api/*<br/>hold the API token"]
+        P["proxy.ts<br/>session check,<br/>security headers"]
+        R["Server routes /api/*<br/>origin check, hold the API token"]
         S["Public pages<br/>/, /demo, /proof<br/>recorded runs, no API needed"]
     end
     subgraph Render["API: FastAPI on Render"]
@@ -244,7 +244,7 @@ sequenceDiagram
 | Browser to web | HttpOnly `SameSite=Lax` session cookie, exact-origin check on every write, framing denied |
 | Web to API | Server-side bearer token, constant-time comparison; sessions stored only as SHA-256 digests |
 | Accounts | scrypt passwords, emails kept only as a keyed fingerprint, throttled sign-in and sign-up, 30 runs a day, 20 MiB storage |
-| Uploads | 10 MiB request cap, zip entries counted by their real decompressed size, at most 2,000 files; folders skip links and hidden files |
+| Uploads | 4 MiB in the browser, 10 MiB through the API; standard zip compression only, with entries counted by their real decompressed size; at most 2,000 files; folders skip links and hidden files |
 | Evidence | Read-only typed tools, no shell, SQL or URL fetch; secrets masked before any model, log or export |
 | Decisions | Review writes an internal record only, with revision and idempotency checks |
 

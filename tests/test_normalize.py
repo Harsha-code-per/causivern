@@ -1,7 +1,9 @@
 """Unfamiliar incident exports become valid bundles without trusting their content."""
 
 import json
+import tracemalloc
 import zipfile
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -142,7 +144,6 @@ def test_oversized_archive_is_refused_before_reading(tmp_path: Path) -> None:
 
 def test_zip_that_lies_about_its_size_is_not_inflated_into_memory() -> None:
     import struct
-    import tracemalloc
     import zlib
 
     packer = zlib.compressobj(9, zlib.DEFLATED, -15)
@@ -169,6 +170,22 @@ def test_zip_that_lies_about_its_size_is_not_inflated_into_memory() -> None:
     try:
         with pytest.raises(BundleError):
             normalize_upload(bomb)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 32 * 1024 * 1024
+
+
+@pytest.mark.parametrize("method", [zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA])
+def test_zip_methods_that_inflate_without_a_bound_are_refused(method: int) -> None:
+    buffer = BytesIO()
+    with zipfile.ZipFile(buffer, "w", method) as archive:
+        archive.writestr("app.log", bytes(64 << 20))
+
+    tracemalloc.start()
+    try:
+        with pytest.raises(BundleError, match="compression"):
+            normalize_upload(buffer.getvalue())
         peak = tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()
