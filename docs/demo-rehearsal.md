@@ -68,7 +68,7 @@ Use these answers with the linked artifacts; avoid claims beyond the verified ev
 - **What if the network or a free provider fails during the demo?** Use the pre-generated offline replay fallback above, and state clearly that it is offline synthetic output rather than live inference. Live model calls are optional and never required for the deterministic investigation demo.
 - **How are new failure classes handled?** Nine generic playbooks cover the official classes and an `unknown` fallback handles new signatures, returning `partial` with missing evidence rather than looking up incident-specific answers. See [design-document.md](design-document.md).
 - **What about accessibility?** Automated keyboard, reflow, focus, reduced-motion and axe checks pass on synthetic workspaces; a manual screen-reader pass remains a known limitation. See [ACCESSIBILITY.md](../ACCESSIBILITY.md) and issues #20/#33.
-- **Where are the presentation and demo video?** Both are published in [level1-submission.md](level1-submission.md) and linked from the [README](../README.md): the [20-slide presentation](https://drive.google.com/file/d/1NjEt-ZcAC0eTKM2FIcFH3Slu0C283xer/view) and the [4 min 53 s demonstration video](https://drive.google.com/file/d/1ltv1TPnL40tkIpIFwzPHNapAwKtnSie2/view).
+- **Where are the presentation and demo video?** Both are published in [level1-submission.md](level1-submission.md) and linked from the [README](../README.md): the [24-slide presentation](https://drive.google.com/file/d/1NjEt-ZcAC0eTKM2FIcFH3Slu0C283xer/view) and the [5 min 48 s demonstration video](https://drive.google.com/file/d/1ltv1TPnL40tkIpIFwzPHNapAwKtnSie2/view).
 
 ## Known Limitations to State Explicitly
 

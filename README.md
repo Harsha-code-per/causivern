@@ -5,21 +5,21 @@
 [![Quality](https://github.com/Harsha-code-per/causivern/actions/workflows/quality.yml/badge.svg)](https://github.com/Harsha-code-per/causivern/actions/workflows/quality.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
 
-[Live site](https://causivern.vercel.app) | [Video, 5 min](https://drive.google.com/file/d/1ltv1TPnL40tkIpIFwzPHNapAwKtnSie2/view) | [Presentation](https://drive.google.com/file/d/1NjEt-ZcAC0eTKM2FIcFH3Slu0C283xer/view) | [Demo, no account](https://causivern.vercel.app/demo) | [Create a free account](https://causivern.vercel.app/signup) | [Recorded investigations](docs/evidence/README.md) | [Design document](docs/design-document.md) | [Evaluation report](docs/evaluation-report.md) | [Usage declaration](docs/usage-declaration.md)
+[Live site](https://causivern.vercel.app) | [Video, 5 min 48 s](https://drive.google.com/file/d/1ltv1TPnL40tkIpIFwzPHNapAwKtnSie2/view) | [Presentation](https://drive.google.com/file/d/1NjEt-ZcAC0eTKM2FIcFH3Slu0C283xer/view) | [Demo, no account](https://causivern.vercel.app/demo) | [Create a free account](https://causivern.vercel.app/signup) | [Recorded investigations](docs/evidence/README.md) | [Design document](docs/design-document.md) | [Evaluation report](docs/evaluation-report.md) | [Usage declaration](docs/usage-declaration.md)
 
 ![The Causivern landing page](docs/screenshots/landing.webp)
 
-Built for the Shaastra 2027 FedEx Hackathon at IIT Madras.
+Built by team **Unexpectedly_Qualifd** for the Shaastra 2027 FedEx Hackathon at IIT Madras.
 
 ## The problem
 
 When a data pipeline breaks, the alert usually fires far from the cause. In one incident in this repository, Airflow reports stale shipment quotes at 08:45. Airflow is fine. The cause is a config change 93 minutes earlier, in another service, that cut an API limit from 5000 requests a minute to 60.
 
-Causivern read the ten records, tested four explanations and [named that change in 16 seconds](docs/evidence/api-rate-limit/package.md), using free models.
+Causivern read the ten records, tested three explanations and [named that change in 27 seconds](docs/evidence/api-rate-limit/package.md), using free models.
 
 ## Try it in a minute
 
-- **Watch it:** the [demonstration video](https://drive.google.com/file/d/1ltv1TPnL40tkIpIFwzPHNapAwKtnSie2/view) follows one incident from the alert to the approved report.
+- **Watch it:** the [demonstration video](https://drive.google.com/file/d/1ltv1TPnL40tkIpIFwzPHNapAwKtnSie2/view) follows one incident from the alert to the approved report, then breaks a pipeline twice and shows the guard stopping the second failure.
 - **See how it works:** open the [demo](https://causivern.vercel.app/demo). It replays real investigations and needs no account.
 - **Use it yourself:** [create a free account](https://causivern.vercel.app/signup) with an email and a password. You get a private workspace, three sample incidents to run live, and an upload for your own (a zip or any JSON file). Use data you are allowed to share.
 
@@ -246,7 +246,7 @@ sequenceDiagram
 | Accounts | scrypt passwords, emails kept only as a keyed fingerprint, throttled sign-in and sign-up, 30 runs a day, 20 MiB storage |
 | Uploads | 10 MiB request cap, zip entries counted by their real decompressed size, at most 2,000 files; folders skip links and hidden files |
 | Evidence | Read-only typed tools, no shell, SQL or URL fetch; secrets masked before any model, log or export |
-| Decisions | Review writes an internal record only, with revision and idempotency checks
+| Decisions | Review writes an internal record only, with revision and idempotency checks |
 
 ## What it will never do
 
@@ -375,6 +375,6 @@ Tests use synthetic data and block network sockets. Reproduce the results with `
 
 ## Team and licence
 
-Built by [Harsha-code-per](https://github.com/Harsha-code-per), [Cholan-kinnera](https://github.com/Cholan-kinnera) and [Sanjjith27](https://github.com/Sanjjith27). AI coding assistance is [declared here](docs/usage-declaration.md#development-assistance-declaration).
+Team **Unexpectedly_Qualifd**: Harshavardhan K (team leader, [Harsha-code-per](https://github.com/Harsha-code-per)), Sanjjith B ([Sanjjith27](https://github.com/Sanjjith27)), Cholan Abhaynadh Kinnera ([Cholan-kinnera](https://github.com/Cholan-kinnera)) and Loktrishal K. AI coding assistance is [declared here](docs/usage-declaration.md#development-assistance-declaration).
 
 Licensed under [Apache 2.0](LICENSE). Closing photo on the landing page: highway interchange at night by Ishan (@seefromthesky) on [Unsplash](https://unsplash.com/photos/N2HtDFA-AgM), Unsplash License.
